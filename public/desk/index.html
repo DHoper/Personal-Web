@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>林廷一的書桌</title>
+<title>Koros Studio</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&family=Noto+Sans+TC:wght@400;500;700&family=LXGW+WenKai+TC:wght@400;700&family=Courier+Prime:wght@400;700&display=swap">
 <style>
 /* 規則：所有看得到的圖都是 Recraft 素材；CSS 只負責排文字、擺位置、做動畫。 */
@@ -364,8 +364,8 @@ img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 <div id="toast" class="strip"></div>
 <div id="pop"></div>
 <section id="small"><div class="np2">
-  <h2>林廷一</h2>
-  <p>系統開發・網站・App</p>
+  <h2>Koros Studio</h2>
+  <p>林廷一・系統開發・網站・App</p>
   <p class="red">接案中 ✓ 台中・可遠端合作</p>
   <p>從需求、設計一路做到上線。</p>
   <p>ERP 導入、後台、會員 App、</p>
@@ -667,7 +667,7 @@ function pageBook(el,kind,pages,start=0,onPage){
 let BOOK=null;
 
 const NB=[
- {l:`<h2>嗨，我是林廷一。</h2><p>3 年系統建置經驗，專注把業務需求</p><p>變成能穩定交付的系統。</p><p>擅長把複雜的需求拆成<span class="hl">清楚的架構</span>，</p><p>再落實成<span class="hl">穩定、好維護的系統</span>。</p><p>做過 ERP、醫療系統、行動 App、大型系統，</p><p>從需求、分析設計，一路做到上線。</p><p style="color:#a3362c">→ 現在接案中：系統開發、網站、App</p>`,
+ {l:`<h2>嗨，我是 Koros。</h2><p>3 年系統建置經驗，專注把業務需求</p><p>變成能穩定交付的系統。</p><p>擅長把複雜的需求拆成<span class="hl">清楚的架構</span>，</p><p>再落實成<span class="hl">穩定、好維護的系統</span>。</p><p>做過 ERP、醫療系統、行動 App、大型系統，</p><p>從需求、分析設計，一路做到上線。</p><p style="color:#a3362c">→ 現在接案中：系統開發、網站、App</p>`,
   r:`<h3>我做事的順序</h3><div class="flow"><img src="img/nb-flow.webp" alt=""><div><span>需求</span><span>設計</span><span>開發</span><span>交付</span></div></div><p><b>需求</b>：先問要解決什麼問題、誰會用。</p><p><b>設計</b>：先想資料，再想哪裡最會變。</p><p><b>開發</b>：前後台、API 到部署，獨立完成。</p><p><b>交付</b>：CI/CD、源碼掃描、自動化測試。</p>`},
  {l:`<h3>拿到模糊的需求</h3><p>我會先問「這要解決什麼問題、</p><p>誰會用、現在怎麼做」，</p><p>而不是先問要什麼功能。</p><p>接著把聽到的整理成流程圖和規格，</p><p>拿回去跟需求方確認，</p><p>一起把範圍和優先順序定下來。</p><p>雙方對著同一份文件確認過，</p><p>才開始設計和開發。</p>`,
   r:`<h3>做系統設計時先想的事</h3><p>① 資料：有哪些實體、怎麼關聯、</p><p>　 從哪裡來，這決定 ERD 和 API。</p><p>② 變化：之後最可能改的地方，</p><p>　 做成獨立模組。</p><p>③ 整合與維運：要跟哪些系統介接</p><p>　 （PACS、ERP、LINE），</p><p>　 出錯時怎麼發現、怎麼回復。</p>`},
@@ -679,11 +679,11 @@ const NB=[
 /* ── 各章內容 ── */
 const BUILD={
 notebook:()=>`<div class="nbk art"></div><div class="pbnav"><span>點右頁翻下一頁・點左頁翻回去</span><span class="pgno"></span></div>`,
-frame:()=>`<div class="fr"><div class="in"><div class="face front"><img src="img/fr-front.webp" alt="林廷一的照片"></div>
+frame:()=>`<div class="fr"><div class="in"><div class="face front"><img src="img/fr-front.webp" alt="Koros（林廷一）的照片"></div>
   <div class="face back"><img class="bg" src="img/fr-back.webp" alt=""><dl><h3>關於這張照片的主人</h3>
-  <dt>姓名</dt><dd>林廷一</dd><dt>現職</dt><dd>耐特資訊・資深系統開發工程師</dd><dt>現居</dt><dd>台中（可遠端）</dd>
+  <dt>姓名</dt><dd>林廷一（Koros）</dd><dt>現職</dt><dd>耐特資訊・資深系統開發工程師</dd><dt>現居</dt><dd>台中（可遠端）</dd>
   <dt>學歷</dt><dd>國立台中空中大學 資訊學系</dd><dt>英文</dt><dd>TOEIC 780</dd>
-  <dt>接案</dt><dd>系統開發、網站、App</dd><dt>合作</dt><dd>遠端為主，台中可面談</dd><span class="sig">— 廷一</span></dl></div></div>
+  <dt>接案</dt><dd>系統開發、網站、App</dd><dt>合作</dt><dd>遠端為主，台中可面談</dd><span class="sig">— Koros</span></dl></div></div>
   <p class="tip">點一下翻面</p></div>`,
 corkboard:()=>{const C=[[13.7,53.1,14.5,49.4,-13.7],[37.6,50.5,14.9,49.1,16.9],[61.4,52.1,15,46.8,6.2],[85.3,43.3,16,48,5.2]];
   return `<div class="cw art"><div class="cork"><img class="bg" src="img/cork-board.webp" alt="軟木板" style="width:100%">
@@ -710,11 +710,11 @@ books:()=>`<div class="shelfw art"><div class="shelf"><img class="bg" src="img/s
   <p class="shelfnote"><span class="strip">一本書一件作品，抽一本出來翻翻</span></p>
   <div class="skbook"><div class="wbk art"></div><p class="pbnav" style="justify-content:center"><span>點右頁看下一件・點書外面放回書架</span></p></div></div>`,
 typewriter:()=>`<div class="tw"><div class="mach"><img src="img/tw-machine2.webp" alt="打字機">
-  <div class="sheet"><h2>問問廷一</h2><p class="sub">回答都是我事先寫好的原話。問不到的題目，歡迎來信。</p><div class="log" id="log"></div></div>
+  <div class="sheet"><h2>問問 Koros</h2><p class="sub">回答都是我事先寫好的原話。問不到的題目，歡迎來信。</p><div class="log" id="log"></div></div>
   <form id="qf"><input id="qi" placeholder="> 打下你的問題，例如：可以遠端嗎？" aria-label="你的問題" autocomplete="off"><button class="strip" aria-label="送出">↵</button></form></div>
   <div class="qs" id="qs"></div></div>`,
 envelope:()=>`<div class="ev s0"><div class="pc"><div class="pci"><div class="pcb"><img class="bg" src="img/postcard-back.webp" alt="明信片">
-  <div class="msg"><b>你好，</b><br>謝謝你翻完我的書桌。<br>手上有想做的系統或網站，<br>寫信跟我聊聊吧，我很快會回。<br><br>— 林廷一</div>
+  <div class="msg"><b>你好，</b><br>謝謝你翻完我的書桌。<br>手上有想做的系統或網站，<br>寫信跟我聊聊吧，我很快會回。<br><br>— Koros</div>
   <div class="to"><div class="t1">gxgemini777@gmail.com<button class="copy" type="button">複製</button></div><div class="t2"><a href="https://github.com/DHoper" target="_blank" rel="noopener">github.com/DHoper</a></div><div class="t3">台中市・可遠端</div></div>
   <img class="stp" src="img/stamp-tapir.webp" alt=""><div class="owk">接案中</div></div><div class="pcf"><img class="bg" src="img/postcard-front.webp" alt="明信片正面：馬來貘走在雨林裡"></div></div></div>
   <div class="pocket"><img src="img/env-pocket.webp" alt=""></div><div class="env"><img class="closed" src="img/env-closed.webp" alt="封蠟信封"><img class="body" src="img/env-body.webp" alt=""><img class="open" src="img/env-open.webp" alt=""><div class="flap"><img class="ff" src="img/env-flapF.webp" alt=""><img class="fb" src="img/env-flapB.webp" alt=""></div></div></div>`,
