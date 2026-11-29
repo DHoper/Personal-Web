@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>林廷一的書桌</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&family=Noto+Sans+TC:wght@400;500;700&family=LXGW+WenKai+TC:wght@400;700&family=Courier+Prime:wght@400;700&display=swap">
+<style>
+/* 規則：所有看得到的圖都是 Recraft 素材；CSS 只負責排文字、擺位置、做動畫。 */
+:root{--ink:#2a2622;--muted:#6b6257;--red:#a3362c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);font-family:'Noto Sans TC',sans-serif}
+button{font:inherit;color:inherit;border:0;padding:0;cursor:url(img/cur-hand.png) 1 3,pointer;background:none}
+a{color:var(--red)}
+:focus-visible{outline:2px dashed #a3362c;outline-offset:3px}
+img{display:block}
+
+/* ── 場景 ── */
+#scene{position:absolute;left:50%;top:50%;width:1767px;height:992px;transform-origin:0 0}
+.base{position:absolute;left:0;top:0;width:100%;height:100%;transition:filter .5s}
+.night{opacity:0;transition:opacity .9s,filter .5s}
+body.lamp .night{opacity:1}
+.obj{position:absolute;pointer-events:none;transition:transform .28s cubic-bezier(.3,1.6,.5,1),filter .3s,opacity .35s}
+.obj img{position:absolute;left:0;top:0;width:100%;height:100%}
+.obj .n{opacity:0;transition:opacity .9s}
+.obj .pc{position:absolute;inset:0;transform-origin:50% 50%}
+body.lamp .obj .n{opacity:1}
+.obj.on{transform:translateY(-6px) rotate(-.6deg);filter:brightness(1.07) drop-shadow(0 12px 9px rgba(30,15,0,.42))}
+#flight{position:fixed;inset:0;z-index:99;pointer-events:none}
+#flight img{position:absolute;filter:drop-shadow(0 26px 20px rgba(10,5,0,.5));transform-origin:50% 50%}
+.obj.picking{transform:translateY(-12px) scale(1.03);filter:drop-shadow(0 22px 16px rgba(10,5,0,.5));z-index:20}
+.obj.lifted{transform:translate(var(--dx),var(--dy)) scale(var(--s));transition:transform .55s cubic-bezier(.3,1.1,.4,1),opacity .3s;filter:drop-shadow(0 30px 24px rgba(10,5,0,.55))}
+.obj.gone{opacity:0;transition:opacity .12s}
+/* 打開時：整張桌子蓋一層暖色的暗（一層就好，比每個物件各自套濾鏡順很多） */
+#veil{position:fixed;inset:0;z-index:60;pointer-events:none;background:#1c1208;opacity:0;transition:opacity .6s ease}
+body.open #veil{opacity:.62}
+
+/* ── 紙張 UI（全部是 Recraft 素材） ── */
+/* 放大鏡游標：在桌面上，滑鼠就是一支放大鏡，鏡片裡是放大的桌面 */
+#lens{position:fixed;left:0;top:0;z-index:58;pointer-events:none;width:112px;height:113px;opacity:0;transition:opacity .25s;will-change:transform}
+#lens.on{opacity:1}
+#lens .view{position:absolute;left:3.8%;top:4.4%;width:50.8%;height:50.6%;border-radius:50%;overflow:hidden;background:#3a2a1c}
+#lens .view>div{position:absolute;left:0;top:0;transform-origin:0 0}
+#lens .view::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 14px rgba(40,25,10,.45)}
+#lens .rig>img{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(2px 4px 4px rgba(20,10,0,.4))}
+#lens .rig{position:absolute;inset:0;transform-origin:29.2% 29.7%;transition:transform .25s cubic-bezier(.3,.7,.3,1.3)}
+#lens.hot .rig{transform:scale(1.08) rotate(-6deg)}
+body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
+#tag{position:fixed;z-index:59;pointer-events:none;width:124px;height:69px;padding:17px 8px 0 39px;background:url(img/ui-tag.webp) center/100% 100% no-repeat;font:900 14px/1.15 'Noto Serif TC',serif;color:#3b2a1a;opacity:0;transform:rotate(-4deg) translateY(4px);transition:opacity .15s,transform .15s;filter:drop-shadow(0 3px 4px rgba(0,0,0,.3));white-space:nowrap}
+#tag.on{opacity:.96;transform:rotate(-4deg)}
+#tag small{display:block;font:500 10px 'Noto Sans TC';color:#6b4a2a;margin-top:2px}
+.strip{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:6px 30px 10px;background:url(img/ui-strip.webp) center/100% 100% no-repeat;font:700 16px 'LXGW WenKai TC',serif;color:#2a2622;filter:drop-shadow(0 4px 5px rgba(0,0,0,.3))}
+#hint{position:fixed;z-index:40;left:18px;bottom:14px;transform:rotate(-1.5deg);transition:opacity .6s;margin:0;opacity:0}
+#hint.show{opacity:1}
+#toast{position:fixed;z-index:300;left:50%;top:18px;transform:translateX(-50%);opacity:0;transition:opacity .3s;pointer-events:none;font-family:'Courier Prime','Noto Sans TC',monospace}
+#toast.on{opacity:1}
+#reader{position:fixed;inset:0;z-index:100;display:grid;place-items:center;pointer-events:none}
+#reader.on{pointer-events:auto}
+.medium{position:relative}
+.medium .pbnav,.medium .close,.medium .tip,.medium .turn,.medium .npctl,.medium .qs,.medium form,.medium .shelfnote,.medium .ov,.medium .pl,.medium .pr{transition:opacity .4s}
+.medium.flying .pbnav,.medium.flying .close,.medium.flying .tip,.medium.flying .turn,.medium.flying .npctl,.medium.flying .qs,.medium.flying form,.medium.flying .shelfnote,.medium.flying .ov,.medium.flying .pl,.medium.flying .pr{opacity:0}
+.fx{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.fx.show{opacity:1}
+
+#scene{opacity:0;transition:opacity .8s}#scene.ready{opacity:1}
+#loading{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-2deg);transition:opacity .5s;z-index:5}
+#loading.done{opacity:0;pointer-events:none}
+.close{position:absolute;z-index:30;right:-20px;top:-26px;width:64px;height:64px;background:url(img/ui-sticky.webp) center/100% 100% no-repeat;font:700 26px 'LXGW WenKai TC';transform:rotate(7deg);filter:drop-shadow(0 4px 6px rgba(0,0,0,.35));transition:transform .2s}
+.close:hover{transform:rotate(-3deg) scale(1.06)}
+.chnav{position:fixed;z-index:110;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;opacity:0;pointer-events:none;transition:opacity .4s}
+#reader.on~.chnav{opacity:1;pointer-events:auto}
+.chnav span{color:#f3e9d4;font:500 13px 'Noto Sans TC';min-width:130px;text-align:center;text-shadow:0 1px 3px #000}
+.tip{margin:10px 0 0;text-align:center;color:#f3e9d4;font:500 13px 'Noto Sans TC';text-shadow:0 1px 3px #000}
+.art{position:relative}
+.art>img.bg{width:100%;height:auto;filter:drop-shadow(0 24px 24px rgba(0,0,0,.5))}
+.ov{position:absolute}
+
+/* ── 桌上小物件 ── */
+.dfx{position:absolute;pointer-events:none;inset:auto;height:auto}
+.steam{width:70px;opacity:0}
+.zzz{width:62px;opacity:0}
+.dfx.screen{left:560px;top:140px;width:212px;height:222px;opacity:0;transition:opacity .5s}
+.dfx.screen.on{opacity:1}
+#pop{position:fixed;inset:0;z-index:150;display:none}
+#pop.on{display:block}
+#pop .paper{position:absolute;left:50%;top:50%;transform-style:preserve-3d}
+#pop .paper img.bgi{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 22px 20px rgba(0,0,0,.45))}
+#pop .note{width:min(380px,40vh);aspect-ratio:300/296}
+#pop .note{perspective:900px;transform-style:flat}
+#pop .note .sh{position:absolute;inset:0;transform-origin:50% 8%}
+#pop .note .sh:first-child{transform:translate(3px,4px) rotate(1.5deg)}
+#pop .note .cnt{position:absolute;right:6%;bottom:-9%;font:700 13px 'Courier Prime';color:#f3e9d4;text-shadow:0 1px 3px #000}
+#pop .note{cursor:url(img/cur-hand.png) 1 3,pointer}
+#pop .note .t{position:absolute;left:13%;top:20%;width:72%;font:700 clamp(18px,2.6vh,26px)/1.6 'LXGW WenKai TC';color:#3a2f1e;transform:rotate(-2deg)}
+#pop .note .t small{display:block;margin-top:.6em;font-size:.6em;color:#8a6a3a}
+#pop .album{width:min(400px,46vh);aspect-ratio:520/841}
+#pop .album .lb{position:absolute;height:4.2%;display:flex;align-items:center;justify-content:center;font:700 clamp(9px,1.25vh,12px)/1 'Noto Sans TC';color:#2a2622;white-space:nowrap}
+#pop .album .ttl{position:absolute;left:6%;right:6%;top:73%;text-align:center;font:400 clamp(12px,1.7vh,15px)/1.7 'LXGW WenKai TC';color:#3a2f1e}
+#pop .album .ttl b{display:block;font-size:1.25em}
+#pop .hint{position:absolute;left:50%;bottom:6%;transform:translateX(-50%)}
+#pop .go{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:18px;padding:14px 40px 18px}
+.ccard{position:fixed;z-index:120;transform-style:preserve-3d;pointer-events:none}
+.ccard .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.ccard .face img{position:absolute;inset:0;width:100%;height:100%}
+.ccard .back{transform:rotateY(180deg)}
+.ccard .back .tx{position:absolute;left:9%;top:12%;width:82%;font-family:'LXGW WenKai TC',serif;color:#2a2622}
+.ccard .back small{display:block;font-size:1.9vmin;color:#6b6257}
+.ccard .back b{display:block;font-size:3.6vmin;line-height:1.3;margin:.2em 0}
+.ccard .back .co{display:block;font-size:2.4vmin;color:#6b4a2a;margin-bottom:.6em}
+.ccard .back ul{margin:0;padding-left:1.2em;font-size:2.3vmin;line-height:1.8}
+.cork .card.away{opacity:0}
+
+/* ── 會翻頁的本子（筆記本、作品集、技能書共用） ── */
+.pb{position:relative;container-type:inline-size;perspective:2400px;user-select:none}
+.pbin{position:relative}
+.pbin>.bg{width:100%;height:auto;filter:drop-shadow(0 24px 24px rgba(0,0,0,.5))}
+.pb .cov,.pb .half{position:absolute;inset:0;width:100%;height:100%;display:none}
+.pb.closed .cov,.pb.closed .half,.pb.shutting .cov{display:block}
+.pb.shutting .face.f .sheet{display:none}
+.pb.shutting .pbin>.pg.L{visibility:hidden}
+.pb.closed .face.f .sheet{display:none}
+.pb.closed .face.b .tex{display:none}
+.pb.closed .pbin>.pg{visibility:hidden}
+.pb .pg{position:absolute;overflow:hidden}
+.pbin>.pg{cursor:url(img/cur-hand.png) 1 3,pointer}
+.pb .leaf{position:absolute;top:0;height:100%;transform-origin:0 50%;transform-style:preserve-3d;visibility:hidden;pointer-events:none;z-index:3}
+.pb .leaf.on{visibility:visible}
+.pb .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.pb .face.b{transform:rotateY(180deg)}
+.pb .sheet{position:absolute;top:0;height:100%}
+.pb .sheet>img{position:absolute}
+.pb .in{position:absolute;inset:0}
+.pb.fadein .in{animation:pin .5s ease-out}
+@keyframes pin{from{opacity:0}}
+.pbnav{display:flex;justify-content:space-between;margin-top:10px;color:#f3e9d4;font:500 13px 'Noto Sans TC';text-shadow:0 1px 3px #000}
+
+/* 筆記本：字貼著橫線寫（橫線間距 28.9／1205） */
+.nbk{width:min(1240px,94vw)}
+.nbk .in{font:400 1.36cqw/2.398cqw 'LXGW WenKai TC',serif;color:#2b2a33}
+.nbk .L .in{padding:2.66cqw 1.8cqw 0 9.95cqw}
+.nbk .R .in{padding:2.66cqw 2cqw 0 2.3cqw}
+.nbk h2{margin:0;font:700 2.1cqw/4.796cqw 'LXGW WenKai TC'}
+.nbk h3{margin:0;font:700 1.55cqw/2.398cqw 'LXGW WenKai TC';color:#8a3a20}
+.nbk p{margin:0}
+.nbk .hl{color:#8a5a00;font-weight:700}
+.nbk .flow{position:relative;height:7.194cqw}
+.nbk .flow img{position:absolute;left:0;top:.4cqw;width:100%;height:6.4cqw;object-fit:fill;mix-blend-mode:multiply}
+.nbk .flow div{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font:700 1.3cqw/1 'LXGW WenKai TC';padding-top:2.7cqw}
+.nbk .pn{position:absolute;bottom:.3cqw;font:400 1cqw 'Courier Prime';color:#8a7f70}
+.nbk .L .pn{left:9.95cqw}.nbk .R .pn{right:2cqw}
+
+/* ── 相框：關於我 ── */
+.fr{perspective:1600px;cursor:url(img/cur-hand.png) 1 3,pointer}
+.fr .in{position:relative;width:min(420px,40vw);aspect-ratio:361/499;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.5,.1,.3,1)}
+.fr.flip .in{transform:rotateY(180deg)}
+.fr .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.fr .face img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 22px 22px rgba(0,0,0,.5))}
+.fr .back{transform:rotateY(180deg)}
+.fr .back .bg{position:absolute;left:-2%;top:-4%;width:104%;height:auto}
+.fr dl{position:absolute;left:16%;top:9%;width:68%;margin:0;display:grid;grid-template-columns:auto 1fr;gap:.35em .7em;font:400 clamp(11px,1vw,14px)/1.45 'LXGW WenKai TC'}
+.fr dt{font-weight:700;color:#6b4a2a}.fr dd{margin:0}
+.fr h3{grid-column:1/-1;margin:0 0 .3em;font:700 1.15em 'LXGW WenKai TC'}
+.fr .sig{grid-column:1/-1;text-align:right;font-size:1.2em;margin-top:.3em}
+
+/* ── 軟木板：經歷 ── */
+.cw{width:min(1180px,95vw);overflow:hidden;aspect-ratio:1101/428}
+.cork{transform-origin:0 0;transition:transform .9s cubic-bezier(.65,.02,.2,1)}
+.cork .card{position:absolute;cursor:url(img/cur-hand.png) 1 3,pointer;font-family:'LXGW WenKai TC',serif;color:#2a2622;padding:2.2% 1.3% 0;overflow:hidden}
+.cork .card small{display:block;font-size:.74vw;color:var(--muted)}
+.cork .card b{display:block;font-size:1.04vw;line-height:1.3;margin:.25em 0}
+.cork .card .co{display:block;font-size:.92vw;color:#6b4a2a}
+.cork .card ul{margin:.5em 0 0;padding-left:1.1em;font-size:.52vw;line-height:1.5;opacity:0;transition:opacity .5s}
+.cork.zoom .card.big ul{opacity:1}
+.cork .now{position:absolute;right:5%;bottom:5%;width:42%;aspect-ratio:688/262;background:url(img/stamp-ink.webp) center/100% 100% no-repeat;font:900 .55vw/1 'Noto Sans TC';color:#8e2a20;display:grid;place-items:center;transform:rotate(9deg)}
+.cork h2{position:absolute;left:3%;bottom:-1%;margin:0;transform:translateY(100%)}
+
+/* ── 報紙：工作專案（版面跟著 Recraft 報紙的欄線排） ── */
+.npv{width:min(1150px,94vw);height:min(740px,78vh);overflow:hidden;position:relative;filter:drop-shadow(0 24px 24px rgba(0,0,0,.5))}
+.np{position:absolute;left:0;top:0;width:1024px;height:1360px;transform-origin:0 0;transition:transform 1s cubic-bezier(.65,.02,.2,1);font-family:'Noto Serif TC',serif;color:#1d1a17}
+.np>img.full{width:1024px;height:1360px}
+.np .ntop{position:absolute;left:0;top:0;width:1024px;height:678px;display:none}
+.np .nleaf{position:absolute;left:0;top:678px;width:1024px;height:682px;transform-origin:50% 0;display:none;transform:perspective(1600px) rotateX(-178deg)}
+.np .nleaf img{width:100%;height:100%}
+.np.folded>img.full{visibility:hidden}
+.np.folded .ntop,.np.folded .nleaf{display:block}
+.np.folded .ov{opacity:0}.np.folded .ov.mast,.np.folded .ov.date,.np.folded .ov.c1{opacity:1}
+.np .ov{overflow:hidden}
+.np .mast{left:32px;top:34px;width:960px;height:158px;text-align:center}
+.np .mast b{display:block;font:900 96px/1.15 'Noto Serif TC';letter-spacing:.18em;margin-top:6px}
+.np .mast span{display:flex;justify-content:space-between;font:700 13px 'Courier Prime';letter-spacing:.3em;margin:6px 40px 0}
+.np .date{left:40px;top:203px;width:950px;height:22px;display:flex;justify-content:space-between;font:600 12.5px/22px 'Noto Serif TC'}
+.np .cap{font:italic 400 11.5px/1.3 'Noto Serif TC';color:#3a332b}
+.np .c1{left:40px;top:632px;width:570px;height:18px}
+.np .c2{left:40px;top:1298px;width:248px;height:22px}
+.np .c3{left:828px;top:1298px;width:168px;height:22px}
+.np .hd{left:40px;top:660px;width:572px;height:94px}
+.np .kick{display:inline-block;font:900 11px 'Noto Sans TC';letter-spacing:.3em;color:#7a1c14}
+.np .hd h2{margin:0;font:900 40px/1.15 'Noto Serif TC';letter-spacing:.02em}
+.np .hd p{margin:2px 0 0;font:600 14px/1.4 'Noto Serif TC';color:#4a423a}
+.np .txt{font:400 12.5px/1.62 'Noto Serif TC';text-align:justify}
+.np .txt p{margin:0 0 .4em;text-indent:2em}
+.np .txt h3{margin:0 0 4px;font:900 20px/1.2 'Noto Serif TC'}
+.np .txt h4{margin:.5em 0 .2em;font:900 13.5px/1.3 'Noto Serif TC'}
+.np .txt .sub{margin:0 0 6px;font:600 12px/1.45 'Noto Serif TC';color:#4a423a;text-indent:0}
+.np .txt .tags{font:700 10.5px/1.4 'Courier Prime';color:#4a423a;text-indent:0}
+.np .lead{left:44px;top:762px;width:320px;height:266px;columns:2;column-gap:14px}
+.np .k3{left:378px;top:762px;width:128px;height:560px}
+.np .k4{left:520px;top:762px;width:100px;height:560px}
+.np .k5{left:638px;top:254px;width:168px;height:784px}
+.np .side{left:832px;top:258px;width:160px;height:752px;padding:6px 8px}
+.np .side h4{margin:0 0 6px;font:900 15px 'Noto Serif TC';text-align:center;letter-spacing:.3em}
+.np .side ol{margin:0 0 10px;padding-left:1.4em}
+.np .side li{margin-bottom:4px}
+.np .gloss{left:298px;top:1044px;width:64px;height:278px;font:400 11px/1.55 'Noto Serif TC'}
+.np .ad{left:648px;top:1068px;width:150px;height:246px;padding:6px 6px;text-align:center}
+.np .ad b{display:block;font:900 20px/1.3 'Noto Serif TC';letter-spacing:.2em}
+.np .ad p{margin:.4em 0;text-indent:0;text-align:center;font-size:12px}
+.np .ov{transition:opacity .5s}
+.np.focused .ov.st{opacity:.3}.np.focused .ov.st.f{opacity:1}
+.np a{color:#7a1c14}
+.npctl{position:absolute;z-index:5;right:6px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+.npv.zoom{-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent),linear-gradient(transparent,#000 4%,#000 96%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent),linear-gradient(transparent,#000 4%,#000 96%,transparent);mask-composite:intersect}
+.npctl button{min-height:44px;padding:4px 16px 8px;font-size:14px}
+.npctl button[aria-pressed=true]{color:#7a1c14;transform:translateY(-3px) rotate(-2deg)}
+
+/* ── 作品集夾：作品集 ／ 技能書（書頁 359×514，書寬 828） ── */
+.wbk{width:min(1000px,84vw,calc((100vh - 150px)*1.333))}
+.skbook .wbk .cov{filter:var(--tint,none)}
+.m-openbook .wbk{width:min(960px,80vw,calc((100vh - 150px)*1.27))}
+.wbk .in{padding:4cqw 3.4cqw 5cqw 3.6cqw;font-family:'Noto Serif TC',serif;color:#221f1b;display:flex;flex-direction:column;justify-content:center}
+.wbk .in>.folio{position:absolute}
+.wbk .R .in{padding:5cqw 3.8cqw 3cqw 3.2cqw}
+.wbk .shot{width:100%;height:27cqw;flex:none;object-fit:contain;mix-blend-mode:multiply;transform:rotate(-1.2deg);filter:drop-shadow(0 .4cqw .5cqw rgba(60,40,20,.25))}
+.wbk .lt{margin:2cqw 0 1.2cqw;font:400 1.75cqw/1.6 'LXGW WenKai TC';color:#3a2f1e;text-align:center}
+.wbk .lks{text-align:center;margin-top:1.4cqw}.wbk .L .tech{text-align:center}
+.wbk h4{margin:1.4cqw 0 .4cqw;font:900 1.5cqw 'Noto Serif TC';color:#6b4a2a}
+.wbk .cap{margin:1cqw 0 0;text-align:center;font:italic 400 1.6cqw 'Noto Serif TC';color:#6b6257}
+.wbk .no{font:700 1.25cqw 'Courier Prime';letter-spacing:.2em;color:#a3362c}
+.wbk h3{margin:.3cqw 0 1cqw;font:900 3.9cqw/1.2 'Noto Serif TC'}
+.wbk .tl{margin:0 0 1.2cqw;font:600 1.6cqw/1.5 'Noto Serif TC';color:#4a423a}
+.wbk p{margin:0 0 1cqw;font:400 1.82cqw/1.8 'Noto Serif TC'}
+.wbk ul{margin:0 0 1cqw;padding-left:1.2em;font:400 1.72cqw/1.75 'Noto Serif TC'}
+.wbk .tech{font:700 1.3cqw 'Courier Prime';color:#4a423a;margin-bottom:.8cqw}
+.wbk .lk{margin-right:1em;font:700 1.45cqw 'Noto Sans TC'}
+.wbk .folio{position:absolute;bottom:2.2cqw;font:400 1.2cqw 'Courier Prime';color:#8a7f70}
+.wbk .L .folio{left:3.6cqw}.wbk .R .folio{right:3.8cqw}
+.wbk .draft{display:block;margin-top:1.2cqw;font:700 1.3cqw 'Noto Sans TC';color:#a3362c}
+.wbk .big h3{font-size:4cqw}
+.wbk .big p{font:400 2.3cqw/1.9 'LXGW WenKai TC';color:#2b2a33}
+
+/* ── 書架：技能 ── */
+.shelfw{width:min(1180px,94vw);aspect-ratio:1372/742}
+.shelf{position:absolute;left:0;top:0;width:1372px;height:742px;transform-origin:0 0}
+.shelf>img.bg{width:1372px;height:742px;filter:drop-shadow(0 24px 24px rgba(0,0,0,.5))}
+.spn{position:absolute;bottom:auto;transform-origin:50% 100%;transition:transform .35s cubic-bezier(.3,1.5,.5,1),filter .2s}
+.spn img{width:100%;height:100%}
+.spn span{position:absolute;left:0;right:0;top:14%;bottom:14%;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;font:700 15px 'Noto Serif TC';color:#f6ecd6;text-shadow:0 1px 2px rgba(0,0,0,.8);letter-spacing:.05em;white-space:nowrap;overflow:hidden}
+.spn.core span{color:#f2cf6e;font-weight:900}
+.spn:hover,.spn:focus-visible{transform:translateY(-14px)}
+.spn.out{transform:translateY(-120px) rotate(-4deg);filter:drop-shadow(0 10px 8px rgba(0,0,0,.5))}
+.gl{position:absolute;z-index:2;min-height:34px;padding:2px 22px 6px;font:700 15px 'LXGW WenKai TC';letter-spacing:.12em;pointer-events:none}
+.shelfnote{position:absolute;left:0;right:0;bottom:-56px;text-align:center}
+.skbook{position:fixed;inset:0;z-index:2;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .35s}
+.skbook .wbk{width:min(900px,78vw,calc((100vh - 230px)*1.333))}
+.skbook{padding-bottom:70px}
+.skbook .fly{position:absolute;opacity:0;pointer-events:none}
+.shelfw.dim .shelfnote{opacity:0}.shelfw.dim .shelf{filter:brightness(.45) blur(2px);transition:filter .4s}.shelfw .shelf{transition:filter .4s}
+.skbook.on{opacity:1;pointer-events:auto}
+
+/* ── 打字機：問答 ── */
+.tw{display:flex;gap:26px;align-items:flex-end}
+.tw .mach{position:relative;height:min(80vh,820px);aspect-ratio:813/901}
+.tw .mach>img{width:100%;height:100%;filter:drop-shadow(0 24px 24px rgba(0,0,0,.5))}
+.tw .sheet{position:absolute;left:6.5%;top:4%;width:86%;height:39%;overflow:auto;padding:2% 3%;font:400 clamp(13px,1.05vw,15.5px)/1.85 'Courier Prime','Noto Sans TC',monospace;scrollbar-width:thin}
+.tw .sheet h2{margin:0;font:700 1.35em 'Courier Prime','Noto Serif TC'}
+.tw .sheet .sub{margin:.2em 0 .8em;color:var(--muted);font-size:.85em}
+.tw .q{margin:.9em 0 .2em;font-weight:700}
+.tw .a{margin:0;white-space:pre-wrap}
+.tw .a.miss{color:var(--red)}
+.tw .a.cur::after{content:"▌";animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.tw form{position:absolute;left:8%;top:44%;width:82%;display:flex;gap:8px;align-items:center}
+.tw input{flex:1;min-height:44px;border:0;background:transparent;font:700 clamp(13px,1.05vw,16px) 'Courier Prime','Noto Sans TC';color:#2a2622}
+.tw input::placeholder{color:#8a7f70}
+.tw form button{min-height:44px;font-size:14px;padding:4px 18px 8px}
+.tw .qs{display:flex;flex-direction:column;gap:10px;width:min(300px,24vw);margin-bottom:6%}
+.tw .qs button{justify-content:flex-start;text-align:left;font:500 14px/1.4 'LXGW WenKai TC';padding:10px 26px 14px;transition:transform .2s}
+.tw .qs button:nth-child(odd){transform:rotate(-1.2deg)}.tw .qs button:nth-child(even){transform:rotate(1deg)}
+.tw .qs button:hover{transform:translateX(-6px)}
+
+/* ── 信封：聯絡 ── */
+.ev{position:relative;width:min(760px,70vw);height:min(560px,72vh)}
+.ev .env{position:absolute;left:50%;bottom:0;width:62%;transform:translateX(-50%);z-index:1}
+.ev .env img{position:absolute;left:0;bottom:0;width:100%;filter:drop-shadow(0 18px 18px rgba(0,0,0,.45))}
+.ev .env .open,.ev .env .body{opacity:0}
+.ev .flap{position:absolute;left:0;width:100%;top:38.94%;height:40.64%;transform-origin:50% 0;transform-style:preserve-3d;visibility:hidden}
+.ev .flap.on{visibility:visible}
+.ev .flap img{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden;filter:none}
+.ev .flap .fb{transform:rotateX(180deg)}
+.ev.s1 .env .open{opacity:1}.ev.s1 .env .closed{opacity:0}
+.ev .env{aspect-ratio:518/529}
+.ev .env .wob{animation:none}
+.ev.s0 .env{animation:shake .45s}
+@keyframes shake{25%{transform:translateX(-50%) rotate(-2deg)}75%{transform:translateX(-50%) rotate(2deg)}}
+.ev .pc{position:absolute;left:50%;top:0;width:56%;aspect-ratio:720/462;z-index:2;opacity:0;cursor:default;transform-origin:50% 50%}
+.ev .pocket{position:absolute;left:50%;bottom:0;width:62%;aspect-ratio:518/529;transform:translateX(-50%);z-index:3;opacity:0;pointer-events:none}
+.ev .pocket img{position:absolute;left:0;bottom:0;width:100%}
+.ev.s1 .pocket{opacity:1}
+.ev .pc{perspective:1600px}
+.pc .pci{position:absolute;inset:0;transform-style:preserve-3d}
+.pc .pcb,.pc .pcf{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.pc .pcf{transform:rotateY(180deg)}
+.ev.s3 .pc{cursor:url(img/cur-hand.png) 1 3,pointer}
+.pc img.bg{width:100%;height:100%;filter:drop-shadow(0 14px 16px rgba(0,0,0,.45))}
+.pc .msg{position:absolute;left:6%;top:9%;width:38%;font:400 clamp(9px,.82vw,12px)/1.7 'LXGW WenKai TC'}
+.pc .to div{position:absolute;left:52.5%;width:42%;font:500 clamp(8px,.72vw,11px)/1.4 'Noto Sans TC';white-space:nowrap}.pc .t1{top:47.8%}.pc .t2{top:60.2%}.pc .t3{top:73.4%}
+.pc .copy{font:700 clamp(8px,.7vw,10px) 'Noto Sans TC';color:var(--red);margin-left:4px;min-height:24px}
+.pc .stp{position:absolute;left:80.6%;top:6.4%;width:13.2%;height:24%;object-fit:cover}
+.pc .owk{position:absolute;right:21%;top:28%;width:30%;aspect-ratio:688/262;background:url(img/stamp-ink.webp) center/100% 100% no-repeat;display:grid;place-items:center;font:900 clamp(10px,1vw,15px) 'Noto Serif TC',serif;color:#8e2a20;transform:rotate(-8deg);opacity:.9;letter-spacing:.35em;padding-left:.35em}
+
+/* ── 手機 ── */
+#small{display:none}
+@media (max-width:900px),(max-aspect-ratio:1/1){#scene,#hint,#reader,.chnav{display:none}#small{display:grid;place-items:center;position:fixed;inset:0;padding:24px}
+  #small{background:#1c140c url(img/base.webp) center/cover no-repeat}#small::before{content:"";position:fixed;inset:0;background:rgba(28,18,8,.55)}
+  #small .np2{--w:min(340px,88vw);--h:calc(var(--w)*419/316);--l:calc(var(--h)*.0513);position:relative;width:var(--w);height:var(--h);padding:calc(var(--h)*.1575 - var(--l)*.78) 8% 0 23%;background:url(img/ui-notepaper.webp) center/100% 100% no-repeat;font:400 calc(var(--l)*.6)/var(--l) 'LXGW WenKai TC','Noto Serif TC',serif;color:#2a2622;filter:drop-shadow(0 14px 18px rgba(0,0,0,.5));transform:rotate(-1.5deg)}
+  #small .np2 h2,#small .np2 p{margin:0;height:var(--l);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #small .np2 h2{font:900 calc(var(--l)*.74)/var(--l) 'Noto Serif TC',serif;letter-spacing:.1em}
+  #small .np2 .red{color:#a3362c;font-weight:700}#small .np2 a{color:#7a1c14}#small .np2 .go{font-weight:700}#small .np2 .sm{font-size:calc(var(--l)*.46);color:#6b6257}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
+
+/* 章節裡的滑鼠：手繪鉛筆；可以點的地方換成老印刷品裡的指示手 ☞ */
+body.open,#reader,#pop,.chnav,.ccard{cursor:url(img/cur-pencil.png) 1 1,auto}
+#reader a,#reader button,#pop a,#pop button,.chnav button,#reader .pg,#reader .spn,#reader .card,#reader .fr,#reader .ev.s3 .pc,#reader .npctl button,#reader .qs button{cursor:url(img/cur-hand.png) 1 3,pointer}
+#reader input,#reader textarea{cursor:text}
+/* 不要讓瀏覽器把圖片當成可以拖曳的東西（點的時候會閃出半透明的圖） */
+img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+
+/* 作品書架：封面朝外 */
+.wcv{position:absolute;padding:0;border:0;background:none;transform-origin:50% 100%;transform:rotate(var(--r,0deg));transition:transform .35s cubic-bezier(.3,1.4,.5,1),filter .25s;filter:drop-shadow(0 8px 8px rgba(0,0,0,.45))}
+.wcv .cv{position:absolute;inset:0;width:100%;height:100%;filter:var(--tint,none)}
+.pb .cvlb{display:none}.pb.closed .cvlb,.pb.shutting .cvlb{display:flex}
+.wcv .lb,.cvlb{position:absolute;left:17%;right:9%;top:16%;padding:6% 5% 5%;background:url(img/bk-pageR.webp) center/100% 100%;box-shadow:0 1px 3px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;gap:3px;transform:rotate(-.6deg)}
+.cvlb{font-size:1.5em}.cvlb b{font:900 2.4cqw/1.2 'Noto Serif TC',serif;color:#2a2622;margin-top:.4em}.cvlb small{font:400 1.2cqw 'Courier Prime';color:#6b6257;letter-spacing:.12em;text-transform:uppercase}.cvlb img{width:100%;aspect-ratio:4/3;object-fit:cover;mix-blend-mode:multiply}
+.wcv .lb img{width:100%;aspect-ratio:4/3;object-fit:cover;mix-blend-mode:multiply}
+.wcv .lb b{font:900 17px/1.2 'Noto Serif TC',serif;color:#2a2622;letter-spacing:.06em;margin-top:4px}
+.wcv .lb small{font:400 10px 'Courier Prime';color:#6b6257;letter-spacing:.12em;text-transform:uppercase}
+.wcv:hover,.wcv:focus-visible{transform:translateY(-12px) rotate(var(--r,0deg));filter:drop-shadow(0 18px 12px rgba(0,0,0,.5))}
+.shelf .more{position:absolute;transform:translate(-50%,-50%) rotate(-2deg);padding:10px 26px 14px;font:700 17px 'LXGW WenKai TC';color:#7a1c14;text-decoration:none;white-space:nowrap}
+.wbk .in ul.sk{list-style:none;margin:1.2cqw 0 0;padding:0;columns:2;column-gap:2.2cqw;font:400 1.62cqw/2 'Noto Serif TC'}
+.wbk .in ul.sk li{display:flex;justify-content:space-between;gap:.6em;border-bottom:1px dotted rgba(60,40,20,.25)}
+.wbk .in ul.sk li i{font-style:normal;font-size:.82em;color:#8a7f72}.wbk .in ul.sk li.l3 b{color:#7a1c14}
+.wbk .lead{font:400 2cqw/1.7 'LXGW WenKai TC';color:#3a2f1e;margin:.4cqw 0 0}
+.wbk .how{margin:1cqw 0 0;padding-left:1.4em;font:400 2.05cqw/1.95 'LXGW WenKai TC';color:#2b2a33}.wbk .how li{margin-bottom:1.2cqw}
+</style>
+</head>
+<body>
+<div id="scene"><img class="base" src="img/base.webp" alt=""><img class="base night" src="img/base-night.webp" alt=""></div>
+<div id="veil"></div><div id="lens" aria-hidden="true"><div class="rig"><div class="view"><div></div></div><img src="img/ui-lens.png" alt=""></div></div><div id="tag"></div>
+<p id="loading" class="strip">正在把東西擺上桌…</p>
+<p id="hint" class="strip">點桌上的東西看看 ・ 檯燈可以開關</p>
+<div id="reader" role="dialog" aria-modal="true" aria-label="章節"></div>
+<div class="chnav"><button id="prev" class="strip">← 上一樣</button><span id="chname"></span><button id="next" class="strip">下一樣 →</button></div>
+<div id="toast" class="strip"></div>
+<div id="pop"></div>
+<section id="small"><div class="np2">
+  <h2>林廷一</h2>
+  <p>系統開發・網站・App</p>
+  <p class="red">接案中 ✓ 台中・可遠端合作</p>
+  <p>從需求、設計一路做到上線。</p>
+  <p>ERP 導入、後台、會員 App、</p>
+  <p>舊系統整合，都可以聊聊。</p>
+  <p><a href="mailto:gxgemini777@gmail.com">gxgemini777@gmail.com</a></p>
+  <p><a href="https://github.com/DHoper" target="_blank" rel="noopener">github.com/DHoper</a></p>
+  <p><a class="go" href="https://dhoper.github.io/Personal-Web/" target="_blank" rel="noopener">看作品與經歷（像素版）→</a></p>
+  <p class="sm">書桌版請用電腦打開這個網址</p>
+</div></section>
+
+<script>
+{
+const W=1767,H=992;
+const CH={notebook:'自我介紹',frame:'關於我',corkboard:'經歷',newspaper:'工作專案',openbook:'技能',books:'作品集',typewriter:'問答',envelope:'聯絡'};
+const ORDER=['notebook','frame','corkboard','newspaper','openbook','books','typewriter','envelope'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ── 資料（取自個人網站） ── */
+const EXP=[
+ {p:'2025.06 – 現在',now:1,t:'資深系統開發工程師',c:'耐特資訊',pts:['與 PM 協作，將業務需求轉化為系統規格與技術設計','負責大型系統的架構設計與核心開發','建置 CI/CD、源碼掃描與 AI Agent 自動化測試','推動團隊導入生成式 AI 開發方式']},
+ {p:'2024.08 – 2025.04',t:'網頁工程師（全端）',c:'雄互聯科技',pts:['依醫療院所需求規劃並開發新系統','整合舊系統、PACS 醫療影像儀器與資料庫','維護既有系統，擴充功能與修正錯誤']},
+ {p:'2023.12 – 2024.06',t:'軟體工程師',c:'富錦未來',pts:['獨立負責軟體開發，從需求到上線','研讀 Odoo 原始碼，建置公司專屬 ERP','以 Next.js 開發補習班家長 App 與教務系統']},
+ {p:'學歷',t:'資訊學系',c:'國立台中空中大學',pts:['TOEIC 780','邊工作邊把資訊基礎補扎實']},
+];
+const PROJ=[
+ {k:'頭版',t:'大型系統開發',s:'架構設計 × 交付流程 × AI 導入',sum:'負責大型系統的架構設計與核心開發，並建立團隊的自動化交付流程，推動生成式 AI 融入日常開發。',h:['大型系統架構設計與核心開發','CI/CD、源碼掃描與 AI Agent 自動化測試','推動團隊導入生成式 AI 開發流程'],tags:'架構設計 · CI/CD · AI Agent',box:[30,240,630,1040]},
+ {k:'企業',t:'Odoo ERP 導入',s:'公司專屬 ERP 建置與客製',sum:'研讀 Odoo 原始碼掌握核心架構，獨立完成公司 ERP 的架設、模組客製與上線。',h:['研讀原始碼掌握核心架構','客製模組與前端介面','Python ORM + PostgreSQL'],tags:'Odoo 17 · Python · PostgreSQL',link:'https://github.com/DHoper/odoo17',box:[505,752,632,1330]},
+ {k:'醫療',t:'醫療系統介接',s:'新系統建置 × PACS 儀器整合',sum:'依醫療院所需求建置新系統，並把既有系統、PACS 醫療影像儀器與資料庫整合到同一平台。',h:['需求分析與系統規劃','PACS 醫療儀器資料介接','舊系統資料整合與移轉'],tags:'C# · .NET Core · SQL Server',box:[30,752,516,1330]},
+ {k:'教育',t:'補習班 App',s:'家長 PWA × 教務管理系統',sum:'為補習班打造家長端 App 與教務管理系統，讓老師、家長與行政在同一平台即時溝通。',h:['即時聊天與背景推播通知','出缺席紀錄、課表查詢','班級、課程與行政管理後台'],tags:'Next.js 14 · PWA · Web Push',box:[628,240,1004,1045]},
+];
+const WORKS=[
+ {t:'神諭塔羅',en:'Oracle Tarot',img:'img/w-oracle-tarot.webp',tl:'走進德爾菲神殿，抽一副希臘神話塔羅',sum:'以德爾菲神殿為舞台的塔羅占卜網站。撥開帷幕進殿、選問題、選牌陣、洗牌翻牌到解讀，整段流程都做成有儀式感的互動。',h:['規則式解讀引擎，不靠 AI 也能給完整解讀','正位、逆位各有一張牌面，翻牌有專屬轉場','AI「叩問」經 Cloudflare Worker 呼叫 DeepSeek'],tech:'JavaScript · Cloudflare Workers · DeepSeek',live:'https://dhoper.github.io/delphi-oracle/',src:'https://github.com/DHoper/delphi-oracle'},
+ {t:'問名堂',en:'Wen Ming Tang',img:'img/w-wenmingtang.webp',tl:'廟口算命攤風格的姓名解讀',sum:'輸入姓名就能看名字解讀，也能替孩子取名。所有計算都在瀏覽器完成，想聽細說時才接 DeepSeek。',h:['姓名學規則引擎，有生辰時解讀更深入','取名模式：竹籤候選名、兩名對照','手繪風格素材，搭配音效與轉場'],tech:'JavaScript · Cloudflare Workers · DeepSeek',live:'https://dhoper.github.io/wenmingtang/',src:'https://github.com/DHoper/wenmingtang'},
+ {t:'Vidscope',en:'Vidscope',img:'img/w-vidscope.webp',tl:'一個搜尋框，搜遍各平台的影片',sum:'把 YouTube、Vimeo、Internet Archive、Pexels 等來源的影片放在同一個地方搜尋、篩選、播放。',h:['每個平台是一個 adapter，新增來源只要寫一個檔案','GitHub Actions 每 3 小時自動爬取一次','擴充功能補上 YouTube 與全網即時搜尋'],tech:'JavaScript · GitHub Actions · Chrome Extension',live:'https://dhoper.github.io/vidscope/',src:'https://github.com/DHoper/vidscope'},
+ {t:'投準',en:'JobFit',img:'img/w-jobfit.webp',tl:'在職缺頁按一下，看這份工作值不值得投',sum:'Chrome 擴充功能。對照你的經歷評估職缺，標出責任制、薪資面議、派遣等常見地雷。',h:['104 職缺頁自動出現評估按鈕','地雷偵測，碰到自訂底線直接建議跳過','AI 金鑰由 Cloudflare Worker 代管'],tech:'Chrome Extension · Cloudflare Workers · DeepSeek',src:'https://github.com/DHoper/jobfit'},
+ {t:'網頁寵物',en:'WebPet',img:'img/w-webpet.webp',tl:'在網頁上散步的像素小動物',sum:'可以放進任何網站的網頁寵物，會在畫面上走動、休息、回應滑鼠。像素版裡的馬來貘就是牠。',h:['純前端，一行 script 就能放進網站','動作狀態機：走路、休息、被摸','像素風格角色'],tech:'JavaScript · Canvas',src:'https://github.com/DHoper/webpet'},
+];
+let QA=null,SK=null,SP=null;
+fetch('qa.json').then(r=>r.json()).then(d=>QA=d);
+const DATA=Promise.all([fetch('skills.json').then(r=>r.json()).then(d=>SK=d),fetch('spines.json').then(r=>r.json()).then(d=>SP=d)]);
+
+/* ── 場景 ── */
+const scene=document.getElementById('scene'),tag=document.getElementById('tag'),reader=document.getElementById('reader');
+let meta={},PICK=[],hot=null,lifted=null,current=null;
+function fit(){const s=Math.max(innerWidth/W,innerHeight/H);scene.style.transform=`translate(${-W*s/2}px,${-H*s/2}px) scale(${s})`;scene._s=s}
+addEventListener('resize',fit);fit();
+{const h=new Date().getHours();if(h>=18||h<6)document.body.classList.add('lamp')}
+fetch('meta.json').then(r=>r.json()).then(list=>{
+  list.forEach(o=>{meta[o.id]=o;const d=document.createElement('div');d.className='obj';d.id='o-'+o.id;
+    d.style.cssText=`left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px`;d.innerHTML=o.id==='pencils'?['a','b','c'].map(n=>`<span class="pc"><img src="img/pencil-${n}.png" alt=""><img class="n" src="img/n-pencil-${n}.png" alt=""></span>`).join(''):`<img src="img/${o.id}.png" alt=""><img class="n" src="img/n-${o.id}.png" alt="">`;scene.appendChild(d)});
+  PICK=list.filter(o=>o.hit).reverse();
+  scene.insertAdjacentHTML('beforeend',`<img class="dfx screen" id="fx-screen" src="img/fx-screen.webp" alt=""><img class="dfx steam" id="fx-steam1" src="img/fx-steam.webp" alt="" style="left:911px;top:222px"><img class="dfx steam" id="fx-steam2" src="img/fx-steam.webp" alt="" style="left:925px;top:216px"><img class="dfx zzz" id="fx-zzz" src="img/fx-zzz.webp" alt="" style="left:1152px;top:560px">`);
+  ambient();
+  const imgs=[...scene.querySelectorAll('img')];
+  Promise.race([Promise.all(imgs.map(i=>i.decode().catch(()=>{}))),wait(6000)]).then(()=>{
+    // 進場：桌子先出現，桌上的東西由後往前一件件落到桌上
+    const objs=[...scene.querySelectorAll('.obj')].sort((a,b)=>parseFloat(a.style.top)-parseFloat(b.style.top));
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)objs.forEach((d,i)=>d.animate([{opacity:0,transform:'translateY(-30px) scale(1.04) rotate(-1.5deg)'},{opacity:1,transform:'translateY(2px) scale(.995)',offset:.72},{transform:'none'}],{duration:560,delay:350+i*70,easing:'cubic-bezier(.35,.2,.3,1)',fill:'backwards'}));
+    scene.classList.add('ready');document.getElementById('loading').classList.add('done');setTimeout(()=>ORDER.forEach(k=>{ghImg(`img/${k}.png`);ghImg(`img/n-${k}.png`)}),1200);setTimeout(()=>document.getElementById('hint').classList.add('show'),350+objs.length*70+500);
+    const idle=window.requestIdleCallback||(f=>setTimeout(f,400));idle(()=>ORDER.forEach(loadCh))});
+});
+const MUG=[[912,318],[985,312],[1012,330],[1010,372],[990,410],[930,410],[912,380]];
+const LAMP=[[980,200],[1060,150],[1150,110],[1260,95],[1275,130],[1210,200],[1200,330],[1235,420],[1150,450],[1085,420],[1100,340],[990,330]];
+function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[e,f]=p[j];if((b>y)!==(f>y)&&x<(e-a)*(y-b)/(f-b)+a)c=!c}return c}
+function pick(px,py){for(const o of PICK){const x=px-o.x,y=py-o.y;if(x<0||y<0||x>=o.w||y>=o.h)continue;const row=o.hit[Math.min(o.hit.length-1,Math.floor(y/4))];
+  if(row&&row[Math.min(row.length-1,Math.floor(x/4))]==='1')return o.id}return inPoly(px,py,MUG)?'mug':inPoly(px,py,LAMP)?'lamp':null}
+const LABEL=id=>id==='mug'?['咖啡','還熱著']:id==='lamp'?[document.body.classList.contains('lamp')?'關燈・白天':'開燈・晚上','檯燈']:[meta[id].ch,meta[id].sub];
+function toScene(e){const r=scene.getBoundingClientRect(),s=scene._s;return[(e.clientX-r.left)/s,(e.clientY-r.top)/s]}
+addEventListener('mousemove',e=>{if(!PICK.length||lifted||current)return;const k=pick(...toScene(e));
+  if(k!==hot){hot&&meta[hot]&&document.getElementById('o-'+hot).classList.remove('on');hot=k;k&&meta[k]&&document.getElementById('o-'+k).classList.add('on');document.body.style.cursor=k?'pointer':''}
+  if(k){const[a,b]=LABEL(k);tag.innerHTML=esc(a)+`<small>${esc(b)}</small>`;tag.style.left=Math.min(e.clientX+26,innerWidth-134)+'px';tag.style.top=Math.max(8,e.clientY-74)+'px';tag.classList.add('on')}else tag.classList.remove('on')});
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)}
+scene.addEventListener('click',()=>{
+  if(current){closeCh();return}
+  if(!hot)return;const k=hot;tag.classList.remove('on');
+  if(k==='lamp'){document.body.classList.toggle('lamp');return}
+  if(TOY[k]){TOY[k](k);   // 桌上的東西在動的時候，先把放大鏡收起來（鏡片裡是靜止的分身，會擋住動作）
+    const dur={tapir:1700,pencils:5000,lamp:900,mug:1200,frame:900}[k];if(dur&&!pop.classList.contains('on')){document.body.classList.add('busy');clearTimeout(window._bz);window._bz=setTimeout(()=>{if(!TOY._lap)document.body.classList.remove('busy')},dur)}
+    return}
+  openCh(k)});
+
+/* ── 桌上小物件 ── */
+const SITE='https://dhoper.github.io/Personal-Web/';
+const NOTES=[['TODO：先把需求問清楚，再動手。','（第一份工作學到的事）'],['每次 push：<br>建置 → 掃描 → 測試 → 才部署','（耐特資訊的 CI/CD）'],['看不懂？<br>去讀原始碼。','（Odoo 就是這樣摸透的）'],['大問題拆小，<br>先做最關鍵的那一件。','（壓力大的時候）'],['接案中 ✓<br>台中・可遠端合作','（現在）']];let noteI=0;
+function rise(el,{dy=-70,dur=2600,peak=.75,sx=1}={}){return el.animate([{opacity:0,transform:`translateY(0) scaleX(${sx}) scale(.8)`},{opacity:peak,offset:.3},{opacity:0,transform:`translateY(${dy}px) scaleX(${sx}) scale(1.15)`}],{duration:dur,easing:'ease-out'})}
+let ambT=null;function ambient(){clearInterval(ambT);let n=0;ambT=setInterval(()=>{if(current||document.hidden)return;n++;
+  if(n%2)rise(document.getElementById('fx-steam'+(1+(n>>1)%2)),{peak:.35,sx:(n>>1)%2?-1:1});
+  if(n%5===0)rise(document.getElementById('fx-zzz'),{dy:-46,dur:3200,peak:.85})},1700)}
+setInterval(()=>{if(!document.body.classList.contains('lamp')||document.hidden||Math.random()<.6)return;const n=scene.querySelector('.base.night');n&&n.animate([{filter:'brightness(1)'},{filter:'brightness(1.06)',offset:.3},{filter:'brightness(.97)',offset:.55},{filter:'brightness(1)'}],{duration:500+Math.random()*500})},2200);
+function wobble(k,frames,o={}){return document.getElementById('o-'+k).animate(frames,{duration:600,easing:'cubic-bezier(.3,1.5,.5,1)',...o})}
+const pop=document.getElementById('pop');
+/* 放大鏡游標 */
+{const L=document.getElementById('lens'),V=L.querySelector('.view'),inner=V.firstElementChild,Z=1.9;let mx=-999,my=-999,raf=0,built=false;
+ const fine=matchMedia('(pointer:fine)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const build=()=>{if(built)return;built=true;const c=scene.cloneNode(true);c.removeAttribute('id');c.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+   c.style.cssText='position:absolute;left:0;top:0;width:1767px;height:992px;opacity:1;transform:none';inner.appendChild(c)};
+ const active=()=>fine&&scene.classList.contains('ready')&&!document.body.classList.contains('open')&&!document.body.classList.contains('busy')&&!pop.classList.contains('on')&&!current;
+ const draw=()=>{raf=0;const on=active()&&mx>-999;L.classList.toggle('on',on);document.body.classList.toggle('lensing',on);if(!on)return;build();
+   // 鏡片中心（放大鏡圖上的鏡片圓心）對準游標
+   const cx=58.7/201*112,cy=60/202*113;L.style.transform=`translate(${mx-cx}px,${my-cy}px)`;
+   const r=scene.getBoundingClientRect(),s=scene._s,px=(mx-r.left)/s,py=(my-r.top)/s,vw=V.clientWidth,vh=V.clientHeight;
+   inner.style.transform=`translate(${vw/2-px*s*Z}px,${vh/2-py*s*Z}px) scale(${s*Z})`;
+   L.classList.toggle('hot',!!hot)};
+ const req=()=>{if(!raf)raf=requestAnimationFrame(draw)};
+ addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;mx=e.clientX;my=e.clientY;req()},{passive:true});
+ document.addEventListener('pointerleave',()=>{mx=-999;req()});
+ new MutationObserver(req).observe(document.body,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(req).observe(pop,{attributes:true,attributeFilter:['class']});
+ // 鏡片裡的桌面分身只建一次：白天／晚上跟著 body 的 class 自動切換，不用重建
+}
+async function popOpen(k,html,cls,onPaper){const d=document.getElementById('o-'+k),from=deskRect(k);
+  document.body.classList.add('open');pop.innerHTML=`<div class="paper ${cls}">${html}</div><p class="hint strip">${onPaper?'點便條紙撕下一張・點旁邊放回去':'點一下放回去'}</p>`;pop.classList.add('on');
+  await Promise.all([...pop.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));
+  const p=pop.querySelector('.paper'),r=p.getBoundingClientRect();d.style.opacity=0;
+  const t0=`translate(-50%,-50%) translate(${from.x+from.w/2-innerWidth/2}px,${from.y+from.h/2-innerHeight/2}px) scale(${Math.min(from.w/r.width,from.h/r.height)}) rotate(${cls==='note'?-12:-6}deg)`;
+  p.style.transform='translate(-50%,-50%)';
+  p.animate([{transform:t0},{transform:'translate(-50%,-50%) translateY(-30px) rotate(4deg) scale(1.04)',offset:.6},{transform:'translate(-50%,-50%)'}],{duration:700,easing:'cubic-bezier(.3,.8,.3,1)'});
+  pop.onclick=async e=>{if(e.target.closest('a'))return;if(onPaper&&e.target.closest('.paper')){onPaper(p);return}pop.onclick=null;
+    await p.animate([{transform:'translate(-50%,-50%)'},{transform:t0}],{duration:480,easing:'cubic-bezier(.6,0,.4,1)',fill:'forwards'}).finished;
+    document.body.classList.remove('open');d.style.opacity='';pop.classList.remove('on');pop.innerHTML=''}}
+const TOY={
+ mug:()=>{for(let i=0;i<4;i++)setTimeout(()=>rise(document.getElementById('fx-steam'+(1+i%2)),{peak:.8,dur:2000,dy:-90,sx:i%2?-1:1}),i*260);toast('咖啡還熱著。下班後的小作品，多半是配著它寫的。')},
+ tapir:k=>{document.getElementById('o-'+k).style.transformOrigin='50% 85%';   // 睡著的貘被戳一下：深吸一口氣、左右挪一挪、再窩回去
+   wobble(k,[{transform:'none',offset:0},{transform:'scale(1.025,1.06) translateY(-2px)',offset:.2},{transform:'rotate(-3.5deg) translateX(-5px) scale(1.01)',offset:.38},
+     {transform:'rotate(2.5deg) translateX(4px)',offset:.56},{transform:'rotate(-1deg) translateX(-1px)',offset:.72},{transform:'scale(1.015,.965)',offset:.86},{transform:'none',offset:1}],{duration:1500,easing:'ease-in-out'});
+   rise(document.getElementById('fx-zzz'),{dy:-60,dur:2200,peak:1});toast('這是馬來貘。像素版網站裡，牠會在頁面下面散步。')},
+ pencils:k=>{ // 三支六角鉛筆往長軸的垂直方向滾：每轉過一面，筆身寬度微縮、光影一明一暗，滾到停；過一下再滾回來
+   const pcs=[...document.querySelectorAll('#o-pencils .pc')],phi=-35.7,v=[.583,.812],face=4.2;
+   const roll=(from,to,dur,delay,el)=>{const N=36,fr=[];for(let i=0;i<=N;i++){const f=i/N,e=1-Math.pow(1-f,2.6),dd=from+(to-from)*e,ph=Math.abs(dd)/face;
+       fr.push({offset:f,transform:`translate(${v[0]*dd}px,${v[1]*dd}px) rotate(${phi}deg) scaleY(${1-.11*Math.abs(Math.sin(Math.PI*ph))}) rotate(${-phi}deg)`,filter:`brightness(${1-.09*Math.sin(2*Math.PI*ph)})`})}
+     return el.animate(fr,{duration:dur,delay,easing:'linear',fill:'forwards'})};
+   const dist=[17,22,27];
+   pcs.forEach((el,i)=>roll(0,dist[i],1100+i*120,(2-i)*40,el));
+   setTimeout(()=>pcs.forEach((el,i)=>roll(dist[i],0,1000+i*100,i*50,el)),2800)},
+ sticky1:k=>{const sheet=i=>{const[t,sm]=NOTES[i%NOTES.length];return `<div class="sh"><img class="bgi" src="img/ui-sticky.webp" alt=""><div class="t">${t}<small>${sm}</small></div></div>`};
+   popOpen(k,sheet(noteI+1)+sheet(noteI)+`<span class="cnt">${noteI%NOTES.length+1} / ${NOTES.length}</span>`,'note',async p=>{
+     // 撕下最上面一張：從右下角掀起、往上翻、飛走；下面那張就是下一頁
+     if(p._t)return;p._t=1;const sh=p.querySelectorAll('.sh'),top=sh[sh.length-1];
+     top.style.transformOrigin='50% 4%';
+     await top.animate([{transform:'none',opacity:1,filter:'drop-shadow(0 0 0 rgba(0,0,0,0))'},
+       {transform:'rotateX(14deg) rotateZ(-1deg)',filter:'drop-shadow(0 18px 10px rgba(0,0,0,.25))',offset:.3},
+       {transform:'translate(14px,-26px) rotateX(8deg) rotateZ(-5deg)',filter:'drop-shadow(0 24px 14px rgba(0,0,0,.3))',opacity:1,offset:.5},
+       {transform:'translate(300px,-70px) rotateZ(14deg)',opacity:1,offset:.8},
+       {transform:'translate(520px,-90px) rotateZ(22deg)',opacity:0,filter:'drop-shadow(0 30px 18px rgba(0,0,0,.2))'}],
+       {duration:950,easing:'cubic-bezier(.45,.05,.35,1)',fill:'forwards'}).finished;
+     top.remove();noteI++;const nt=p.querySelectorAll('.sh');nt[nt.length-1].animate([{transform:'translate(3px,4px) rotate(1.5deg)'},{transform:'none'}],{duration:260,easing:'ease-out',fill:'forwards'});p.insertAdjacentHTML('afterbegin',sheet(noteI+1));p.querySelector('.cnt').textContent=`${noteI%NOTES.length+1} / ${NOTES.length}`;p._t=0})},
+ stampcards:k=>{const L=[[8.6,34.3,'大型系統・耐特資訊'],[52,34.3,'醫療系統・雄互聯'],[8.6,63.2,'補習班 App・富錦未來'],[52,63.2,'Odoo ERP・富錦未來']];
+   popOpen(k,`<img class="bgi" src="img/stamp-album.webp" alt="郵票收藏卡">${L.map(([x,y,t])=>`<span class="lb" style="left:${x}%;top:${y}%;width:36.2%">${t}</span>`).join('')}<div class="ttl"><b>收集到的郵票</b>做過的每個系統，都在這裡貼一張。<br>細節請看桌上的報紙。</div>`,'album')},
+ laptop:async()=>{if(TOY._lap)return;TOY._lap=1;document.body.classList.add('busy');const sc=document.getElementById('fx-screen');sc.classList.add('on');toast('> npm run portfolio');await wait(800);
+   const o={x:560,y:140,w:212,h:222},s0=scene._s,z=Math.min(innerWidth/(o.w*s0),innerHeight/(o.h*s0))*.85,s=s0*z;
+   const cx=o.x+o.w/2,cy=o.y+o.h/2;
+   scene.animate([{transform:scene.style.transform},{transform:`translate(${innerWidth/2-cx*s-innerWidth/2}px,${innerHeight/2-cy*s-innerHeight/2}px) scale(${s})`}],{duration:1100,easing:'cubic-bezier(.6,0,.3,1)',fill:'forwards'});
+   await wait(1100);
+   pop.innerHTML=`<a class="go strip" href="${SITE}" target="_blank" rel="noopener">打開 PIXEL 版網站 →</a><p class="hint strip">點其他地方回到書桌</p>`;pop.classList.add('on');
+   pop.onclick=async e=>{if(e.target.closest('a'))return;pop.onclick=null;pop.classList.remove('on');pop.innerHTML='';
+     const a=scene.getAnimations();await scene.animate([{transform:getComputedStyle(scene).transform},{transform:scene.style.transform}],{duration:900,easing:'cubic-bezier(.6,0,.3,1)'}).finished;
+     a.forEach(x=>x.cancel());sc.classList.remove('on');TOY._lap=0;document.body.classList.remove('busy')}},
+};
+
+/* ── 開／關章節 ── */
+/* ── 素材預先載入：解碼完才播動畫，避免一塊一塊冒出來 ── */
+const ASSETS={notebook:['nb-spread','nb-pageL','nb-pageR','nb-flow','nb-cover','nb-halfL','nb-halfR'],frame:['fr-front','fr-back'],corkboard:['cork-board','stamp-ink','ui-indexcard'],newspaper:['np-page','np-top','np-bot'],openbook:['pf-spread','pf-pageL','pf-pageR','pf-cover','pf-halfL','pf-halfR'],books:['shelf','bk-spread','bk-pageL','bk-pageR','bk-cover','bk-halfL','bk-halfR','w-oracle-tarot','w-wenmingtang','w-jobfit','w-vidscope','w-webpet'],typewriter:['tw-machine','ui-strip'],envelope:['postcard-front','env-closed','env-open','env-pocket','env-body','env-flapF','env-flapB','postcard-back','stamp-tapir','stamp-ink']};
+const cache={};function load(src){if(!src.includes('.'))src=`img/${src}.webp`;if(!cache[src]){const i=new Image();i.src=src;cache[src]=i.decode().catch(()=>{})}return cache[src]}
+const loadCh=k=>Promise.race([Promise.all([...ASSETS[k].map(load),DATA]),new Promise(r=>setTimeout(r,3000))]);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const FLIPEL={notebook:'.nbk',frame:'.fr',corkboard:'.cw',newspaper:'.npv',openbook:'.wbk',books:'.shelfw',typewriter:'.mach',envelope:'.env'};
+function deskRect(k){const o=meta[k],r=scene.getBoundingClientRect(),s=scene._s;return{x:r.left+o.x*s,y:r.top+o.y*s,w:o.w*s,h:o.h*s}}
+function flipT(from,el){const r=el.getBoundingClientRect();const sx=from.w/r.width,sy=from.h/r.height,sc=Math.min(sx,sy);
+  return `translate(${from.x+from.w/2-(r.left+r.width/2)}px,${from.y+from.h/2-(r.top+r.height/2)}px) scale(${sc})`}
+/* 打開：桌上的物件微微浮起 → 換成章節素材，從桌上原位置飛到畫面中央 → 播放該物件自己的打開影格 */
+/* 鏡頭：打開時整張桌子往被拿起的物件方向推近一點，關上時拉回 */
+function camera(k,on){const o=meta[k],ox=(o.x+o.w/2)/W*100,oy=(o.y+o.h/2)/H*100;
+  const s=scene._s,z=on?1.045:1,base=`translate(${-W*s/2}px,${-H*s/2}px) scale(${s})`;
+  const cx=(o.x+o.w/2)*s,cy=(o.y+o.h/2)*s,dx=on?(W*s/2-cx)*.06:0,dy=on?(H*s/2-cy)*.06:0;
+  const to=`translate(${-W*s/2+dx-(z-1)*cx}px,${-H*s/2+dy-(z-1)*cy}px) scale(${s*z})`;
+  const a=scene.animate([{transform:getComputedStyle(scene).transform},{transform:on?to:base}],{duration:on?900:700,easing:'cubic-bezier(.45,.05,.25,1)',fill:'forwards'});
+  if(!on)a.finished.then(()=>{a.cancel()}).catch(()=>{});return a}
+/* 桌上那一張圖的分身：拿起時從桌上浮起、沿弧線飛向中央，途中淡出換成章節素材 */
+const flight=document.createElement('div');flight.id='flight';document.body.appendChild(flight);
+/* 分身圖：一開始就為每樣東西建好、解碼好，一直留在畫面上（隱藏），飛的時候不必等解碼 */
+const GH={};
+function ghImg(src){let im=GH[src];if(!im){im=new Image();im.alt='';im.src=src;im.style.display='none';flight.appendChild(im);GH[src]=im;im.decode&&im.decode().catch(()=>{})}return im}
+function ghost(k){const r=deskRect(k),im=ghImg(`img/${document.body.classList.contains('lamp')?'n-':''}${k}.png`);
+  clearGhost();im.getAnimations().forEach(a=>a.cancel());
+  Object.assign(im.style,{display:'block',left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px',opacity:'',transform:''});return im}
+function clearGhost(){for(const im of flight.children){im.getAnimations().forEach(a=>a.cancel());im.style.display='none'}}
+/* 拿起／放回共用的路徑：f=0 在桌上，f=1 在畫面中央。分身和章節素材每一格都在同一個中心、同樣大小 */
+function flightFrames(from,r,dir){
+  const fc=[from.x+from.w/2,from.y+from.h/2],rc=[r.left+r.width/2,r.top+r.height/2];
+  const fit=Math.min(r.width/from.w,r.height/from.h);          // 分身放大到章節大小的倍率
+  const arc=-Math.min(110,innerHeight*.11);
+  const F=[0,.2,.4,.6,.8,1],ease=f=>f;                         // 整體速度曲線交給 easing
+  const L=dir==='open'?1:0,at=f=>{const x=fc[0]+(rc[0]-fc[0])*f,y=fc[1]+(rc[1]-fc[1])*f+arc*Math.sin(Math.PI*f)-22*L*(1-f),s=(1+(fit-1)*f)*(1+.06*L*(1-f));return{x,y,s}};
+  const tilt=f=>(1-f)*28,rot=f=>(1-f)*-1.5+Math.sin(Math.PI*f)*2;
+  const go=F.map(f=>{const p=at(f);return{f,p}});
+  const gO=f=>f<.3?1:f>.62?0:1-(f-.3)/.32, cO=f=>f<.24?0:f>.56?1:(f-.24)/.32;
+  const ghost=go.map(({f,p})=>({offset:f,transform:`translate(${p.x-fc[0]}px,${p.y-fc[1]}px) scale(${p.s}) rotate(${rot(f)}deg)`,opacity:gO(f)}));
+  const ch=go.map(({f,p})=>({offset:f,transform:`translate(${p.x-rc[0]}px,${p.y-rc[1]}px) scale(${p.s/fit}) perspective(1200px) rotateX(${tilt(f)}deg) rotate(${rot(f)}deg)`,opacity:cO(f)}));
+  if(dir==='close'){ghost.reverse().forEach((k,i)=>k.offset=F[i]);ch.reverse().forEach((k,i)=>k.offset=F[i])}
+  return{ghost,ch}}
+async function openCh(k){if(current)return;current=k;hot=null;tag.classList.remove('on');document.body.style.cursor='';document.getElementById('hint').classList.remove('show');
+  const d=document.getElementById('o-'+k);d.classList.remove('on');
+  document.getElementById('chname').textContent=`${ORDER.indexOf(k)+1} / ${ORDER.length}　${CH[k]}`;
+  // 1. 預備：物件先往下壓一點，再浮起（陰影跟著變大）
+  document.body.classList.add('open');const g=ghost(k);d.classList.add('gone');
+  const lift=g.animate([{transform:'none',filter:'drop-shadow(0 2px 2px rgba(20,10,0,.3))'},{transform:'translateY(3px) scale(.985)',offset:.3},{transform:'translateY(-22px) scale(1.06) rotate(-1.5deg)',filter:'drop-shadow(0 26px 16px rgba(20,10,0,.5))'}],{duration:280,easing:'cubic-bezier(.3,.6,.3,1)',fill:'forwards'});
+  await loadCh(k);if(current!==k){lift.cancel();clearGhost();d.classList.remove('gone');return}
+  reader.innerHTML=`<div class="medium m-${k} flying arriving"><button class="close" aria-label="放回桌上">×</button>${BUILD[k]()}</div>`;
+  const m=reader.querySelector('.medium'),el=m.querySelector(FLIPEL[k]);reader.classList.add('on');
+  INTRO[k]&&INTRO[k](reader);
+  // 章節裡所有圖都解碼完才讓它出現：避免字先跑出來、書後到
+  m.style.opacity='0';
+  await Promise.all([Promise.race([Promise.all([...m.querySelectorAll('img')].map(i=>i.decode().catch(()=>{}))),wait(12000)]),lift.finished.catch(()=>{})]);if(current!==k){lift.cancel();clearGhost();d.classList.remove('gone');return}
+  // 2. 飛行：分身和章節素材走「同一條」弧線、同步放大，中段交叉換手，不會有誰先跳大
+  const from=deskRect(k);
+  camera(k,true);
+  const r=el.getBoundingClientRect(),T=900,E='cubic-bezier(.4,0,.2,1)';
+  const kf=flightFrames(from,r,'open');
+  lift.cancel();g.animate(kf.ghost,{duration:T,easing:E,fill:'forwards'});
+  m.style.opacity='';
+  const fl=el.animate(kf.ch,{duration:T,easing:E});
+  await wait(T*.78);if(current!==k)return;
+  const seq=SEQ[k]?SEQ[k](reader):null;   // 內容在落定前就開始寫，不會停頓
+  await fl.finished.catch(()=>{});clearGhost();
+  if(current!==k)return;
+  await seq;if(current!==k)return;
+  m.classList.remove('flying','arriving');m.querySelector('.close').onclick=closeCh;AFTER[k]&&AFTER[k](reader);m.querySelector('.close').focus({preventScroll:true,focusVisible:false})}
+/* 關上：素材飛回桌上原位置，再換回桌上的物件 */
+async function closeCh(next){const k=current;if(!k||closing)return;closing=true;const m=reader.querySelector('.medium');
+  const d=document.getElementById('o-'+k);
+  document.querySelectorAll('.ccard').forEach(x=>x.remove());
+  if(m&&k==='frame'&&reader._frHome)await reader._frHome();   // 相框翻在背面時，先翻回照片那面再放回桌上
+  if(m){const el=m.querySelector('.ev')||m.querySelector(FLIPEL[k]);m.classList.add('flying');
+    const from=deskRect(k),r=el.getBoundingClientRect(),T=720,E='cubic-bezier(.5,0,.3,1)';
+    const g=ghost(k);g.style.opacity=0;
+    document.body.classList.remove('open');camera(k,false);
+    const kf=flightFrames(from,r,'close');
+    el.animate(kf.ch,{duration:T,easing:E,fill:'forwards'});
+    await g.animate(kf.ghost,{duration:T,easing:E,fill:'forwards'}).finished.catch(()=>{});
+    d.classList.remove('gone');clearGhost();
+    d.animate([{transform:'translateY(-3px)'},{transform:'translateY(1px) scale(1.005,.99)'},{transform:'none'}],{duration:240,easing:'ease-out'});
+  }else{document.body.classList.remove('open');camera(k,false);d.classList.remove('gone')}
+  reader.classList.remove('on');reader.innerHTML='';reader._back=null;reader._sk=0;reader._cc=0;reader._frHome=null;current=null;closing=false;if(typeof next!=='string')document.getElementById('hint').classList.add('show');
+  if(typeof next==='string')openCh(next)}
+let closing=false;
+function step(d){if(!current)return;const i=ORDER.indexOf(current);closeCh(ORDER[(i+d+ORDER.length)%ORDER.length])}
+document.getElementById('prev').onclick=()=>step(-1);document.getElementById('next').onclick=()=>step(1);
+reader.addEventListener('click',e=>{if(e.target===reader)closeCh()});
+addEventListener('dragstart',e=>{if(e.target.tagName==='IMG')e.preventDefault()});
+addEventListener('keydown',e=>{if(!current)return;if(e.key==='Escape'){if(reader._back){reader._back();return}closeCh();return}if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&!AFTER.keys(e,1))step(1);if(e.key==='ArrowLeft'&&!AFTER.keys(e,-1))step(-1)});
+
+/* ── 會翻頁的本子：頁面是從 Recraft 畫的跨頁切出的紙張，繞著書脊 3D 翻過去 ── */
+const BOOKS={
+ nb:{rv:'write',src:'img/nb-spread.webp',W:1205,H:412,h:599,L:[50,9,565,370],R:[633,9,1158,370],tl:'img/nb-pageL.webp',tr:'img/nb-pageR.webp'},
+ pf:{rv:'up',src:'img/pf-spread.webp',W:803,H:632,h:403,L:[43,45,353,590],R:[449,45,759,590],tl:'img/pf-pageL.webp',tr:'img/pf-pageR.webp'},
+ bk:{rv:'up',src:'img/bk-spread.webp',W:828,H:621,h:414,L:[54,87,413,601],R:[415,87,770,601],tl:'img/bk-pageL.webp',tr:'img/bk-pageR.webp'},
+};
+const pct=(v,t)=>(v/t*100)+'%';
+function boxCSS(b,B,ox,ow){return `left:${pct(b[0]-ox,ow)};top:${pct(b[1],B.H)};width:${pct(b[2]-b[0],ow)};height:${pct(b[3]-b[1],B.H)}`}
+function pageBook(el,kind,pages,start=0,onPage){
+  const B=BOOKS[kind],lw=B.W-B.h;let i=start,busy=false;
+  const sheet=(ox,side)=>`<div class="sheet" style="left:${pct(-ox,lw)};width:${pct(B.W,lw)}"><img class="tex" src="${side==='L'?B.tl:B.tr}" alt="" style="${boxCSS(B[side],B,0,B.W)}"><div class="pg ${side}" style="${boxCSS(B[side],B,0,B.W)}"></div></div>`;
+  el.classList.add('pb');
+  el.innerHTML=`<div class="pbin"><img class="bg" src="${B.src}" alt=""><div class="pg L" style="${boxCSS(B.L,B,0,B.W)}"></div><div class="pg R" style="${boxCSS(B.R,B,0,B.W)}"></div>
+    <div class="leaf" style="left:${pct(B.h,B.W)};width:${pct(lw,B.W)}"><div class="face f">${sheet(B.h,'R')}<img class="cov" src="img/${kind}-cover.webp" alt=""></div><div class="face b"><img class="half" src="img/${kind}-halfL.webp" alt="">${sheet(2*B.h-B.W,'L')}</div></div></div>`;
+  const inn=el.querySelector('.pbin'),bg=inn.querySelector('.bg'),[pL,pR]=[inn.querySelector(':scope>.pg.L'),inn.querySelector(':scope>.pg.R')],leaf=inn.querySelector('.leaf'),fF=leaf.querySelector('.f .pg'),fB=leaf.querySelector('.b .pg');
+  const put=(box,html)=>box.innerHTML=`<div class="in">${html}</div>`;
+  put(pL,pages[i].l);put(pR,pages[i].r);
+  const E='cubic-bezier(.42,.02,.28,1)';
+  function swing(fwd,T){const a=fwd?0:-180,b=fwd?-180:0;
+    const dk=[{filter:'brightness(1)'},{filter:'brightness(.9)',offset:.5},{filter:'brightness(.84)'}],lt=[{filter:'brightness(.84)'},{filter:'brightness(.9)',offset:.5},{filter:'brightness(1)'}];
+    leaf.querySelector('.f').animate(fwd?dk:lt,{duration:T,easing:E});leaf.querySelector('.b').animate(fwd?lt:dk,{duration:T,easing:E});
+    return leaf.animate([{transform:`rotateY(${a}deg)`},{transform:`rotateY(${(a+b)/2}deg) translateZ(${B.W*.02}px)`},{transform:`rotateY(${b}deg)`}],{duration:T,easing:E}).finished}
+  function turn(d){const n=i+d;if(busy||el.classList.contains('closed')||n<0||n>=pages.length)return false;busy=true;const fwd=d>0;
+    if(fwd){put(pR,pages[n].r);put(fF,pages[i].r);put(fB,pages[n].l)}else{put(pL,pages[n].l);put(fF,pages[n].r);put(fB,pages[i].l)}
+    const hide=box=>box.querySelectorAll('.in>*').forEach(x=>x.style.opacity=0);
+    const W=B.rv==='write';if(W){if(fwd){hide(pR);hide(fB)}else{hide(pL);hide(fF)}}
+    leaf.classList.add('on');
+    swing(fwd,850).then(()=>{if(fwd)put(pL,pages[n].l);else put(pR,pages[n].r);leaf.classList.remove('on');i=n;busy=false;onPage&&onPage(i);
+      if(!W)return;hide(pL);hide(pR);   // 筆記本：新的兩頁是空白的，翻好後一行一行寫上去（左右頁幾乎同時開始）
+      const L=pL.querySelectorAll('.in>*'),R=pR.querySelectorAll('.in>*');
+      reveal(L,{stagger:95,dur:420,kind:'write'});reveal(R,{stagger:95,dur:420,kind:'write',delay:260})});
+    return true}
+  function close(){el.classList.add('closed');bg.src=`img/${kind}-halfR.webp`;bg.style.opacity=0;put(fB,pages[i].l);leaf.classList.add('on');inn.style.transform=`translateX(${-B.h/B.W*50}%)`}
+  async function open(){busy=true;const T=1150;
+    inn.animate([{transform:inn.style.transform},{transform:'none'}],{duration:T,easing:E});inn.style.transform='';
+    bg.animate([{opacity:0},{opacity:1,offset:.18},{opacity:1}],{duration:T});bg.style.opacity='';
+    await swing(true,T);
+    bg.src=B.src;await bg.decode().catch(()=>{});el.classList.remove('closed');leaf.classList.remove('on');busy=false}
+  /* 闔上：封面從左邊翻回右邊蓋住，同時整本往中間移 */
+  async function shut(){if(busy)return;busy=true;const T=800;
+    put(fB,pages[i].l);leaf.classList.add('on');el.classList.add('shutting');bg.src=`img/${kind}-halfR.webp`;
+    inn.animate([{transform:'none'},{transform:`translateX(${-B.h/B.W*50}%)`}],{duration:T,easing:E,fill:'forwards'});
+    await swing(false,T);el.classList.add('closed');el.classList.remove('shutting');inn.style.transform=`translateX(${-B.h/B.W*50}%)`;inn.getAnimations().forEach(a=>a.cancel());busy=false}
+  pL.onclick=()=>turn(-1);pR.onclick=e=>{if(!e.target.closest('a'))turn(1)};
+  onPage&&onPage(i);
+  return {turn,close,open,shut,get i(){return i}};
+}
+let BOOK=null;
+
+const NB=[
+ {l:`<h2>嗨，我是林廷一。</h2><p>3 年系統建置經驗，專注把業務需求</p><p>變成能穩定交付的系統。</p><p>擅長把複雜的需求拆成<span class="hl">清楚的架構</span>，</p><p>再落實成<span class="hl">穩定、好維護的系統</span>。</p><p>做過 ERP、醫療系統、行動 App、大型系統，</p><p>從需求、分析設計，一路做到上線。</p><p style="color:#a3362c">→ 現在接案中：系統開發、網站、App</p>`,
+  r:`<h3>我做事的順序</h3><div class="flow"><img src="img/nb-flow.webp" alt=""><div><span>需求</span><span>設計</span><span>開發</span><span>交付</span></div></div><p><b>需求</b>：先問要解決什麼問題、誰會用。</p><p><b>設計</b>：先想資料，再想哪裡最會變。</p><p><b>開發</b>：前後台、API 到部署，獨立完成。</p><p><b>交付</b>：CI/CD、源碼掃描、自動化測試。</p>`},
+ {l:`<h3>拿到模糊的需求</h3><p>我會先問「這要解決什麼問題、</p><p>誰會用、現在怎麼做」，</p><p>而不是先問要什麼功能。</p><p>接著把聽到的整理成流程圖和規格，</p><p>拿回去跟需求方確認，</p><p>一起把範圍和優先順序定下來。</p><p>雙方對著同一份文件確認過，</p><p>才開始設計和開發。</p>`,
+  r:`<h3>做系統設計時先想的事</h3><p>① 資料：有哪些實體、怎麼關聯、</p><p>　 從哪裡來，這決定 ERD 和 API。</p><p>② 變化：之後最可能改的地方，</p><p>　 做成獨立模組。</p><p>③ 整合與維運：要跟哪些系統介接</p><p>　 （PACS、ERP、LINE），</p><p>　 出錯時怎麼發現、怎麼回復。</p>`},
+ {l:`<h3>同事大概會這樣說我</h3><p>「交給他就會處理到好。」</p><p>需求會問得很細，</p><p>做完也會自己把測試和部署顧好。</p><p>遇到不熟的東西，我會直接讀原始碼</p><p>查到底——Odoo 就是這樣自己摸透的，</p><p>當時公司沒有人可以問。</p>`,
+  r:`<h3>還在改進的地方</h3><p>以前容易什麼都想自己扛，</p><p>因為第一份工作只有我一個工程師。</p><p>現在我會早一點把風險和進度攤開，</p><p>讓團隊一起分擔，</p><p>而不是到最後才說來不及。</p><p>壓力大時就把大問題拆小，</p><p>先處理最關鍵的那一件。</p>`},
+ {l:`<h3>我在找的工作</h3><p>職位：SA／SD、PM、RD</p><p>地點：台中，可遠端</p><p>合作：遠端為主，台中可面談</p><p>英文：TOEIC 780</p><p>學歷：國立台中空中大學 資訊學系</p>`,
+  r:`<h3>接下來可以看看</h3><p>報紙 → 我做過的四個系統</p><p>那疊書 → 我的作品，抽一本出來翻</p><p>資料夾 → 我會的技能</p><p>打字機 → 直接問我問題</p><p>信封 → 聯絡我</p><p style="color:#a3362c">（點左頁翻回去，點右頁翻下一頁）</p>`},
+];
+/* ── 各章內容 ── */
+const BUILD={
+notebook:()=>`<div class="nbk art"></div><div class="pbnav"><span>點右頁翻下一頁・點左頁翻回去</span><span class="pgno"></span></div>`,
+frame:()=>`<div class="fr"><div class="in"><div class="face front"><img src="img/fr-front.webp" alt="林廷一的照片"></div>
+  <div class="face back"><img class="bg" src="img/fr-back.webp" alt=""><dl><h3>關於這張照片的主人</h3>
+  <dt>姓名</dt><dd>林廷一</dd><dt>現職</dt><dd>耐特資訊・資深系統開發工程師</dd><dt>現居</dt><dd>台中（可遠端）</dd>
+  <dt>學歷</dt><dd>國立台中空中大學 資訊學系</dd><dt>英文</dt><dd>TOEIC 780</dd>
+  <dt>接案</dt><dd>系統開發、網站、App</dd><dt>合作</dt><dd>遠端為主，台中可面談</dd><span class="sig">— 廷一</span></dl></div></div>
+  <p class="tip">點一下翻面</p></div>`,
+corkboard:()=>{const C=[[13.7,53.1,14.5,49.4,-13.7],[37.6,50.5,14.9,49.1,16.9],[61.4,52.1,15,46.8,6.2],[85.3,43.3,16,48,5.2]];
+  return `<div class="cw art"><div class="cork"><img class="bg" src="img/cork-board.webp" alt="軟木板" style="width:100%">
+  ${EXP.map((e,i)=>{const[cx,cy,w,h,a]=C[i];return `<div class="card" tabindex="0" style="left:${cx-w/2}%;top:${cy-h/2}%;width:${w}%;height:${h}%;transform:rotate(${a}deg)">${e.now?'<span class="now">現在</span>':''}<small>${e.p}</small><b>${e.t}</b><span class="co">${e.c}</span><ul>${e.pts.map(p=>`<li>${p}</li>`).join('')}</ul></div>`}).join('')}</div></div>
+  <p class="tip">點卡片看細節，再點一下拉遠</p>`},
+newspaper:()=>`<div class="npv"><div class="npctl" role="group" aria-label="看哪一則"><button class="strip" data-f="-1" aria-pressed="true">整版</button>${PROJ.map((p,i)=>`<button class="strip" data-f="${i}">${p.k}</button>`).join('')}</div>
+  <article class="np folded"><div class="nleaf"><img class="nf" src="img/np-bot.webp" alt=""></div><img class="full" src="img/np-page.webp" alt="報紙"><img class="ntop" src="img/np-top.webp" alt="">
+  <div class="ov mast"><b>交付日報</b><span><i>THE DELIVERY DAILY</i><i>工作專案特刊</i></span></div>
+  <div class="ov date"><span>第 3 年・第 4 期</span><span>需求・設計・開發・交付</span><span>2026 年 11 月 29 日　星期日</span></div>
+  <p class="ov cap c1">▲ 需求訪談之後，先在白板上把流程畫清楚，是每個專案的第一步。</p>
+  <div class="ov hd st" data-i="0"><span class="kick">頭版・現職</span><h2>大型系統開發與 AI 交付流程</h2><p>耐特資訊資深系統開發工程師　與 PM 協作，把業務需求轉成系統規格</p></div>
+  <div class="ov txt lead st" data-i="0"><p>林廷一目前在耐特資訊擔任資深系統開發工程師，主要工作是跟 PM 協作，把業務需求轉成系統規格和技術設計，並負責大型系統的架構設計與核心開發。</p><p>他在團隊裡建置了 CI/CD、源碼掃描和 AI Agent 自動化測試：每次 push 都會跑建置、掃描和測試，通過了才部署。</p><p>他也推動團隊把生成式 AI 放進日常開發。他的看法是：AI 讓寫程式變便宜，所以人更該把時間放在需求理解、設計和驗收。</p><p class="tags">架構設計 · CI/CD · AI Agent</p></div>
+  <div class="ov txt k3 st" data-i="2"><h3>醫療系統介接</h3><p class="sub">新系統建置 × PACS 儀器整合</p><p>在雄互聯科技，他依醫療院所的需求規劃並開發新系統。</p><p>重點是把舊系統、PACS 醫療影像儀器和資料庫的資料整合到同一個平台。每邊的資料格式和規則都不一樣，他先把每個來源的欄位和流程逐一對照清楚，整理成對應表，再分批移轉和驗證，最後才讓新系統上線。</p><p>同時也維護既有系統，依新需求擴充功能、修正錯誤。</p><p class="tags">C# · .NET Core · SQL Server</p></div>
+  <div class="ov txt k4 st" data-i="1"><h3>Odoo ERP 導入</h3><p class="sub">一個人，從讀原始碼開始</p><p>在富錦未來，公司只有他一個工程師，沒有人可以問。</p><p>他從讀 Odoo 原始碼開始掌握核心架構，再客製模組與介面，從需求釐清一路做到正式上線。</p><p>他說這是最有成就感的專案。</p><p class="tags">Odoo 17 · Python · PostgreSQL</p><p class="tags"><a href="https://github.com/DHoper/odoo17" target="_blank" rel="noopener">GitHub →</a></p></div>
+  <div class="ov txt k5 st" data-i="3"><h3>補習班 App</h3><p class="sub">家長 PWA × 教務管理系統</p><p>同樣在富錦未來，他用 Next.js 做了家長 App 和教務管理系統，讓老師、家長和行政人員在同一個平台溝通。</p><h4>家長這一端</h4><p>即時聊天、背景推播通知、出缺席紀錄、課表查詢。PWA 不用上架就能裝到手機，還能收背景推播。</p><h4>學校這一端</h4><p>班級、課程與行政的管理後台，前後端放在同一個專案裡。</p><h4>為什麼這樣做</h4><p>補習班這種規模，需要的是家長真的會打開、老師真的會用的工具，而不是一套很重的系統。</p><p class="tags">Next.js 14 · PWA · Web Push · Socket.io</p></div>
+  <div class="ov txt side"><h4>本期要目</h4><ol><li>大型系統開發<br><small>頭版</small></li><li>Odoo ERP 導入<br><small>第 4 欄</small></li><li>醫療系統介接<br><small>第 3 欄</small></li><li>補習班 App<br><small>第 5 欄</small></li></ol><h4>編者按</h4><p>四個系統，四種情境：一個人扛全部、跟舊系統和儀器打交道、做給家長天天用的 App，以及在團隊裡把交付流程建起來。</p><p>共通點只有一個：先把需求問清楚，再動手。</p></div>
+  <div class="ov txt gloss"><h4>小辭典</h4><p style="text-indent:0">PACS：醫療影像的儲存與傳輸系統。</p><p style="text-indent:0">PWA：可以裝到手機上的網頁 App。</p></div>
+  <p class="ov cap c2">▲ 醫療影像儀器的資料，要整合進新系統</p>
+  <p class="ov cap c3">▲ 家長 App 的即時聊天</p>
+  <div class="ov txt ad"><b>承接案件</b><p>系統開發・網站・App</p><p>ERP 導入與客製</p><p>台中・可遠端合作</p><p>歡迎來信洽談</p><p><a href="mailto:gxgemini777@gmail.com">gxgemini777@gmail.com</a></p></div>
+  </article></div>`,
+openbook:()=>`<div class="wbk art"></div><div class="pbnav"><span>點右頁翻下一頁・點左頁翻回去</span><span class="pgno"></span></div>`,
+books:()=>`<div class="shelfw art"><div class="shelf"><img class="bg" src="img/shelf.webp" alt="書架"></div>
+  <p class="shelfnote"><span class="strip">一本書一件作品，抽一本出來翻翻</span></p>
+  <div class="skbook"><div class="wbk art"></div><p class="pbnav" style="justify-content:center"><span>點右頁看下一件・點書外面放回書架</span></p></div></div>`,
+typewriter:()=>`<div class="tw"><div class="mach"><img src="img/tw-machine.webp" alt="打字機">
+  <div class="sheet"><h2>問問廷一</h2><p class="sub">回答都是我事先寫好的原話。問不到的題目，歡迎來信。</p><div class="log" id="log"></div></div>
+  <form id="qf"><input id="qi" placeholder="> 打下你的問題，例如：可以遠端嗎？" aria-label="你的問題" autocomplete="off"><button class="strip">Enter ↵</button></form></div>
+  <div class="qs" id="qs"></div></div>`,
+envelope:()=>`<div class="ev s0"><div class="pc"><div class="pci"><div class="pcb"><img class="bg" src="img/postcard-back.webp" alt="明信片">
+  <div class="msg"><b>你好，</b><br>謝謝你翻完我的書桌。<br>手上有想做的系統或網站，<br>寫信跟我聊聊吧，我很快會回。<br><br>— 林廷一</div>
+  <div class="to"><div class="t1">gxgemini777@gmail.com<button class="copy" type="button">複製</button></div><div class="t2"><a href="https://github.com/DHoper" target="_blank" rel="noopener">github.com/DHoper</a></div><div class="t3">台中市・可遠端</div></div>
+  <img class="stp" src="img/stamp-tapir.webp" alt=""><div class="owk">接案中</div></div><div class="pcf"><img class="bg" src="img/postcard-front.webp" alt="明信片正面：馬來貘走在雨林裡"></div></div></div>
+  <div class="pocket"><img src="img/env-pocket.webp" alt=""></div><div class="env"><img class="closed" src="img/env-closed.webp" alt="封蠟信封"><img class="body" src="img/env-body.webp" alt=""><img class="open" src="img/env-open.webp" alt=""><div class="flap"><img class="ff" src="img/env-flapF.webp" alt=""><img class="fb" src="img/env-flapB.webp" alt=""></div></div></div>`,
+};
+
+/* 影格播放：依序顯示 Recraft 畫的中間影格 */
+async function play(root,frames){for(const[sel,ms]of frames){root.querySelectorAll('.frame.show,.fx.show').forEach(e=>e.classList.remove('show'));const e=sel&&root.querySelector(sel);if(e)e.classList.add('show');await wait(ms)}}
+const INTRO={
+ books:r=>buildWorkShelf(r),
+ newspaper:r=>{const np=r.querySelector('.np');np.style.transition='none';npSet(r,-1);void np.offsetWidth;np.style.transition=''},
+ notebook:r=>{BOOK=pageBook(r.querySelector('.nbk'),'nb',NB,0,i=>pgno(r,i,NB.length));r.querySelectorAll('.nbk .pbin>.pg .in>*').forEach(n=>n.style.opacity=0)},
+ openbook:r=>{BOOK=pageBook(r.querySelector('.wbk'),'pf',skillSpreads(),0,i=>pgno(r,i,SKG.length));r.querySelectorAll('.wbk .pbin>.pg .in>*').forEach(n=>n.style.opacity=0)},
+ envelope:r=>{},
+ corkboard:r=>{r.querySelectorAll('.cork .card>small,.cork .card>b,.cork .card>.co,.cork .now').forEach(n=>n.style.opacity=0)},
+};
+const SEQ={
+ newspaper:async r=>{const np=r.querySelector('.np'),lf=np.querySelector('.nleaf');npSet(r,-1);
+   const T=900,E='cubic-bezier(.4,.05,.25,1)';
+   lf.animate([{filter:'brightness(.55)'},{filter:'brightness(1)'}],{duration:T,easing:E});
+   await lf.animate([{transform:'perspective(1600px) rotateX(-178deg)'},{transform:'perspective(1600px) rotateX(-100deg)',offset:.35},{transform:'perspective(1600px) rotateX(0deg)'}],{duration:T,easing:E}).finished.catch(()=>{});
+   lf.style.transform='none';np.classList.remove('folded');
+   reveal(np.querySelectorAll('.ov:not(.mast):not(.date):not(.c1)'),{stagger:110,dur:650,kind:'ink'});await wait(300)},
+ notebook:async r=>{reveal(r.querySelectorAll('.nbk .pbin>.pg .in>*'),{stagger:120,dur:480});await wait(200)},
+ openbook:async r=>{const pg=r.querySelectorAll('.wbk .pbin>.pg .in>*');reveal(pg,{stagger:80,dur:420,kind:'up'});await wait(200)},
+ frame:async()=>{await wait(150)},
+ corkboard:async r=>{const cs=[...r.querySelectorAll('.cork .card')];cs.forEach((c,i)=>{reveal(c.querySelectorAll(':scope>small,:scope>b,:scope>.co'),{stagger:110,dur:460,delay:i*260});const nw=c.querySelector('.now');nw&&(nw.style.opacity='',nw.animate([{opacity:0,transform:'rotate(9deg) scale(2.2)'},{opacity:1,transform:'rotate(9deg) scale(.92)',offset:.7},{transform:'rotate(9deg) scale(1)'}],{duration:360,delay:i*260+500,easing:'cubic-bezier(.5,0,.6,1)',fill:'backwards'}))});await wait(500)},
+ typewriter:async()=>{await wait(80)},
+ envelope:async r=>{const ev=r.querySelector('.ev'),env=ev.querySelector('.env'),fl=ev.querySelector('.flap');
+   ev.classList.remove('s0');void ev.offsetWidth;ev.classList.add('s0');await wait(320);
+   env.querySelector('.body').style.opacity=1;fl.classList.add('on');env.querySelector('.closed').style.opacity=0;
+   const T=720,E='cubic-bezier(.45,.05,.3,1)';
+   fl.querySelector('.ff').animate([{filter:'brightness(1)'},{filter:'brightness(.75)',offset:.5},{filter:'brightness(.75)'}],{duration:T,easing:E});
+   fl.querySelector('.fb').animate([{filter:'brightness(.75)'},{filter:'brightness(.75)',offset:.5},{filter:'brightness(1)'}],{duration:T,easing:E});
+   await fl.animate([{transform:'perspective(1400px) rotateX(0deg)'},{transform:'perspective(1400px) rotateX(90deg) translateZ(6px)'},{transform:'perspective(1400px) rotateX(180deg)'}],{duration:T,easing:E}).finished.catch(()=>{});
+   ev.classList.add('s1');env.querySelector('.open').style.opacity=1;fl.classList.remove('on');env.querySelector('.body').style.opacity=0;await wait(60)},
+};
+/* 打字機的紙：每幀往目標位置靠近一點（一直重新觸發 smooth 捲動會一頓一頓） */
+function follow(sh){sh._goal=sh.scrollHeight-sh.clientHeight;if(sh._run)return;sh._run=true;sh._y=sh.scrollTop;
+  (function step(){const d=sh._goal-sh._y;if(!sh.isConnected||Math.abs(d)<.5){if(sh.isConnected)sh.scrollTop=sh._goal;sh._run=false;return}
+    sh._y+=d*.14;sh.scrollTop=sh._y;requestAnimationFrame(step)})()}
+/* 內容進場：一段一段出現（像寫上去、印上去） */
+function reveal(nodes,{stagger=90,dur=520,delay=0,kind='write'}={}){[...nodes].forEach((n,i)=>{n.style.opacity='';
+  const f=kind==='write'?[{clipPath:'inset(0 100% 0 0)',opacity:.2},{clipPath:'inset(0 0 0 0)',opacity:1}]
+    :kind==='ink'?[{opacity:0,filter:'blur(1.5px) contrast(.6)'},{opacity:1,filter:'none'}]
+    :[{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}];
+  n.animate(f,{duration:dur,delay:delay+i*stagger,easing:'cubic-bezier(.3,.6,.3,1)',fill:'backwards'})})}
+/* 作品集：每件作品一個跨頁 */
+const workPages=()=>WORKS.map((w,i)=>({
+  l:`<img class="shot" src="${w.img}" alt="${esc(w.t)} 的畫面"><p class="cap">${esc(w.en)}</p><p class="tl lt">${w.tl}</p><div class="tech">${w.tech}</div><p class="lks">${w.live?`<a class="lk" href="${w.live}" target="_blank" rel="noopener">打開網站 →</a>`:''}<a class="lk" href="${w.src}" target="_blank" rel="noopener">原始碼 →</a></p><span class="folio">${i*2+2}</span>`,
+  r:`<span class="no">WORK ${String(i+1).padStart(2,'0')} / ${String(WORKS.length).padStart(2,'0')}</span><h3>${w.t}</h3><p>${w.sum}</p><h4>做了什麼</h4><ul>${w.h.map(x=>`<li>${x}</li>`).join('')}</ul><span class="folio">${i*2+3}</span>`}));
+/* 技能：資料夾裡一個跨頁一類，寫「能幫你做到什麼」 */
+const SKG=[
+ {g:'分析與交付',t:'從需求到交付',lead:'把模糊的想法，整理成做得出來、也驗收得了的規格。',
+  how:['先問「為什麼要」，再談「要什麼」，把真正要解決的問題找出來。','流程圖、ERD、規格文件——雙方對著同一份東西確認範圍和優先順序。','排出里程碑，定期給你看能操作的進度，不會到最後才一次交。']},
+ {g:'後端',t:'後端與資料',lead:'資料怎麼存、規則怎麼跑，決定系統能用多久。',
+  how:['.NET、Node.js、Python 都能做；已經有的系統用什麼，就延續什麼。','資料庫先想清楚哪裡最會變，之後加功能才不用大改。','Odoo ERP 可以從原始碼層級客製，不只是改設定。']},
+ {g:'前端',t:'介面與 App',lead:'給每天要用的人一個順手、不用教的畫面。',
+  how:['管理後台、會員網站：Vue、React / Next.js。','PWA：不用上架，也能裝在手機桌面、收推播通知。','即時功能：聊天、通知、狀態同步（Socket.io）。']},
+ {g:'DevOps × AI',t:'部署與自動化',lead:'上線不是終點，穩定跑下去才是。',
+  how:['CI/CD：每次更新都自動建置、掃描、測試，通過才部署。','Docker、Linux、Nginx：從架設到維運都能處理。','用 AI Agent 做自動化測試，把生成式 AI 放進日常開發。']}];
+const LV=l=>l===3?'熟練':l===2?'常用':'用過';
+const skillSpreads=()=>SKG.map((G,i)=>{const list=(SK||[]).filter(x=>x.g===G.g).sort((a,b)=>b.l-a.l);return{
+  l:`<span class="no">${String(i+1).padStart(2,'0')} / ${String(SKG.length).padStart(2,'0')}</span><h3>${G.t}</h3><p class="tl lead">${G.lead}</p><ul class="sk">${list.map(x=>`<li class="l${x.l}"><b>${esc(x.n)}</b><i>${LV(x.l)}</i></li>`).join('')}</ul><span class="folio">${i*2+2}</span>`,
+  r:`<h4>怎麼做</h4><ol class="how">${G.how.map(h=>`<li>${h}</li>`).join('')}</ol><span class="folio">${i*2+3}</span>`}});
+const skillPage=(s,i)=>({
+  l:`<span class="no">${esc(s.g)}</span><h3>${esc(s.n)}</h3><p class="tl">${s.l===3?'核心技術':s.l===2?'熟悉、實際專案用過':'接觸過、能維護'}</p><p><b>用在哪：</b>${esc(s.w)}</p>${s.draft?'<span class="draft">※ 草稿：這頁是依履歷推測寫的，還沒經本人改過</span>':''}<span class="folio">${i*2+2}</span>`,
+  r:`<div class="big">${s.p.map(p=>`<p>${esc(p)}</p>`).join('')}</div><span class="folio">${i*2+3}</span>`});
+const pgno=(r,i,n)=>{const e=r.querySelector('.pgno');if(e)e.textContent=`${i+1} / ${n}`};
+
+/* 報紙：鏡頭在不規則版面間斜向移動 */
+let npFocus=-1;
+function npSet(root,i){npFocus=i;const np=root.querySelector('.np'),v=root.querySelector('.npv');const vw=v.clientWidth,vh=v.clientHeight;
+  root.querySelectorAll('.npctl button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.f===i));
+  np.classList.toggle('focused',i>=0);v.classList.toggle('zoom',i>=0);root.querySelectorAll('.ov.st').forEach(b=>b.classList.toggle('f',+b.dataset.i===i));
+  let x0=0,y0=0,x1=1024,y1=1360;if(i>=0)[x0,y0,x1,y1]=PROJ[i].box;
+  const pad=i<0?0:24,s=Math.min((vw-pad*2)/(x1-x0),(vh-pad*2)/(y1-y0),i<0?1:1.9);
+  const tx=vw/2-(x0+x1)/2*s,ty=vh/2-(y0+y1)/2*s;np.style.transform=`translate(${tx}px,${ty}px) scale(${s})`}
+
+/* 作品書架：每件作品一本書，封面朝外擺；抽出來翻開就是那件作品 */
+const WTINT=[[0,1,1],[147,1.6,.95],[-150,.6,1.05],[-5,.4,.8],[175,1.1,1]];
+function buildWorkShelf(r){const sh=r.querySelector('.shelf'),wrap=r.querySelector('.shelfw');
+  const fitS=()=>sh.style.transform=`scale(${wrap.clientWidth/1372})`;fitS();addEventListener('resize',fitS);
+  const rows=[[0,1,2],[3,4]],floor=[396,688],room=[262,246];
+  rows.forEach((idx,ri)=>{const h=room[ri],w=Math.round(h*414/621),n=idx.length+(ri?1:0),gap=(1180-n*w)/(n+1);
+    idx.forEach((k,j)=>{const W=WORKS[k];if(!W)return;const x=96+gap+(w+gap)*j,[dh,sa,li]=WTINT[k%WTINT.length];
+      const b=document.createElement('button');b.className='wcv';b.style.cssText=`left:${x}px;top:${floor[ri]-h}px;width:${w}px;height:${h}px;--r:${(j%2?1:-1)*1.2}deg;--tint:hue-rotate(${dh}deg) saturate(${sa}) brightness(${li})`;
+      b.innerHTML=`<img class="cv" src="img/bk-cover.webp" alt=""><span class="lb"><img src="${W.img}" alt=""><b>${W.t}</b><small>${esc(W.en)}</small></span>`;
+      b.setAttribute('aria-label',`作品：${W.t}`);b.onclick=()=>openWork(r,b,k);sh.appendChild(b)});
+    if(ri){const x=96+gap+(w+gap)*idx.length,g=document.createElement('a');g.className='more strip';g.href='https://github.com/DHoper';g.target='_blank';g.rel='noopener';
+      g.textContent='更多作品在 GitHub →';g.style.cssText=`left:${x+w/2}px;top:${floor[ri]-h/2}px`;sh.appendChild(g)}})}
+async function openWork(r,b,k){if(r._sk)return;r._sk=1;
+  const sb=r.querySelector('.skbook'),bk=sb.querySelector('.wbk'),covers=[...r.querySelectorAll('.wcv')];
+  bk.style.setProperty('--tint',b.style.getPropertyValue('--tint'));
+  b.classList.add('out');
+  sb.style.visibility='hidden';sb.classList.add('on');
+  const mark=n=>{covers.forEach((c,i)=>{c.style.visibility=i===n?'hidden':'';c.classList.toggle('out',i===n)});const t=covers[n]&&covers[n].style.getPropertyValue('--tint');if(t)bk.style.setProperty('--tint',t)};
+  r._skb=pageBook(bk,'bk',workPages(),k,n=>{mark(n);setLb(n)});r._skb.close();
+  // 闔上的書封面也貼上同一張標籤（跟架上那本一樣）
+  bk.querySelector('.leaf .face.f').insertAdjacentHTML('beforeend','<span class="lb cvlb"><img alt=""><b></b><small></small></span>');
+  function setLb(n){const W=WORKS[n],L=bk.querySelector('.cvlb');if(!W||!L)return;L.querySelector('img').src=W.img;L.querySelector('b').textContent=W.t;L.querySelector('small').textContent=W.en}
+  setLb(k);
+  await Promise.all([wait(220),...[...bk.querySelectorAll('img')].map(im=>im.decode().catch(()=>{}))]);
+  r.querySelector('.shelfw').classList.add('dim');
+  const br=b.getBoundingClientRect(),cr=bk.getBoundingClientRect(),cov=bk.querySelector('.leaf').getBoundingClientRect();
+  const sc0=br.height/cov.height,dx0=br.left+br.width/2-(cr.left+cr.width/2),dy0=br.top+br.height/2-(cr.top+cr.height/2);
+  bk.style.transform=`translate(${dx0}px,${dy0}px) scale(${sc0})`;sb.style.transition='none';   // 先放在架上那本的位置，再顯示，不會在中央閃一下
+  sb.style.visibility='';b.style.visibility='hidden';requestAnimationFrame(()=>{bk.style.transform='';sb.style.transition=''});
+  // 書從架上的位置拿起來，往中央放大；封面大小對齊架上那本
+  const sc=br.height/cov.height,dx=br.left+br.width/2-(cr.left+cr.width/2),dy=br.top+br.height/2-(cr.top+cr.height/2);
+  const fl=bk.animate([{transform:`translate(${dx}px,${dy}px) scale(${sc})`},{transform:`translate(${dx*.45}px,${dy*.45-40}px) scale(${(sc+1)/2}) rotate(-2deg)`,offset:.45},{transform:'none'}],{duration:680,easing:'cubic-bezier(.35,.1,.25,1)'});
+  await wait(540);await r._skb.open();await fl.finished.catch(()=>{});r._sk=0;
+  r._back=async()=>{if(r._sk)return;r._sk=1;r._back=null;
+    const n=r._skb.i,c=covers[n]||b;const shp=r._skb.shut();await wait(560);
+    const br2=c.getBoundingClientRect(),cr2=bk.getBoundingClientRect(),cv2=bk.querySelector('.leaf').getBoundingClientRect(),sc2=br2.height/cv2.height;
+    const dx2=br2.left+br2.width/2-(cr2.left+cr2.width/2),dy2=br2.top+br2.height/2-(cr2.top+cr2.height/2);
+    r.querySelector('.shelfw').classList.remove('dim');
+    await bk.animate([{transform:'none'},{transform:`translate(${dx2*.5}px,${dy2*.5-30}px) scale(${(sc2+1)/2}) rotate(-2deg)`,offset:.5},{transform:`translate(${dx2}px,${dy2}px) scale(${sc2})`}],{duration:600,easing:'cubic-bezier(.5,0,.3,1)',fill:'forwards'}).finished.catch(()=>{});await shp;
+    covers.forEach(x=>{x.style.visibility='';x.classList.remove('out')});sb.classList.remove('on');
+    setTimeout(()=>bk.getAnimations().forEach(a=>a.cancel()),400);r._sk=0};
+  sb.onclick=e=>{if(e.target.closest('.pb'))return;r._back&&r._back()}}
+
+/* 書架 */
+function buildShelf(r){const sh=r.querySelector('.shelf'),wrap=r.querySelector('.shelfw');
+  const fitS=()=>sh.style.transform=`scale(${wrap.clientWidth/1372})`;fitS();addEventListener('resize',fitS);
+  // 每層先量好書的總寬，再把剩下的空間平均分給各分類之間，讓整層排滿；書一律站在層板上
+  const groups=[...new Set(SK.map(s=>s.g))],rows=[[groups[0],groups[1]],[groups[2],groups[3]]],floor=[396,688],room=[270,252],X0=96,X1=1276;let si=0;
+  rows.forEach((gs,ri)=>{
+    const lay=gs.map(g=>SK.filter(s=>s.g===g).map(s=>{const[w,h]=SP[si%SP.length];const idx=si++;return{s,idx,w,h}}));
+    let k=Math.min(...lay.flat().map(b=>room[ri]/b.h)),tot=lay.flat().reduce((a,b)=>a+b.w,0);
+    k=Math.min(k,(X1-X0-60*(gs.length-1))/tot);
+    const used=lay.flat().reduce((a,b)=>a+Math.round(b.w*k)+2,0),gap=Math.min(110,(X1-X0-used)/Math.max(1,gs.length-1));
+    let x=X0+(X1-X0-used-gap*(gs.length-1))/2;
+    lay.forEach((items,gi)=>{const gx=x;
+      items.forEach(({s,idx,w,h},j)=>{const bw=Math.round(w*k),bh=Math.round(h*k);
+        const b=document.createElement('button');b.className='spn'+(s.l===3?' core':'');b.style.cssText=`left:${x}px;top:${floor[ri]-bh}px;width:${bw}px;height:${bh}px`;
+        b.innerHTML=`<img src="img/sp/${String(idx%SP.length).padStart(2,'0')}.webp" alt=""><span>${esc(s.n)}</span>`;b.setAttribute('aria-label',`技能：${s.n}`);
+        b.onclick=()=>openSkill(r,b,s);sh.appendChild(b);x+=bw+2});
+      const l=document.createElement('span');l.className='gl strip';l.textContent=gs[gi];sh.appendChild(l);
+      l.style.cssText=`left:${(gx+x)/2}px;top:${floor[ri]+12}px;transform:translateX(-50%) rotate(${gi?1.2:-1.2}deg)`;
+      x+=gap})})}
+async function openSkill(r,b,s){if(r._sk)return;r._sk=1;
+  r.querySelectorAll('.spn').forEach(x=>x.classList.remove('out'));b.classList.add('out');
+  const sb=r.querySelector('.skbook'),bk=sb.querySelector('.wbk');const i=SK.indexOf(s);
+  const si=+(b.querySelector('img').getAttribute('src').match(/(\d+)\.webp/)||[0,0])[1],[dh,sa,li]=SPT[si]||[0,1,1];
+  bk.style.setProperty('--tint',`hue-rotate(${dh}deg) saturate(${sa}) brightness(${li})`);
+  // 抽書的同時就把書排好、解碼（看不到），抽完立刻接著飛，不停頓
+  sb.style.visibility='hidden';sb.classList.add('on');
+  r._skb=pageBook(bk,'bk',SK.map(skillPage),i,n=>{r.querySelectorAll('.spn').forEach((x,k)=>x.classList.toggle('out',k===n))});r._skb.close();
+  await Promise.all([wait(300),...[...bk.querySelectorAll('img')].map(im=>im.decode().catch(()=>{}))]);
+  r.querySelector('.shelfw').classList.add('dim');
+  const br=b.getBoundingClientRect(),cr=bk.getBoundingClientRect(),cv=bk.querySelector('.pbin');
+  sb.style.visibility='';b.style.visibility='hidden';
+  // 書從書背的位置轉出來：一開始幾乎側對你（看起來就是書背），轉正的同時放大到中央
+  const dx=br.left+br.width/2-(cr.left+cr.width/2),dy=br.top+br.height/2-(cr.top+cr.height/2),sc=br.height/cr.height;
+  const fl=bk.animate([{transform:`translate(${dx}px,${dy}px) scale(${sc}) perspective(900px) rotateY(-84deg)`,opacity:.6},
+    {transform:`translate(${dx*.45}px,${dy*.45-30}px) scale(${(sc+1)/2}) perspective(900px) rotateY(-40deg)`,opacity:1,offset:.45},
+    {transform:'none'}],{duration:700,easing:'cubic-bezier(.35,.1,.25,1)'});
+  await wait(560);await r._skb.open();await fl.finished.catch(()=>{});r._sk=0;
+  r._back=async()=>{if(r._sk)return;r._sk=1;r._back=null;
+    const sp=r.querySelector('.spn.out')||b;const sh=r._skb.shut();await wait(560);   // 封面快蓋好時就開始飛回去
+    const br2=sp.getBoundingClientRect(),cr2=bk.getBoundingClientRect(),sc2=br2.height/cr2.height;
+    const dx2=br2.left+br2.width/2-(cr2.left+cr2.width/2),dy2=br2.top+br2.height/2-(cr2.top+cr2.height/2);
+    r.querySelector('.shelfw').classList.remove('dim');
+    await bk.animate([{transform:'none',opacity:1},{transform:`translate(${dx2*.5}px,${dy2*.5-30}px) scale(${(sc2+1)/2}) perspective(900px) rotateY(-40deg)`,offset:.5},
+      {transform:`translate(${dx2}px,${dy2}px) scale(${sc2}) perspective(900px) rotateY(-84deg)`,opacity:.7}],{duration:620,easing:'cubic-bezier(.5,0,.3,1)',fill:'forwards'}).finished.catch(()=>{});await sh;
+    r.querySelectorAll('.spn').forEach(x=>x.style.visibility='');sb.classList.remove('on');
+    await wait(60);r.querySelectorAll('.spn').forEach(x=>x.classList.remove('out'));
+    setTimeout(()=>bk.getAnimations().forEach(a=>a.cancel()),400);r._sk=0};
+  sb.onclick=e=>{if(e.target.closest('.pb'))return;r._back&&r._back()}}
+
+const SPT=[[7,0.98,1.01],[147,2.03,0.95],[-150,0.26,1.29],[-172,2.84,2.27],[-5,0.32,0.84],[-25,0.33,1.55],[175,1.11,1.0],[-18,0.21,1.14],[160,0.82,1.73],[-53,0.45,0.91],[7,1.27,0.63],[-40,0.17,1.07],[155,1.27,0.93],[-94,0.15,1.8],[-177,1.74,1.61],[103,0.54,0.95],[155,0.5,1.1],[-3,0.91,0.34],[176,2.29,1.15],[-5,0.28,1.46],[-167,3.32,2.77],[-105,0.16,1.28],[1,1.2,0.67],[153,1.05,0.79],[-56,0.19,1.53],[-173,2.96,1.87],[95,0.71,0.61],[169,1.11,1.06],[-2,0.43,1.42],[-168,4.33,2.79],[-129,0.27,1.52],[-20,0.47,1.48],[159,2.06,1.34],[-175,0.69,1.38],[6,0.53,0.86],[-179,0.43,2.07],[-174,3.17,2.36],[172,0.72,0.89],[-4,0.31,1.22],[140,1.09,0.93],[-87,0.34,1.1]];
+const AFTER={
+ notebook:r=>{},
+ frame:r=>{const f=r.querySelector('.fr'),inn=f.querySelector('.in');let back=false,busy=false;inn.style.transition='none';
+   const flip=async()=>{if(busy)return;busy=true;const a=back?180:0,b=back?0:180,T=1000,E='cubic-bezier(.45,.05,.3,1)';
+     const dk=[{filter:'brightness(1)'},{filter:'brightness(.6)',offset:.5},{filter:'brightness(.6)'}],lt=[{filter:'brightness(.6)'},{filter:'brightness(.6)',offset:.5},{filter:'brightness(1)'}];
+     f.querySelector('.front').animate(back?lt:dk,{duration:T,easing:E});f.querySelector('.back').animate(back?dk:lt,{duration:T,easing:E});
+     await inn.animate([{transform:`rotateY(${a}deg)`},{transform:`translateY(-30px) rotateZ(${back?3:-3}deg) rotateY(${(a+b)/2}deg) scale(1.06)`},{transform:`rotateY(${b}deg)`}],{duration:T,easing:E,fill:'forwards'}).finished;
+     back=!back;busy=false};
+   r._frHome=async()=>{while(busy)await wait(40);if(back)await flip()};   // 放回前：等翻面做完，若在背面就翻回照片
+   setTimeout(flip,700);f.onclick=flip},
+
+ corkboard:r=>{r.querySelectorAll('.card').forEach((c,idx)=>{const go=async()=>{if(r._cc)return;r._cc=1;const e=EXP[idx],cr=c.getBoundingClientRect();
+     const W2=Math.min(innerWidth*.46,innerHeight*.6*818/561),H2=W2*561/818;
+     const cc=document.createElement('div');cc.className='ccard';cc.style.cssText=`left:${innerWidth/2-W2/2}px;top:${innerHeight/2-H2/2}px;width:${W2}px;height:${H2}px`;
+     cc.innerHTML=`<div class="face front"><img src="img/ui-indexcard.webp" alt=""></div><div class="face back"><img src="img/ui-indexcard.webp" alt=""><div class="tx"><small>${e.p}</small><b>${e.t}</b><span class="co">${e.c}</span><ul>${e.pts.map(p=>`<li>${p}</li>`).join('')}</ul></div></div>`;
+     const m=new DOMMatrix(getComputedStyle(c).transform),rot=Math.atan2(m.b,m.a)*180/Math.PI;
+     const t0=`translate(${cr.left+cr.width/2-innerWidth/2}px,${cr.top+cr.height/2-innerHeight/2}px) rotate(${rot-90}deg) scale(${c.offsetHeight/W2},${c.offsetWidth/H2})`;
+     cc.style.transform=t0+' rotateY(0deg)';cc.style.visibility='hidden';   // 先放在卡片原位、看不到，解碼好再出現，不會在中央閃一下
+     document.body.appendChild(cc);await cc.querySelector('img').decode().catch(()=>{});cc.style.visibility='';c.classList.add('away');
+     const T=950,E='cubic-bezier(.4,.05,.25,1)';
+     cc.animate([{transform:t0+' rotateY(0deg)'},{transform:'translateY(-40px) rotate(-6deg) scale(.75) rotateY(90deg)',offset:.45},{transform:'rotateY(180deg)'}],{duration:T,easing:E,fill:'forwards'});
+     const back=()=>{cc.animate([{transform:'rotateY(180deg)'},{transform:t0+' rotateY(0deg)'}],{duration:650,easing:'cubic-bezier(.6,0,.4,1)',fill:'forwards'}).finished.then(()=>{cc.remove();c.classList.remove('away');r._cc=0})};
+     setTimeout(()=>{const close=ev=>{removeEventListener('click',close,true);r._back=null;if(ev.target.closest&&ev.target.closest('.close'))return;ev.stopPropagation();back()};addEventListener('click',close,true);r._back=()=>{removeEventListener('click',close,true);r._back=null;back()}},T)};
+   c.onclick=go;c.onkeydown=ev=>{if(ev.key==='Enter')go()}})},
+ newspaper:r=>{r.querySelectorAll('.npctl button').forEach(b=>b.onclick=()=>npSet(r,+b.dataset.f));setTimeout(()=>npSet(r,0),900);addEventListener('resize',()=>current==='newspaper'&&npSet(r,npFocus))},
+ openbook:r=>{},
+ books:r=>{},
+ typewriter:r=>{const qs=r.querySelector('#qs'),log=r.querySelector('#log');
+   const PICKQ=['你可以接哪些類型的案子？','合作流程是什麼？','怎麼報價？','最有成就感的專案是哪一個？','拿到模糊的需求，你會怎麼釐清？','可以遠端合作嗎？人在哪裡？'];
+   const ready=()=>{if(!QA){setTimeout(ready,150);return}PICKQ.forEach(q=>{const b=document.createElement('button');b.type='button';b.className='strip';b.textContent=q;b.onclick=()=>ask(q);qs.appendChild(b)})};ready();
+   let busy=null;
+   function match(t){const s=t.toLowerCase().replace(/\s+/g,'');let best=null,sc=0;for(const it of QA.qa){if(it.q===t)return it;let v=0;for(const k of it.k){const kk=k.toLowerCase().replace(/\s+/g,'');if(!kk)continue;const hit=/^[a-z]{1,3}$/.test(kk)?new RegExp('(^|[^a-z])'+kk+'([^a-z]|$)').test(s):s.includes(kk);if(hit)v+=kk.length}if(v>sc){sc=v;best=it}}return best}
+   function ask(q){if(!QA||busy)return;const it=match(q);const ans=it?it.a.join('\n\n'):QA.fallback[0];
+     const pq=document.createElement('p');pq.className='q';pq.textContent='> '+q;const pa=document.createElement('p');pa.className='a cur'+(it?'':' miss');log.append(pq,pa);
+     let i=0;const mach=r.querySelector('.mach>img');mach.animate([{transform:'none'},{transform:'translateX(-12px) rotate(-.4deg)',offset:.35},{transform:'translateX(3px)',offset:.7},{transform:'none'}],{duration:420,easing:'cubic-bezier(.3,.6,.3,1)'});busy=setInterval(()=>{pa.textContent=ans.slice(0,i+=2);mach.animate([{transform:'translateY(0)'},{transform:`translate(${(i%4)-2}px,1.5px)`},{transform:'translateY(0)'}],{duration:70});const sh=r.querySelector('.sheet');if(!sh){clearInterval(busy);busy=null;return}follow(sh);if(i>=ans.length){clearInterval(busy);busy=null;pa.classList.remove('cur')}},28)}
+   r.querySelector('#qf').onsubmit=e=>{e.preventDefault();const v=r.querySelector('#qi').value.trim();if(v){ask(v);r.querySelector('#qi').value=''}};
+   setTimeout(()=>ask('你可以接哪些類型的案子？'),700)},
+ envelope:async r=>{const ev=r.querySelector('.ev'),pc=ev.querySelector('.pc'),env=ev.querySelector('.env'),pk=ev.querySelector('.pocket');
+   // 位置都用信封本身的大小算：卡片先在口袋裡（上緣在口袋開口下面一點），再抽出來
+   const E=env.getBoundingClientRect(),V=ev.getBoundingClientRect(),eh=E.height,ew=E.width,ph=pc.offsetHeight,pw=pc.offsetWidth;
+   const top0=(E.top-V.top)+eh*.47-ph*.0, x=(V.width-pw)/2;  // 卡片上緣在口袋 V 字最低點附近
+   const up1=top0-eh*.36, up2=(E.top-V.top)+eh*.38-ph;       // 先露出一半，再整張抽出來
+   const end=(V.height-ph*1.42)/2;
+   pc.style.left=x+'px';pc.style.top='0px';
+   const at=(y,s=1)=>`translate(0px,${y}px) scale(${s})`;
+   pc.style.opacity=1;
+   await pc.animate([{transform:at(top0)},{transform:at(up1)}],{duration:520,easing:'cubic-bezier(.4,.1,.3,1)',fill:'forwards'}).finished;
+   await wait(50);
+   const p2=pc.animate([{transform:at(up1)},{transform:at(up2)}],{duration:440,easing:'cubic-bezier(.4,.1,.3,1)',fill:'forwards'}).finished;
+   await wait(260);pc.style.zIndex=5;   // 卡片還在往上抽時，信封就開始往下退
+   env.animate([{transform:'translateX(-50%)',opacity:1},{transform:'translateX(-50%) translateY(35%)',opacity:0}],{duration:600,easing:'cubic-bezier(.5,.1,.3,1)',fill:'forwards'});
+   pk.animate([{transform:'translateX(-50%)',opacity:1},{transform:'translateX(-50%) translateY(35%)',opacity:0}],{duration:600,easing:'cubic-bezier(.5,.1,.3,1)',fill:'forwards'});
+   await p2;
+   await pc.animate([{transform:at(up2)},{transform:at(end+(ph*1.42-ph)/2,1.42)}],{duration:760,easing:'cubic-bezier(.4,.1,.2,1)',fill:'forwards'}).finished;
+   ev.classList.add('s3');
+   // 點明信片翻面：背面是聯絡方式，正面是馬來貘的插畫
+   {const pci=pc.querySelector('.pci');let side=0,busy=false;pc.title='點一下翻面';
+    pc.onclick=async e=>{if(busy||e.target.closest('a,button'))return;busy=true;const a=side*180,b=a+180;
+      await pci.animate([{transform:`rotateY(${a}deg)`},{transform:`translateZ(60px) rotateX(6deg) rotateY(${a+90}deg)`},{transform:`rotateY(${b}deg)`}],{duration:780,easing:'cubic-bezier(.45,.05,.3,1)',fill:'forwards'}).finished;
+      side=1-side;busy=false}}
+   r.querySelector('.copy').onclick=async e=>{try{await navigator.clipboard.writeText('gxgemini777@gmail.com');e.target.textContent='已複製'}catch{e.target.textContent='請手動複製'}}},
+};
+AFTER.keys=(e,d)=>{if((current==='openbook'||current==='notebook')&&BOOK){BOOK.turn(d);return true}if(current==='books'){const r=reader;if(r._skb&&r.querySelector('.skbook.on')){r._skb.turn(d);return true}}if(current==='newspaper'){const n=npFocus+d;if(n>=-1&&n<PROJ.length){npSet(reader,n);return true}}return false};
+}
+</script>
+</body>
+</html>
