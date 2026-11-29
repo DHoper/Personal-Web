@@ -236,7 +236,7 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .wbk h4{margin:1.4cqw 0 .4cqw;font:900 1.5cqw 'Noto Serif TC';color:#6b4a2a}
 .wbk .cap{margin:1cqw 0 0;text-align:center;font:italic 400 1.6cqw 'Noto Serif TC';color:#6b6257}
 .wbk .no{font:700 1.25cqw 'Courier Prime';letter-spacing:.2em;color:#a3362c}
-.wbk h3{margin:.3cqw 0 1cqw;font:900 3.9cqw/1.2 'Noto Serif TC'}
+.wbk h3{margin:.3cqw 0 1cqw;font:900 3.3cqw/1.25 'Noto Serif TC';text-wrap:balance;word-break:keep-all}
 .wbk .tl{margin:0 0 1.2cqw;font:600 1.6cqw/1.5 'Noto Serif TC';color:#4a423a}
 .wbk p{margin:0 0 1cqw;font:400 1.82cqw/1.8 'Noto Serif TC'}
 .wbk ul{margin:0 0 1cqw;padding-left:1.2em;font:400 1.72cqw/1.75 'Noto Serif TC'}
@@ -337,6 +337,8 @@ body.open,#reader,#pop,.chnav,.ccard{cursor:url(img/cur-pencil.png) 1 1,auto}
 img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 
 /* 作品書架：封面朝外 */
+.spn.filler{pointer-events:none;filter:brightness(.9) saturate(.85)}
+.spn.wsp span{font-size:16px}
 .wcv{position:absolute;padding:0;border:0;background:none;transform-origin:50% 100%;transform:rotate(var(--r,0deg));transition:transform .35s cubic-bezier(.3,1.4,.5,1),filter .25s;filter:drop-shadow(0 8px 8px rgba(0,0,0,.45))}
 .wcv .cv{position:absolute;inset:0;width:100%;height:100%;filter:var(--tint,none)}
 .pb .cvlb{display:none}.pb.closed .cvlb,.pb.shutting .cvlb{display:flex}
@@ -371,6 +373,18 @@ img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 #radio .rb button:hover{background:#fff8ea}
 #radio .yt{font-size:12.5px;color:#7a1c14}
 @media (max-width:900px),(max-aspect-ratio:1/1){#radio{display:none}}
+
+/* 資料夾裡的自我介紹 */
+.wbk .flow{position:relative;height:9cqw;margin:.6cqw 0 1cqw}
+.wbk .flow img{position:absolute;left:0;top:0;width:100%;height:8cqw;object-fit:fill;mix-blend-mode:multiply}
+.wbk .flow div{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font:700 1.6cqw/1 'LXGW WenKai TC';padding-top:3.1cqw}
+.wbk .quote{font:400 2.6cqw/1.5 'LXGW WenKai TC';color:#7a1c14;margin:.6cqw 0 1.4cqw}
+.wbk dl.kv{display:grid;grid-template-columns:auto 1fr;gap:1.1cqw 2cqw;margin:1cqw 0 0;font:400 1.82cqw/1.6 'Noto Serif TC'}
+.wbk dl.kv dt{font-weight:700;color:#6b4a2a}.wbk dl.kv dd{margin:0}
+.wbk ul.guide{list-style:none;padding:0;font:400 1.9cqw/2.2 'LXGW WenKai TC'}.wbk ul.guide b{color:#7a1c14;margin-right:.4em}
+/* 筆記本裡的技能 */
+.nbk .lv{display:inline-block;min-width:3.4em;color:#8a3a20}
+.nbk .pn2{text-align:right;font:400 1cqw 'Courier Prime';color:#8a7f70}
 </style>
 </head>
 <body>
@@ -398,8 +412,8 @@ img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 <script>
 {
 const W=1767,H=992;
-const CH={notebook:'自我介紹',frame:'關於我',corkboard:'經歷',newspaper:'工作專案',openbook:'技能',books:'作品集',typewriter:'問答',envelope:'聯絡'};
-const ORDER=['notebook','frame','corkboard','newspaper','openbook','books','typewriter','envelope'];
+const CH={notebook:'技能',frame:'關於我',corkboard:'經歷',newspaper:'工作專案',openbook:'自我介紹',books:'作品集',typewriter:'問答',envelope:'聯絡'};
+const ORDER=['openbook','frame','corkboard','newspaper','books','notebook','typewriter','envelope'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ── 資料（取自個人網站） ── */
@@ -574,7 +588,7 @@ const TOY={
 
 /* ── 開／關章節 ── */
 /* ── 素材預先載入：解碼完才播動畫，避免一塊一塊冒出來 ── */
-const ASSETS={notebook:['nb-spread','nb-pageL','nb-pageR','nb-flow','nb-cover','nb-halfL','nb-halfR'],frame:['fr-front','fr-back'],corkboard:['cork-board','stamp-ink','ui-indexcard'],newspaper:['np-page','np-top','np-bot'],openbook:['pf-spread','pf-pageL','pf-pageR','pf-cover','pf-halfL','pf-halfR'],books:['shelf','bk-spread','bk-pageL','bk-pageR','bk-cover','bk-halfL','bk-halfR','w-oracle-tarot','w-wenmingtang','w-jobfit','w-vidscope','w-webpet'],typewriter:['tw-machine2','ui-strip'],envelope:['postcard-front','env-closed','env-open','env-pocket','env-body','env-flapF','env-flapB','postcard-back','stamp-tapir','stamp-ink']};
+const ASSETS={notebook:['nb-spread','nb-pageL','nb-pageR','nb-flow','nb-cover','nb-halfL','nb-halfR'],frame:['fr-front','fr-back'],corkboard:['cork-board','stamp-ink','ui-indexcard'],newspaper:['np-page','np-top','np-bot'],openbook:['pf-spread','pf-pageL','pf-pageR','pf-cover','pf-halfL','pf-halfR'],books:['shelf','bk-spread','bk-pageL','bk-pageR','bk-cover','bk-halfL','bk-halfR',...Array.from({length:41},(_,i)=>'sp/'+String(i).padStart(2,'0')),'w-oracle-tarot','w-wenmingtang','w-jobfit','w-vidscope','w-webpet'],typewriter:['tw-machine2','ui-strip'],envelope:['postcard-front','env-closed','env-open','env-pocket','env-body','env-flapF','env-flapB','postcard-back','stamp-tapir','stamp-ink']};
 const cache={};function load(src){if(!src.includes('.'))src=`img/${src}.webp`;if(!cache[src]){const i=new Image();i.src=src;cache[src]=i.decode().catch(()=>{})}return cache[src]}
 const loadCh=k=>Promise.race([Promise.all([...ASSETS[k].map(load),DATA]),new Promise(r=>setTimeout(r,3000))]);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -713,6 +727,21 @@ function pageBook(el,kind,pages,start=0,onPage){
 }
 let BOOK=null;
 
+/* 自我介紹：桌上的資料夾，一個跨頁一個主題 */
+const ME=[
+ {l:`<span class="no">ABOUT</span><h3>嗨，我是 Koros。</h3><p class="tl lead">我做系統開發：把一個想法整理成規格，做出來、上線，再好好交給你。</p><p>這三年我做過企業的 ERP、醫療院所的系統整合、補習班家長每天在用的 App，也在大型系統裡負責架構設計和自動化交付。</p><p>一個人從頭做到尾可以，跟你的團隊一起合作也可以。</p><span class="folio">2</span>`,
+  r:`<h4>我做事的順序</h4><div class="flow"><img src="img/nb-flow.webp" alt=""><div><span>需求</span><span>設計</span><span>開發</span><span>交付</span></div></div><ol class="how"><li><b>需求</b>：先弄清楚要解決什麼問題、誰會用。</li><li><b>設計</b>：先想資料怎麼存，再想之後哪裡最會變。</li><li><b>開發</b>：前台、後台、API 到部署都能自己完成。</li><li><b>交付</b>：自動化測試和部署，上線後留下文件。</li></ol><span class="folio">3</span>`},
+ {l:`<h3>想法還很模糊也沒關係</h3><p>我不會一開始就問「要做哪些功能」，而是先問：這要解決什麼問題？誰會用？現在是怎麼做的？</p><p>聊完我會整理成流程圖和規格，跟你一起確認範圍、排好先後，雙方對著同一份文件點頭了，才開始動手。</p><span class="folio">4</span>`,
+  r:`<h3>設計時我先想的三件事</h3><ol class="how"><li><b>資料</b>：有哪些東西、彼此怎麼關聯、從哪裡來。這決定了資料庫和 API 的樣子。</li><li><b>變化</b>：以後最可能改的地方先拆開，加功能時才不用大動。</li><li><b>串接與維運</b>：要跟哪些系統打交道，出問題時怎麼發現、怎麼恢復。</li></ol><span class="folio">5</span>`},
+ {l:`<h3>合作過的人大概會這樣說</h3><p class="quote">「交給他，就會處理到好。」</p><p>需求我會問得很細，做完也會自己把測試和部署顧好。</p><p>遇到不熟的東西，我習慣直接讀原始碼查到底。Odoo 就是這樣摸透的，那時候身邊沒有人可以問。</p><span class="folio">6</span>`,
+  r:`<h3>還在練習的事</h3><p>以前我容易什麼都自己扛，因為第一份工作只有我一個工程師。</p><p>現在我會早一點把進度和風險攤開來講，讓大家一起決定，而不是到最後才說來不及。</p><p>事情多的時候，就把大問題拆小，先做最關鍵的那一件。</p><span class="folio">7</span>`},
+ {l:`<h3>基本資料</h3><dl class="kv"><dt>所在地</dt><dd>台中，遠端合作為主</dd><dt>會議</dt><dd>線上，台中可約面談</dd><dt>語言</dt><dd>中文、英文（TOEIC 780）</dd><dt>學歷</dt><dd>國立台中空中大學 資訊學系</dd></dl><span class="folio">8</span>`,
+  r:`<h3>接下來可以看看</h3><ul class="guide"><li><b>報紙</b>：做過的四個系統</li><li><b>書架</b>：自己的作品，抽一本出來翻</li><li><b>筆記本</b>：會的技術</li><li><b>打字機</b>：直接問我問題</li><li><b>信封</b>：寫信給我</li></ul><span class="folio">9</span>`}];
+/* 技能：寫在筆記本的橫線上 */
+const nbSkills=()=>SKG.map((G,i)=>{const list=(SK||[]).filter(x=>x.g===G.g),by=l=>list.filter(x=>x.l===l).map(x=>esc(x.n)).join('、');
+  const lines=[[3,'熟練'],[2,'常用'],[1,'用過']].filter(([l])=>by(l)).map(([l,t])=>`<p><b class="lv">${t}</b>${by(l)}</p>`).join('');
+  return{l:`<h2>${G.t}</h2><p>${G.lead}</p><p>&nbsp;</p>${lines}`,
+         r:`<h3>怎麼做</h3>${G.how.map((h,j)=>`<p>${'①②③④'[j]} ${h}</p>`).join('')}<p>&nbsp;</p><p class="pn2">${i+1} / ${SKG.length}</p>`}});
 const NB=[
  {l:`<h2>嗨，我是 Koros。</h2><p>3 年系統建置經驗，專注把業務需求</p><p>變成能穩定交付的系統。</p><p>擅長把複雜的需求拆成<span class="hl">清楚的架構</span>，</p><p>再落實成<span class="hl">穩定、好維護的系統</span>。</p><p>做過 ERP、醫療系統、行動 App、大型系統，</p><p>從需求、分析設計，一路做到上線。</p><p style="color:#a3362c">→ 現在接案中：系統開發、網站、App</p>`,
   r:`<h3>我做事的順序</h3><div class="flow"><img src="img/nb-flow.webp" alt=""><div><span>需求</span><span>設計</span><span>開發</span><span>交付</span></div></div><p><b>需求</b>：先問要解決什麼問題、誰會用。</p><p><b>設計</b>：先想資料，再想哪裡最會變。</p><p><b>開發</b>：前後台、API 到部署，獨立完成。</p><p><b>交付</b>：CI/CD、源碼掃描、自動化測試。</p>`},
@@ -754,7 +783,7 @@ newspaper:()=>`<div class="npv"><div class="npctl" role="group" aria-label="看�
   </article></div>`,
 openbook:()=>`<div class="wbk art"></div><div class="pbnav"><span>點右頁翻下一頁・點左頁翻回去</span><span class="pgno"></span></div>`,
 books:()=>`<div class="shelfw art"><div class="shelf"><img class="bg" src="img/shelf.webp" alt="書架"></div>
-  <p class="shelfnote"><span class="strip">一本書一件作品，抽一本出來翻翻</span></p>
+  <p class="shelfnote"><span class="strip">金字書背是我的作品，抽一本出來翻翻</span></p>
   <div class="skbook"><div class="wbk art"></div><p class="pbnav" style="justify-content:center"><span>點右頁看下一件・點書外面放回書架</span></p></div></div>`,
 typewriter:()=>`<div class="tw"><div class="mach"><img src="img/tw-machine2.webp" alt="打字機">
   <div class="sheet"><h2>問問 Koros</h2><p class="sub">回答都是我事先寫好的原話。問不到的題目，歡迎來信。</p><div class="log" id="log"></div></div>
@@ -770,10 +799,10 @@ envelope:()=>`<div class="ev s0"><div class="pc"><div class="pci"><div class="pc
 /* 影格播放：依序顯示 Recraft 畫的中間影格 */
 async function play(root,frames){for(const[sel,ms]of frames){root.querySelectorAll('.frame.show,.fx.show').forEach(e=>e.classList.remove('show'));const e=sel&&root.querySelector(sel);if(e)e.classList.add('show');await wait(ms)}}
 const INTRO={
- books:r=>buildWorkShelf(r),
+ books:r=>{if(SP)buildWorkShelf(r)},
  newspaper:r=>{const np=r.querySelector('.np');np.style.transition='none';npSet(r,-1);void np.offsetWidth;np.style.transition=''},
- notebook:r=>{BOOK=pageBook(r.querySelector('.nbk'),'nb',NB,0,i=>pgno(r,i,NB.length));r.querySelectorAll('.nbk .pbin>.pg .in>*').forEach(n=>n.style.opacity=0)},
- openbook:r=>{BOOK=pageBook(r.querySelector('.wbk'),'pf',skillSpreads(),0,i=>pgno(r,i,SKG.length));r.querySelectorAll('.wbk .pbin>.pg .in>*').forEach(n=>n.style.opacity=0)},
+ notebook:r=>{BOOK=pageBook(r.querySelector('.nbk'),'nb',nbSkills(),0,i=>pgno(r,i,SKG.length));r.querySelectorAll('.nbk .pbin>.pg .in>*').forEach(n=>n.style.opacity=0)},
+ openbook:r=>{BOOK=pageBook(r.querySelector('.wbk'),'pf',ME,0,i=>pgno(r,i,ME.length));r.querySelectorAll('.wbk .pbin>.pg .in>*').forEach(n=>n.style.opacity=0)},
  envelope:r=>{},
  corkboard:r=>{r.querySelectorAll('.cork .card>small,.cork .card>b,.cork .card>.co,.cork .now').forEach(n=>n.style.opacity=0)},
 };
@@ -840,46 +869,49 @@ function npSet(root,i){npFocus=i;const np=root.querySelector('.np'),v=root.query
   const pad=i<0?0:24,s=Math.min((vw-pad*2)/(x1-x0),(vh-pad*2)/(y1-y0),i<0?1:1.9);
   const tx=vw/2-(x0+x1)/2*s,ty=vh/2-(y0+y1)/2*s;np.style.transform=`translate(${tx}px,${ty}px) scale(${s})`}
 
-/* 作品書架：每件作品一本書，封面朝外擺；抽出來翻開就是那件作品 */
-const WTINT=[[0,1,1],[147,1.6,.95],[-150,.6,1.05],[-5,.4,.8],[175,1.1,1]];
+/* 作品書架：滿架書背朝外，作品是寫著名字的那幾本（金字），其他是一起擺著的書 */
+const WPOS=[[3,0],[9,0],[15,0],[5,1],[12,1]];   // [第幾本, 第幾層]
 function buildWorkShelf(r){const sh=r.querySelector('.shelf'),wrap=r.querySelector('.shelfw');
   const fitS=()=>sh.style.transform=`scale(${wrap.clientWidth/1372})`;fitS();addEventListener('resize',fitS);
-  const rows=[[0,1,2],[3,4]],floor=[396,688],room=[262,246];
-  rows.forEach((idx,ri)=>{const h=room[ri],w=Math.round(h*414/621),n=idx.length+(ri?1:0),gap=(1180-n*w)/(n+1);
-    idx.forEach((k,j)=>{const W=WORKS[k];if(!W)return;const x=96+gap+(w+gap)*j,[dh,sa,li]=WTINT[k%WTINT.length];
-      const b=document.createElement('button');b.className='wcv';b.style.cssText=`left:${x}px;top:${floor[ri]-h}px;width:${w}px;height:${h}px;--r:${(j%2?1:-1)*1.2}deg;--tint:hue-rotate(${dh}deg) saturate(${sa}) brightness(${li})`;
-      b.innerHTML=`<img class="cv" src="img/bk-cover.webp" alt=""><span class="lb"><img src="${W.img}" alt=""><b>${W.t}</b><small>${esc(W.en)}</small></span>`;
-      b.setAttribute('aria-label',`作品：${W.t}`);b.onclick=()=>openWork(r,b,k);sh.appendChild(b)});
-    if(ri){const x=96+gap+(w+gap)*idx.length,g=document.createElement('a');g.className='more strip';g.href='https://github.com/DHoper';g.target='_blank';g.rel='noopener';
-      g.textContent='更多作品在 GitHub →';g.style.cssText=`left:${x+w/2}px;top:${floor[ri]-h/2}px`;sh.appendChild(g)}})}
+  const floor=[396,688],room=[270,252],X0=110,X1=1262,N=[19,17];let si=7;
+  for(let ri=0;ri<2;ri++){
+    const items=Array.from({length:N[ri]},(_,j)=>{const wk=WPOS.findIndex(([q,rr])=>q===j&&rr===ri);const [w,h]=SP[si%SP.length];return{w,h,idx:si++,wk}});
+    const k=Math.min(...items.map(b=>room[ri]/b.h)),tot=items.reduce((a,b)=>a+Math.round(b.w*k)+2,0),k2=Math.min(k,k*(X1-X0)/tot);
+    let x=X0+(X1-X0-items.reduce((a,b)=>a+Math.round(b.w*k2)+2,0))/2;
+    items.forEach(({w,h,idx,wk},j)=>{const bw=Math.round(w*k2),bh=Math.round(h*k2*(wk>=0?1:.86+.14*((idx*7)%5)/4));
+      const b=document.createElement(wk>=0?'button':'span');b.className='spn'+(wk>=0?' core wsp':' filler');b.style.cssText=`left:${x}px;top:${floor[ri]-bh}px;width:${bw}px;height:${bh}px`;
+      const src=String(idx%SP.length).padStart(2,'0');b.innerHTML=`<img src="img/sp/${src}.webp" alt="">`+(wk>=0?`<span>${esc(WORKS[wk].t)}</span>`:'');
+      if(wk>=0){const[dh,sa,li]=SPT[idx%SP.length]||[0,1,1];b.dataset.k=wk;b.dataset.tint=`hue-rotate(${dh}deg) saturate(${sa}) brightness(${li})`;b.setAttribute('aria-label',`作品：${WORKS[wk].t}`);b.onclick=()=>openWork(r,b,wk)}
+      sh.appendChild(b);x+=bw+2})}
+  const g=document.createElement('a');g.className='more strip';g.href='https://github.com/DHoper';g.target='_blank';g.rel='noopener';g.textContent='更多作品在 GitHub →';
+  g.style.cssText=`left:1150px;top:${floor[1]-70}px`;sh.appendChild(g)}
 async function openWork(r,b,k){if(r._sk)return;r._sk=1;
-  const sb=r.querySelector('.skbook'),bk=sb.querySelector('.wbk'),covers=[...r.querySelectorAll('.wcv')];
-  bk.style.setProperty('--tint',b.style.getPropertyValue('--tint'));
-  b.classList.add('out');
+  const sb=r.querySelector('.skbook'),bk=sb.querySelector('.wbk'),spines=[...r.querySelectorAll('.wsp')].sort((x,y)=>x.dataset.k-y.dataset.k);
+  const mark=n=>{spines.forEach((c,i)=>{c.classList.toggle('out',i===n)});const t=spines[n]&&spines[n].dataset.tint;if(t)bk.style.setProperty('--tint',t)};
+  b.classList.add('out');mark(k);
   sb.style.visibility='hidden';sb.classList.add('on');
-  const mark=n=>{covers.forEach((c,i)=>{c.style.visibility=i===n?'hidden':'';c.classList.toggle('out',i===n)});const t=covers[n]&&covers[n].style.getPropertyValue('--tint');if(t)bk.style.setProperty('--tint',t)};
   r._skb=pageBook(bk,'bk',workPages(),k,n=>{mark(n);setLb(n)});r._skb.close();
-  // 闔上的書封面也貼上同一張標籤（跟架上那本一樣）
-  bk.querySelector('.leaf .face.f').insertAdjacentHTML('beforeend','<span class="lb cvlb"><img alt=""><b></b><small></small></span>');
+
   function setLb(n){const W=WORKS[n],L=bk.querySelector('.cvlb');if(!W||!L)return;L.querySelector('img').src=W.img;L.querySelector('b').textContent=W.t;L.querySelector('small').textContent=W.en}
   setLb(k);
-  await Promise.all([wait(220),...[...bk.querySelectorAll('img')].map(im=>im.decode().catch(()=>{}))]);
+  await Promise.all([wait(300),...[...bk.querySelectorAll('img')].map(im=>im.decode().catch(()=>{}))]);
   r.querySelector('.shelfw').classList.add('dim');
-  const br=b.getBoundingClientRect(),cr=bk.getBoundingClientRect(),cov=bk.querySelector('.leaf').getBoundingClientRect();
-  const sc0=br.height/cov.height,dx0=br.left+br.width/2-(cr.left+cr.width/2),dy0=br.top+br.height/2-(cr.top+cr.height/2);
-  bk.style.transform=`translate(${dx0}px,${dy0}px) scale(${sc0})`;sb.style.transition='none';   // 先放在架上那本的位置，再顯示，不會在中央閃一下
-  sb.style.visibility='';b.style.visibility='hidden';requestAnimationFrame(()=>{bk.style.transform='';sb.style.transition=''});
-  // 書從架上的位置拿起來，往中央放大；封面大小對齊架上那本
-  const sc=br.height/cov.height,dx=br.left+br.width/2-(cr.left+cr.width/2),dy=br.top+br.height/2-(cr.top+cr.height/2);
-  const fl=bk.animate([{transform:`translate(${dx}px,${dy}px) scale(${sc})`},{transform:`translate(${dx*.45}px,${dy*.45-40}px) scale(${(sc+1)/2}) rotate(-2deg)`,offset:.45},{transform:'none'}],{duration:680,easing:'cubic-bezier(.35,.1,.25,1)'});
-  await wait(540);await r._skb.open();await fl.finished.catch(()=>{});r._sk=0;
+  const br=b.getBoundingClientRect(),cr=bk.getBoundingClientRect();
+  const dx=br.left+br.width/2-(cr.left+cr.width/2),dy=br.top+br.height/2-(cr.top+cr.height/2),sc=br.height/cr.height;
+  const t0=`translate(${dx}px,${dy}px) scale(${sc}) perspective(900px) rotateY(-84deg)`;
+  bk.style.transform=t0;sb.style.transition='none';sb.style.visibility='';b.style.visibility='hidden';
+  // 書從書背的位置轉出來：一開始側對你（就是書背），轉正的同時放大到中央
+  const fl=bk.animate([{transform:t0,opacity:.6},{transform:`translate(${dx*.45}px,${dy*.45-30}px) scale(${(sc+1)/2}) perspective(900px) rotateY(-40deg)`,opacity:1,offset:.45},{transform:'none'}],{duration:700,easing:'cubic-bezier(.35,.1,.25,1)'});
+  requestAnimationFrame(()=>{bk.style.transform='';sb.style.transition=''});
+  await wait(560);await r._skb.open();await fl.finished.catch(()=>{});r._sk=0;
   r._back=async()=>{if(r._sk)return;r._sk=1;r._back=null;
-    const n=r._skb.i,c=covers[n]||b;const shp=r._skb.shut();await wait(560);
-    const br2=c.getBoundingClientRect(),cr2=bk.getBoundingClientRect(),cv2=bk.querySelector('.leaf').getBoundingClientRect(),sc2=br2.height/cv2.height;
+    const n=r._skb.i,c=spines[n]||b;const shp=r._skb.shut();await wait(560);
+    const br2=c.getBoundingClientRect(),cr2=bk.getBoundingClientRect(),sc2=br2.height/cr2.height;
     const dx2=br2.left+br2.width/2-(cr2.left+cr2.width/2),dy2=br2.top+br2.height/2-(cr2.top+cr2.height/2);
     r.querySelector('.shelfw').classList.remove('dim');
-    await bk.animate([{transform:'none'},{transform:`translate(${dx2*.5}px,${dy2*.5-30}px) scale(${(sc2+1)/2}) rotate(-2deg)`,offset:.5},{transform:`translate(${dx2}px,${dy2}px) scale(${sc2})`}],{duration:600,easing:'cubic-bezier(.5,0,.3,1)',fill:'forwards'}).finished.catch(()=>{});await shp;
-    covers.forEach(x=>{x.style.visibility='';x.classList.remove('out')});sb.classList.remove('on');
+    await bk.animate([{transform:'none',opacity:1},{transform:`translate(${dx2*.5}px,${dy2*.5-30}px) scale(${(sc2+1)/2}) perspective(900px) rotateY(-40deg)`,offset:.5},
+      {transform:`translate(${dx2}px,${dy2}px) scale(${sc2}) perspective(900px) rotateY(-84deg)`,opacity:.7}],{duration:620,easing:'cubic-bezier(.5,0,.3,1)',fill:'forwards'}).finished.catch(()=>{});await shp;
+    spines.forEach(x=>x.style.visibility='');b.style.visibility='';sb.classList.remove('on');await wait(60);spines.forEach(x=>x.classList.remove('out'));
     setTimeout(()=>bk.getAnimations().forEach(a=>a.cancel()),400);r._sk=0};
   sb.onclick=e=>{if(e.target.closest('.pb'))return;r._back&&r._back()}}
 
