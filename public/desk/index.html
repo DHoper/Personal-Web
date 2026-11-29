@@ -596,6 +596,7 @@ async function openCh(k){if(current)return;current=k;hot=null;tag.classList.remo
 async function closeCh(next){const k=current;if(!k||closing)return;closing=true;const m=reader.querySelector('.medium');
   const d=document.getElementById('o-'+k);
   document.querySelectorAll('.ccard').forEach(x=>x.remove());
+  if(m&&k==='frame'&&reader._frHome)await reader._frHome();   // 相框翻在背面時，先翻回照片那面再放回桌上
   if(m){const el=m.querySelector('.ev')||m.querySelector(FLIPEL[k]);m.classList.add('flying');
     const from=deskRect(k),r=el.getBoundingClientRect(),T=720,E='cubic-bezier(.5,0,.3,1)';
     const g=ghost(k);g.style.opacity=0;
@@ -606,7 +607,7 @@ async function closeCh(next){const k=current;if(!k||closing)return;closing=true;
     d.classList.remove('gone');clearGhost();
     d.animate([{transform:'translateY(-3px)'},{transform:'translateY(1px) scale(1.005,.99)'},{transform:'none'}],{duration:240,easing:'ease-out'});
   }else{document.body.classList.remove('open');camera(k,false);d.classList.remove('gone')}
-  reader.classList.remove('on');reader.innerHTML='';reader._back=null;reader._sk=0;reader._cc=0;current=null;closing=false;if(typeof next!=='string')document.getElementById('hint').classList.add('show');
+  reader.classList.remove('on');reader.innerHTML='';reader._back=null;reader._sk=0;reader._cc=0;reader._frHome=null;current=null;closing=false;if(typeof next!=='string')document.getElementById('hint').classList.add('show');
   if(typeof next==='string')openCh(next)}
 let closing=false;
 function step(d){if(!current)return;const i=ORDER.indexOf(current);closeCh(ORDER[(i+d+ORDER.length)%ORDER.length])}
@@ -892,6 +893,7 @@ const AFTER={
      f.querySelector('.front').animate(back?lt:dk,{duration:T,easing:E});f.querySelector('.back').animate(back?dk:lt,{duration:T,easing:E});
      await inn.animate([{transform:`rotateY(${a}deg)`},{transform:`translateY(-30px) rotateZ(${back?3:-3}deg) rotateY(${(a+b)/2}deg) scale(1.06)`},{transform:`rotateY(${b}deg)`}],{duration:T,easing:E,fill:'forwards'}).finished;
      back=!back;busy=false};
+   r._frHome=async()=>{while(busy)await wait(40);if(back)await flip()};   // 放回前：等翻面做完，若在背面就翻回照片
    setTimeout(flip,700);f.onclick=flip},
 
  corkboard:r=>{r.querySelectorAll('.card').forEach((c,idx)=>{const go=async()=>{if(r._cc)return;r._cc=1;const e=EXP[idx],cr=c.getBoundingClientRect();
