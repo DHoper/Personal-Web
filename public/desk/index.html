@@ -352,6 +352,25 @@ img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 .wbk .in ul.sk li i{font-style:normal;font-size:.82em;color:#8a7f72}.wbk .in ul.sk li.l3 b{color:#7a1c14}
 .wbk .lead{font:400 2cqw/1.7 'LXGW WenKai TC';color:#3a2f1e;margin:.4cqw 0 0}
 .wbk .how{margin:1cqw 0 0;padding-left:1.4em;font:400 2.05cqw/1.95 'LXGW WenKai TC';color:#2b2a33}.wbk .how li{margin-bottom:1.2cqw}
+
+/* 收音機 */
+#o-radio.playing img:not(.n),body.lamp #o-radio.playing img.n{animation:hum 1.6s ease-in-out infinite}
+@keyframes hum{50%{transform:translateY(-1.5px) rotate(-.4deg);filter:brightness(1.08) drop-shadow(0 0 6px rgba(255,200,120,.45))}}
+#radio{position:fixed;z-index:95;right:18px;bottom:18px;display:flex;gap:12px;align-items:stretch;padding:12px 14px 14px;background:url(img/ui-notepaper.webp) center/100% 100%;filter:drop-shadow(0 10px 14px rgba(0,0,0,.45));transform:translateY(140%) rotate(1deg);transition:transform .5s cubic-bezier(.3,.8,.3,1);font-family:'LXGW WenKai TC','Noto Serif TC',serif;color:#2a2622}
+#radio.on{transform:none rotate(1deg);transform:rotate(1deg)}
+#radio .rp{width:200px;height:200px;background:#1c140c;flex:none;overflow:hidden}
+#radio .rp .np{color:#f3e3c3;font-size:13px;line-height:1.6;padding:14px;white-space:normal;margin:0}
+#radio.off .rp{background:#2a1d12;display:flex;align-items:center}
+#radio.off .rp{height:auto;width:150px}
+#radio .ri{display:flex;flex-direction:column;justify-content:center;gap:4px;width:170px;padding-left:20px}
+#radio small{font:700 11px 'Courier Prime';letter-spacing:.2em;color:#7a1c14}
+#radio b{font:900 18px/1.25 'Noto Serif TC',serif}
+#radio span{font-size:12.5px;line-height:1.4;color:#5a5048}
+#radio .rb{display:flex;gap:4px;margin:8px 0 2px}
+#radio .rb button{min-width:36px;min-height:36px;border:1px solid rgba(60,40,20,.35);border-radius:4px;background:rgba(255,250,240,.6);font:700 12px 'Courier Prime';color:#2a2622}
+#radio .rb button:hover{background:#fff8ea}
+#radio .yt{font-size:12.5px;color:#7a1c14}
+@media (max-width:900px),(max-aspect-ratio:1/1){#radio{display:none}}
 </style>
 </head>
 <body>
@@ -486,7 +505,35 @@ async function popOpen(k,html,cls,onPaper){const d=document.getElementById('o-'+
   pop.onclick=async e=>{if(e.target.closest('a'))return;if(onPaper&&e.target.closest('.paper')){onPaper(p);return}pop.onclick=null;
     await p.animate([{transform:'translate(-50%,-50%)'},{transform:t0}],{duration:480,easing:'cubic-bezier(.6,0,.4,1)',fill:'forwards'}).finished;
     document.body.classList.remove('open');d.style.opacity='';pop.classList.remove('on');pop.innerHTML=''}}
+/* 收音機：用 YouTube 官方上架的音源播放（唱片公司提供的版本），播放器要看得到，所以放在一張小卡片裡 */
+const RADIO=[
+ {t:'FIRST NOTE',a:'上原ひろみ・馬場智章・石若駿（BLUE GIANT）',v:'zPaReFxjc0k'},
+ {t:'Waltz for Debby',a:'Bill Evans Trio',v:'Kv9Mt65Usys'},
+ {t:'La vie en rose',a:'Édith Piaf',v:'TGIj_YUB9Pg'},
+ {t:'My Funny Valentine',a:'Chet Baker',v:'ni9Cp9mOOOg'},
+ {t:'Take Five',a:'The Dave Brubeck Quartet',v:'ryA6eHZNnXY'},
+ {t:'Les feuilles mortes',a:'Yves Montand',v:'8Na0VbDT9BI'}];
+const RD={i:0,yt:null,ready:null,on:false,fails:0};
+function radioUI(){let c=document.getElementById('radio');if(c)return c;
+  c=document.createElement('div');c.id='radio';c.innerHTML=`<div class="rp"><div id="ytp"></div></div><div class="ri"><small>KOROS 電台</small><b></b><span></span>
+    <p class="rb"><button type="button" data-d="-1" aria-label="上一首">◀◀</button><button type="button" data-d="0" aria-label="暫停或播放">❚❚</button><button type="button" data-d="1" aria-label="下一首">▶▶</button><button type="button" data-d="x" aria-label="關掉收音機">✕</button></p>
+    <a class="yt" target="_blank" rel="noopener">在 YouTube 聽 →</a></div>`;
+  document.body.appendChild(c);
+  c.querySelector('.rb').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset.d;
+    if(d==='x')radioOff();else if(d==='0'){if(!RD.yt)return;const st=RD.yt.getPlayerState();st===1?RD.yt.pauseVideo():RD.yt.playVideo()}else radioGo(RD.i+(+d))};
+  return c}
+function radioInfo(){const c=radioUI(),T=RADIO[RD.i];c.querySelector('b').textContent=T.t;c.querySelector('span').textContent=T.a;c.querySelector('.yt').href='https://www.youtube.com/watch?v='+T.v}
+function radioLoad(){if(RD.ready)return RD.ready;RD.ready=new Promise((res,rej)=>{window.onYouTubeIframeAPIReady=()=>res();
+  const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';sc.onerror=()=>rej();document.head.appendChild(sc);setTimeout(()=>rej(),6000)});return RD.ready}
+async function radioGo(i){RD.i=(i+RADIO.length)%RADIO.length;radioInfo();
+  if(RD.yt){RD.yt.loadVideoById(RADIO[RD.i].v);return}
+  try{await radioLoad()}catch(e){const c=radioUI();c.classList.add('off');c.querySelector('.rp').innerHTML='<p class="np">這個頁面不能直接播放，請點下面的連結到 YouTube 聽。</p>';return}
+  RD.yt=new YT.Player('ytp',{width:200,height:200,videoId:RADIO[RD.i].v,playerVars:{autoplay:1,playsinline:1,rel:0},
+    events:{onStateChange:e=>{const p=e.data===1;document.getElementById('o-radio').classList.toggle('playing',p);radioUI().querySelector('[data-d="0"]').textContent=p?'❚❚':'▶';if(p)RD.fails=0;if(e.data===0)radioGo(RD.i+1)},
+      onError:()=>{if(++RD.fails<RADIO.length)radioGo(RD.i+1)}}})}
+function radioOff(){RD.on=false;if(RD.yt){RD.yt.stopVideo()}document.getElementById('o-radio').classList.remove('playing');const c=document.getElementById('radio');c&&c.classList.remove('on')}
 const TOY={
+ radio:k=>{if(RD.on){const c=radioUI();c.classList.add('on');return}RD.on=true;const c=radioUI();c.classList.add('on');wobble(k,[{transform:'none'},{transform:'rotate(-2deg) translateY(-3px)'},{transform:'rotate(1.5deg)'},{transform:'none'}],{duration:500});radioGo(RD.i)},
  mug:()=>{for(let i=0;i<4;i++)setTimeout(()=>rise(document.getElementById('fx-steam'+(1+i%2)),{peak:.8,dur:2000,dy:-90,sx:i%2?-1:1}),i*260);toast('咖啡還熱著。下班後的小作品，多半是配著它寫的。')},
  tapir:k=>{document.getElementById('o-'+k).style.transformOrigin='50% 85%';   // 睡著的貘被戳一下：深吸一口氣、左右挪一挪、再窩回去
    wobble(k,[{transform:'none',offset:0},{transform:'scale(1.025,1.06) translateY(-2px)',offset:.2},{transform:'rotate(-3.5deg) translateX(-5px) scale(1.01)',offset:.38},
