@@ -269,9 +269,9 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 
 /* ── 打字機：問答 ── */
 .tw{display:flex;gap:26px;align-items:flex-end}
-.tw .mach{position:relative;height:min(80vh,820px);aspect-ratio:813/901}
+.tw .mach{position:relative;height:min(82vh,820px);aspect-ratio:436/548}
 .tw .mach>img{width:100%;height:100%;filter:drop-shadow(0 24px 24px rgba(0,0,0,.5))}
-.tw .sheet{position:absolute;left:6.5%;top:4%;width:86%;height:39%;overflow:auto;padding:2% 3%;font:400 clamp(13px,1.05vw,15.5px)/1.85 'Courier Prime','Noto Sans TC',monospace;scrollbar-width:thin}
+.tw .sheet{-webkit-mask-image:linear-gradient(transparent,#000 9%);mask-image:linear-gradient(transparent,#000 9%);scrollbar-color:rgba(90,70,50,.35) transparent;position:absolute;left:23%;top:6.5%;width:54.5%;height:38%;overflow:auto;padding:1% 2% 1% 3%;font:400 clamp(12.5px,.95vw,14.5px)/1.8 'Courier Prime','Noto Sans TC',monospace;scrollbar-width:thin}
 .tw .sheet h2{margin:0;font:700 1.35em 'Courier Prime','Noto Serif TC'}
 .tw .sheet .sub{margin:.2em 0 .8em;color:var(--muted);font-size:.85em}
 .tw .q{margin:.9em 0 .2em;font-weight:700}
@@ -279,10 +279,11 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .tw .a.miss{color:var(--red)}
 .tw .a.cur::after{content:"▌";animation:bl 1s steps(1) infinite}
 @keyframes bl{50%{opacity:0}}
-.tw form{position:absolute;left:8%;top:44%;width:82%;display:flex;gap:8px;align-items:center}
+.tw form{position:absolute;left:24%;top:46%;width:52%;display:flex;gap:8px;align-items:center}
 .tw input{flex:1;min-height:44px;border:0;background:transparent;font:700 clamp(13px,1.05vw,16px) 'Courier Prime','Noto Sans TC';color:#2a2622}
 .tw input::placeholder{color:#8a7f70}
-.tw form button{min-height:44px;font-size:14px;padding:4px 18px 8px}
+.tw form button{min-height:36px;min-width:40px;font-size:16px;padding:2px 10px 6px;white-space:nowrap;flex:none}
+.tw input{min-width:0}
 .tw .qs{display:flex;flex-direction:column;gap:10px;width:min(300px,24vw);margin-bottom:6%}
 .tw .qs button{justify-content:flex-start;text-align:left;font:500 14px/1.4 'LXGW WenKai TC';padding:10px 26px 14px;transition:transform .2s}
 .tw .qs button:nth-child(odd){transform:rotate(-1.2deg)}.tw .qs button:nth-child(even){transform:rotate(1deg)}
@@ -526,7 +527,7 @@ const TOY={
 
 /* ── 開／關章節 ── */
 /* ── 素材預先載入：解碼完才播動畫，避免一塊一塊冒出來 ── */
-const ASSETS={notebook:['nb-spread','nb-pageL','nb-pageR','nb-flow','nb-cover','nb-halfL','nb-halfR'],frame:['fr-front','fr-back'],corkboard:['cork-board','stamp-ink','ui-indexcard'],newspaper:['np-page','np-top','np-bot'],openbook:['pf-spread','pf-pageL','pf-pageR','pf-cover','pf-halfL','pf-halfR'],books:['shelf','bk-spread','bk-pageL','bk-pageR','bk-cover','bk-halfL','bk-halfR','w-oracle-tarot','w-wenmingtang','w-jobfit','w-vidscope','w-webpet'],typewriter:['tw-machine','ui-strip'],envelope:['postcard-front','env-closed','env-open','env-pocket','env-body','env-flapF','env-flapB','postcard-back','stamp-tapir','stamp-ink']};
+const ASSETS={notebook:['nb-spread','nb-pageL','nb-pageR','nb-flow','nb-cover','nb-halfL','nb-halfR'],frame:['fr-front','fr-back'],corkboard:['cork-board','stamp-ink','ui-indexcard'],newspaper:['np-page','np-top','np-bot'],openbook:['pf-spread','pf-pageL','pf-pageR','pf-cover','pf-halfL','pf-halfR'],books:['shelf','bk-spread','bk-pageL','bk-pageR','bk-cover','bk-halfL','bk-halfR','w-oracle-tarot','w-wenmingtang','w-jobfit','w-vidscope','w-webpet'],typewriter:['tw-machine2','ui-strip'],envelope:['postcard-front','env-closed','env-open','env-pocket','env-body','env-flapF','env-flapB','postcard-back','stamp-tapir','stamp-ink']};
 const cache={};function load(src){if(!src.includes('.'))src=`img/${src}.webp`;if(!cache[src]){const i=new Image();i.src=src;cache[src]=i.decode().catch(()=>{})}return cache[src]}
 const loadCh=k=>Promise.race([Promise.all([...ASSETS[k].map(load),DATA]),new Promise(r=>setTimeout(r,3000))]);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -708,9 +709,9 @@ openbook:()=>`<div class="wbk art"></div><div class="pbnav"><span>點右頁翻�
 books:()=>`<div class="shelfw art"><div class="shelf"><img class="bg" src="img/shelf.webp" alt="書架"></div>
   <p class="shelfnote"><span class="strip">一本書一件作品，抽一本出來翻翻</span></p>
   <div class="skbook"><div class="wbk art"></div><p class="pbnav" style="justify-content:center"><span>點右頁看下一件・點書外面放回書架</span></p></div></div>`,
-typewriter:()=>`<div class="tw"><div class="mach"><img src="img/tw-machine.webp" alt="打字機">
+typewriter:()=>`<div class="tw"><div class="mach"><img src="img/tw-machine2.webp" alt="打字機">
   <div class="sheet"><h2>問問廷一</h2><p class="sub">回答都是我事先寫好的原話。問不到的題目，歡迎來信。</p><div class="log" id="log"></div></div>
-  <form id="qf"><input id="qi" placeholder="> 打下你的問題，例如：可以遠端嗎？" aria-label="你的問題" autocomplete="off"><button class="strip">Enter ↵</button></form></div>
+  <form id="qf"><input id="qi" placeholder="> 打下你的問題，例如：可以遠端嗎？" aria-label="你的問題" autocomplete="off"><button class="strip" aria-label="送出">↵</button></form></div>
   <div class="qs" id="qs"></div></div>`,
 envelope:()=>`<div class="ev s0"><div class="pc"><div class="pci"><div class="pcb"><img class="bg" src="img/postcard-back.webp" alt="明信片">
   <div class="msg"><b>你好，</b><br>謝謝你翻完我的書桌。<br>手上有想做的系統或網站，<br>寫信跟我聊聊吧，我很快會回。<br><br>— 林廷一</div>
