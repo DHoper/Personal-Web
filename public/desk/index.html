@@ -30,6 +30,10 @@ body.lamp .night{opacity:1}
 .obj img{position:absolute;left:0;top:0;width:100%;height:100%}
 .obj .n{opacity:0;transition:opacity .9s}
 .obj .pc{position:absolute;inset:0;transform-origin:50% 50%}
+.obj[data-id=tapir]{transform-origin:50% 85%}
+.obj[data-id=tapir].flip{scale:-1 1}
+.obj[data-id=tapir]>img{transform-origin:50% 90%;animation:breathe 4.2s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.012,1.028)}}
 body.lamp .obj .n{opacity:1}
 .obj.on{transform:translateY(-6px) rotate(-.6deg);filter:brightness(1.07) drop-shadow(0 12px 9px rgba(30,15,0,.42))}
 #flight{position:fixed;inset:0;z-index:99;pointer-events:none}
@@ -467,10 +471,10 @@ function fit(){const vw=innerWidth,vh=innerHeight,cover=Math.max(vw/W,vh/H);
 addEventListener('resize',fit);fit();
 {const h=new Date().getHours();if(h>=18||h<6)document.body.classList.add('lamp')}
 fetch('meta.json').then(r=>r.json()).then(list=>{
-  list.forEach(o=>{meta[o.id]=o;const d=document.createElement('div');d.className='obj';d.id='o-'+o.id;
+  list.forEach(o=>{meta[o.id]=o;const d=document.createElement('div');d.className='obj';d.id='o-'+o.id;d.dataset.id=o.id;
     d.style.cssText=`left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px`;d.innerHTML=o.id==='pencils'?['a','b','c'].map(n=>`<span class="pc"><img src="img/pencil-${n}.png" alt=""><img class="n" src="img/n-pencil-${n}.png" alt=""></span>`).join(''):`<img src="img/${o.id}.png" alt=""><img class="n" src="img/n-${o.id}.png" alt="">`;scene.appendChild(d)});
   PICK=list.filter(o=>o.hit).reverse();warmGlyphs();
-  scene.insertAdjacentHTML('beforeend',`<img class="dfx screen" id="fx-screen" src="img/fx-screen.webp" alt=""><img class="dfx steam" id="fx-steam1" src="img/fx-steam.webp" alt="" style="left:911px;top:222px"><img class="dfx steam" id="fx-steam2" src="img/fx-steam.webp" alt="" style="left:925px;top:216px"><img class="dfx zzz" id="fx-zzz" src="img/fx-zzz.webp" alt="" style="left:1152px;top:560px">`);
+  scene.insertAdjacentHTML('beforeend',`<img class="dfx screen" id="fx-screen" src="img/fx-screen.webp" alt=""><img class="dfx steam" id="fx-steam1" data-fx="steam1" src="img/fx-steam.webp" alt="" style="left:911px;top:222px"><img class="dfx steam" id="fx-steam2" data-fx="steam2" src="img/fx-steam.webp" alt="" style="left:925px;top:216px"><img class="dfx zzz" id="fx-zzz" data-fx="zzz" src="img/fx-zzz.webp" alt="" style="left:1152px;top:560px">`);
   ambient();
   // 進場：等桌面、所有物件（白天＋夜晚）和字型都解碼好，整張桌子一次淡入，不一件件冒出來
   const imgs=[...scene.querySelectorAll('img')],bar=document.querySelector('#loading i');let n=0;
@@ -503,19 +507,20 @@ scene.addEventListener('click',()=>{
   if(!hot)return;const k=hot;tag.classList.remove('on');
   if(k==='lamp'){document.body.classList.toggle('lamp');return}
   if(TOY[k]){TOY[k](k);   // 桌上的東西在動的時候，先把放大鏡收起來（鏡片裡是靜止的分身，會擋住動作）
-    const dur={tapir:1700,pencils:5000,lamp:900,mug:1200,frame:900}[k];if(dur&&!pop.classList.contains('on')){document.body.classList.add('busy');clearTimeout(window._bz);window._bz=setTimeout(()=>{if(!TOY._lap)document.body.classList.remove('busy')},dur)}
+    const dur={frame:900}[k];if(dur&&!pop.classList.contains('on')){document.body.classList.add('busy');clearTimeout(window._bz);window._bz=setTimeout(()=>{if(!TOY._lap)document.body.classList.remove('busy')},dur)}
     return}
   openCh(k)});
 
 /* ── 桌上小物件 ── */
 const SITE='https://dhoper.github.io/Personal-Web/';
 const NOTES=[['TODO：先把需求問清楚，再動手。','（第一份工作學到的事）'],['每次 push：<br>建置 → 掃描 → 測試 → 才部署','（耐特資訊的 CI/CD）'],['看不懂？<br>去讀原始碼。','（Odoo 就是這樣摸透的）'],['大問題拆小，<br>先做最關鍵的那一件。','（壓力大的時候）'],['下一個專案，<br>也許是你的。','（台中・遠端皆宜）']];let noteI=0;
-function rise(el,{dy=-70,dur=2600,peak=.75,sx=1}={}){return el.animate([{opacity:0,transform:`translateY(0) scaleX(${sx}) scale(.8)`},{opacity:peak,offset:.3},{opacity:0,transform:`translateY(${dy}px) scaleX(${sx}) scale(1.15)`}],{duration:dur,easing:'ease-out'})}
+function rise(el,o){if(!el)return;const fx=el.dataset.fx;if(fx)document.querySelectorAll(`[data-fx=${fx}]`).forEach(x=>x!==el&&rise1(x,o));return rise1(el,o)}
+function rise1(el,{dy=-70,dur=2600,peak=.75,sx=1}={}){return el.animate([{opacity:0,transform:`translateY(0) scaleX(${sx}) scale(.8)`},{opacity:peak,offset:.3},{opacity:0,transform:`translateY(${dy}px) scaleX(${sx}) scale(1.15)`}],{duration:dur,easing:'ease-out'})}
 let ambT=null;function ambient(){clearInterval(ambT);let n=0;ambT=setInterval(()=>{if(current||document.hidden)return;n++;
   if(n%2)rise(document.getElementById('fx-steam'+(1+(n>>1)%2)),{peak:.35,sx:(n>>1)%2?-1:1});
   if(n%5===0)rise(document.getElementById('fx-zzz'),{dy:-46,dur:3200,peak:.85})},1700)}
 setInterval(()=>{if(!document.body.classList.contains('lamp')||document.hidden||Math.random()<.6)return;const n=scene.querySelector('.base.night');n&&n.animate([{filter:'brightness(1)'},{filter:'brightness(1.06)',offset:.3},{filter:'brightness(.97)',offset:.55},{filter:'brightness(1)'}],{duration:500+Math.random()*500})},2200);
-function wobble(k,frames,o={}){return document.getElementById('o-'+k).animate(frames,{duration:600,easing:'cubic-bezier(.3,1.5,.5,1)',...o})}
+function wobble(k,frames,o={}){const all=[...document.querySelectorAll(`.obj[data-id=${k}]`)];let first;all.forEach(el=>{const a=el.animate(frames,{duration:600,easing:'cubic-bezier(.3,1.5,.5,1)',...o});first=first||a});return first}
 const pop=document.getElementById('pop');
 /* 放大鏡游標 */
 {const L=document.getElementById('lens'),V=L.querySelector('.view'),inner=V.firstElementChild,Z=1.9;let mx=-999,my=-999,raf=0,built=false;
@@ -585,18 +590,35 @@ function radioOff(){RD.on=false;if(RD.au){RD.au.pause()}document.getElementById(
 const TOY={
  radio:k=>{if(RD.on){const c=radioUI();c.classList.add('on');return}RD.on=true;const c=radioUI();c.classList.add('on');wobble(k,[{transform:'none'},{transform:'rotate(-2deg) translateY(-3px)'},{transform:'rotate(1.5deg)'},{transform:'none'}],{duration:500});radioGo(RD.i)},
  mug:()=>{for(let i=0;i<4;i++)setTimeout(()=>rise(document.getElementById('fx-steam'+(1+i%2)),{peak:.8,dur:2000,dy:-90,sx:i%2?-1:1}),i*260)},
- tapir:k=>{document.getElementById('o-'+k).style.transformOrigin='50% 85%';   // 睡著的貘被戳一下：深吸一口氣、左右挪一挪、再窩回去
-   wobble(k,[{transform:'none',offset:0},{transform:'scale(1.025,1.06) translateY(-2px)',offset:.2},{transform:'rotate(-3.5deg) translateX(-5px) scale(1.01)',offset:.38},
-     {transform:'rotate(2.5deg) translateX(4px)',offset:.56},{transform:'rotate(-1deg) translateX(-1px)',offset:.72},{transform:'scale(1.015,.965)',offset:.86},{transform:'none',offset:1}],{duration:1500,easing:'ease-in-out'});
-   rise(document.getElementById('fx-zzz'),{dy:-60,dur:2200,peak:1})},
- pencils:k=>{ // 三支六角鉛筆往長軸的垂直方向滾：每轉過一面，筆身寬度微縮、光影一明一暗，滾到停；過一下再滾回來
-   const pcs=[...document.querySelectorAll('#o-pencils .pc')],phi=-35.7,v=[.583,.812],face=4.2;
-   const roll=(from,to,dur,delay,el)=>{const N=36,fr=[];for(let i=0;i<=N;i++){const f=i/N,e=1-Math.pow(1-f,2.6),dd=from+(to-from)*e,ph=Math.abs(dd)/face;
-       fr.push({offset:f,transform:`translate(${v[0]*dd}px,${v[1]*dd}px) rotate(${phi}deg) scaleY(${1-.11*Math.abs(Math.sin(Math.PI*ph))}) rotate(${-phi}deg)`,filter:`brightness(${1-.09*Math.sin(2*Math.PI*ph)})`})}
-     return el.animate(fr,{duration:dur,delay,easing:'linear',fill:'forwards'})};
-   const dist=[17,22,27];
-   pcs.forEach((el,i)=>roll(0,dist[i],1100+i*120,(2-i)*40,el));
-   setTimeout(()=>pcs.forEach((el,i)=>roll(dist[i],0,1000+i*100,i*50,el)),2800)},
+ tapir:k=>{const o=document.getElementById('o-'+k);o.style.transformOrigin='50% 85%';const n=o._n=(o._n||0)+1,z=document.getElementById('fx-zzz');
+   o.getAnimations().forEach(a=>a.finish());
+   const acts=[
+     // 1. 被戳：深吸一口氣、左右挪一挪、再窩回去
+     ()=>{wobble(k,[{transform:'none'},{transform:'scale(1.025,1.06) translateY(-2px)',offset:.2},{transform:'rotate(-3.5deg) translateX(-5px) scale(1.01)',offset:.38},
+       {transform:'rotate(2.5deg) translateX(4px)',offset:.56},{transform:'rotate(-1deg) translateX(-1px)',offset:.72},{transform:'scale(1.015,.965)',offset:.86},{transform:'none'}],{duration:1500,easing:'ease-in-out'});
+       rise(z,{dy:-60,dur:2200,peak:1})},
+     // 2. 嚇一跳：彈起來一下，落地壓扁，抖兩下又睡
+     ()=>{wobble(k,[{transform:'none'},{transform:'scale(1.04,.92)',offset:.1},{transform:'translateY(-22px) scale(.97,1.06)',offset:.28},{transform:'translateY(0) scale(1.08,.88)',offset:.45},
+       {transform:'scale(.98,1.03)',offset:.56},{transform:'rotate(-1.5deg)',offset:.66},{transform:'rotate(1.5deg)',offset:.76},{transform:'none'}],{duration:1100,easing:'ease-out'})},
+     // 3. 翻個身：壓扁、轉到另一邊躺好
+     ()=>{const f=!o.classList.contains('flip'),A=f?1:-1;document.querySelectorAll('.obj[data-id=tapir]').forEach(x=>{x.classList.toggle('flip',f);
+       x.animate([{scale:`${A} 1`},{scale:`${A*.55} .9`,translate:'0 4px',offset:.38},{scale:`${-A*.55} .9`,translate:'0 4px',offset:.39},{scale:`${-A*1.04} .98`,translate:'0 0',offset:.75},{scale:`${-A} 1`}],{duration:900,easing:'ease-in-out'})})},
+     // 4. 打呼：三次大呼吸，冒兩串 Z
+     ()=>{wobble(k,[0,1,2,3,4,5,6].map(i=>({transform:i%2?'scale(1.04,1.08)':'none',offset:i/6})),{duration:2600,easing:'ease-in-out'});
+       rise(z,{dy:-70,dur:2000,peak:1});setTimeout(()=>rise(z,{dy:-80,dur:2000,peak:1}),1200)}];
+   acts[(n-1)%acts.length]()},
+ pencils:k=>{ // 手指一推：三支鉛筆往垂直筆身的方向滾開，一面一面「喀、喀」地翻、越來越慢停下；再點一次滾回原位
+   const pcs=[...document.querySelectorAll('.obj[data-id=pencils] .pc')].map((el,i,a)=>[el,i%3]),v=[.583,.812],o=document.getElementById('o-pencils');
+   const out=!o._out;o._out=out;const dist=[16,21,26];
+   pcs.forEach(([el,i])=>{const from=out?0:dist[i],to=out?dist[i]:0,n=3+i%2,fr=[];
+     // 每一面：先快後慢地翻過去，面與面之間有極短的停頓；整體越滾越慢
+     let t=0;const seg=[];for(let j=0;j<n;j++)seg.push(1+j*.55);const tot=seg.reduce((a,b)=>a+b,0);
+     fr.push({offset:0,transform:`translate(${v[0]*from}px,${v[1]*from}px)`,filter:'brightness(1)'});
+     for(let j=0;j<n;j++){const f0=t/tot,f1=(t+seg[j])/tot,p1=from+(to-from)*(j+1)/n;
+       fr.push({offset:f0+(f1-f0)*.55,transform:`translate(${v[0]*(from+(to-from)*(j+.8)/n)}px,${v[1]*(from+(to-from)*(j+.8)/n)-.8}px)`,filter:'brightness(1.05)',easing:'ease-out'});
+       fr.push({offset:f1,transform:`translate(${v[0]*p1}px,${v[1]*p1}px)`,filter:'brightness(.97)',easing:'ease-in'});t+=seg[j]}
+     fr[fr.length-1].filter='brightness(1)';
+     el.animate(fr,{duration:900+i*140+n*120,delay:(2-i)*45,fill:'forwards'})})},
  sticky1:k=>{const sheet=i=>{const[t,sm]=NOTES[i%NOTES.length];return `<div class="sh"><img class="bgi" src="img/ui-sticky.webp" alt=""><div class="t">${t}<small>${sm}</small></div></div>`};
    popOpen(k,sheet(noteI+1)+sheet(noteI)+`<span class="cnt">${noteI%NOTES.length+1} / ${NOTES.length}</span>`,'note',async p=>{
      // 撕下最上面一張：從右下角掀起、往上翻、飛走；下面那張就是下一頁
