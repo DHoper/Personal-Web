@@ -77,7 +77,7 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .close{position:absolute;z-index:30;right:-20px;top:-26px;width:64px;height:64px;background:url(img/ui-sticky.webp) center/100% 100% no-repeat;font:700 26px 'LXGW WenKai TC';transform:rotate(7deg);filter:drop-shadow(0 4px 6px rgba(0,0,0,.35));transition:transform .2s}
 .close:hover{transform:rotate(-3deg) scale(1.06)}
 .chnav{position:fixed;z-index:110;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;opacity:0;pointer-events:none;transition:opacity .4s}
-#reader.on~.chnav{opacity:1;pointer-events:auto}
+#reader.nav~.chnav{opacity:1;pointer-events:auto}
 .chnav span{color:#f3e9d4;font:500 13px 'Noto Sans TC';min-width:130px;text-align:center;text-shadow:0 1px 3px #000}
 .tip{margin:10px 0 0;text-align:center;color:#f3e9d4;font:500 13px 'Noto Sans TC';text-shadow:0 1px 3px #000}
 .art{position:relative}
@@ -704,7 +704,7 @@ async function openCh(k){if(current)return;current=k;hot=null;tag.classList.remo
   const r=el.getBoundingClientRect(),T=900,E='cubic-bezier(.4,0,.2,1)';
   const kf=flightFrames(from,r,'open');
   lift.cancel();g.animate(kf.ghost,{duration:T,easing:E,fill:'forwards'});
-  m.style.opacity='';
+  m.style.opacity='';reader.classList.add('nav');
   const fl=el.animate(kf.ch,{duration:T,easing:E});
   await wait(T*.78);if(current!==k)return;
   const seq=SEQ[k]?SEQ[k](reader):null;   // 內容在落定前就開始寫，不會停頓
@@ -713,7 +713,7 @@ async function openCh(k){if(current)return;current=k;hot=null;tag.classList.remo
   await seq;if(current!==k)return;
   m.classList.remove('flying','arriving');m.querySelector('.close').onclick=closeCh;AFTER[k]&&AFTER[k](reader);m.querySelector('.close').focus({preventScroll:true,focusVisible:false})}
 /* 關上：素材飛回桌上原位置，再換回桌上的物件 */
-async function closeCh(next){const k=current;if(!k||closing)return;closing=true;const m=reader.querySelector('.medium');
+async function closeCh(next){const k=current;if(!k||closing)return;closing=true;const m=reader.querySelector('.medium');if(typeof next!=='string')reader.classList.remove('nav');
   const d=document.getElementById('o-'+k);
   document.querySelectorAll('.ccard').forEach(x=>x.remove());
   if(m&&k==='frame'&&reader._frHome)await reader._frHome();   // 相框翻在背面時，先翻回照片那面再放回桌上
@@ -727,7 +727,7 @@ async function closeCh(next){const k=current;if(!k||closing)return;closing=true;
     d.classList.remove('gone');clearGhost();
     d.animate([{transform:'translateY(-3px)'},{transform:'translateY(1px) scale(1.005,.99)'},{transform:'none'}],{duration:240,easing:'ease-out'});
   }else{document.body.classList.remove('open');camera(k,false);d.classList.remove('gone')}
-  reader.classList.remove('on');reader.innerHTML='';reader._back=null;reader._sk=0;reader._cc=0;reader._frHome=null;current=null;closing=false;
+  reader.classList.remove('on','nav');reader.innerHTML='';reader._back=null;reader._sk=0;reader._cc=0;reader._frHome=null;current=null;closing=false;
   if(typeof next==='string')openCh(next)}
 let closing=false;
 function step(d){if(!current)return;const i=ORDER.indexOf(current);closeCh(ORDER[(i+d+ORDER.length)%ORDER.length])}
