@@ -314,6 +314,7 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .ev.s3 .pc{cursor:url(img/cur-hand.png) 1 3,pointer}
 .pc img.bg{width:100%;height:100%;filter:drop-shadow(0 14px 16px rgba(0,0,0,.45))}
 .pc .msg{position:absolute;left:6%;top:9%;width:38%;font:400 clamp(9px,.82vw,12px)/1.7 'LXGW WenKai TC'}
+.pc .msg p{margin:.5em 0 0}.pc .msg .sg{margin-top:1.4em}
 .pc .to div{position:absolute;left:52.5%;width:42%;font:500 clamp(8px,.72vw,11px)/1.4 'Noto Sans TC';white-space:nowrap}.pc .t1{top:47.8%}.pc .t2{top:60.2%}.pc .t3{top:73.4%}
 .pc .copy{font:700 clamp(8px,.7vw,10px) 'Noto Sans TC';color:var(--red);margin-left:4px;min-height:24px}
 .pc .stp{position:absolute;left:80.6%;top:6.4%;width:13.2%;height:24%;object-fit:cover}
@@ -356,22 +357,21 @@ img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 .wbk .how{margin:1cqw 0 0;padding-left:1.4em;font:400 2.05cqw/1.95 'LXGW WenKai TC';color:#2b2a33}.wbk .how li{margin-bottom:1.2cqw}
 
 /* 收音機 */
+#o-radio::before{content:'';position:absolute;left:6%;right:4%;bottom:-3px;height:14px;background:radial-gradient(closest-side,rgba(40,25,10,.45),rgba(40,25,10,0))}
 #o-radio.playing img:not(.n),body.lamp #o-radio.playing img.n{animation:hum 1.6s ease-in-out infinite}
 @keyframes hum{50%{transform:translateY(-1.5px) rotate(-.4deg);filter:brightness(1.08) drop-shadow(0 0 6px rgba(255,200,120,.45))}}
 #radio{position:fixed;z-index:95;right:18px;bottom:18px;display:flex;gap:12px;align-items:stretch;padding:12px 14px 14px;background:url(img/ui-notepaper.webp) center/100% 100%;filter:drop-shadow(0 10px 14px rgba(0,0,0,.45));transform:translateY(140%) rotate(1deg);transition:transform .5s cubic-bezier(.3,.8,.3,1);font-family:'LXGW WenKai TC','Noto Serif TC',serif;color:#2a2622}
 #radio.on{transform:none rotate(1deg);transform:rotate(1deg)}
-#radio .rp{width:200px;height:200px;background:#1c140c;flex:none;overflow:hidden}
-#radio .rp .np{color:#f3e3c3;font-size:13px;line-height:1.6;padding:14px;white-space:normal;margin:0}
-#radio.off .rp{background:#2a1d12;display:flex;align-items:center}
-#radio.off .rp{height:auto;width:150px}
-#radio .ri{display:flex;flex-direction:column;justify-content:center;gap:4px;width:170px;padding-left:20px}
+#radio .ri{display:flex;flex-direction:column;justify-content:center;gap:4px;width:230px;padding:4px 6px 0 16px}
 #radio small{font:700 11px 'Courier Prime';letter-spacing:.2em;color:#7a1c14}
 #radio b{font:900 18px/1.25 'Noto Serif TC',serif}
 #radio span{font-size:12.5px;line-height:1.4;color:#5a5048}
 #radio .rb{display:flex;gap:4px;margin:8px 0 2px}
 #radio .rb button{min-width:36px;min-height:36px;border:1px solid rgba(60,40,20,.35);border-radius:4px;background:rgba(255,250,240,.6);font:700 12px 'Courier Prime';color:#2a2622}
 #radio .rb button:hover{background:#fff8ea}
-#radio .yt{font-size:12.5px;color:#7a1c14}
+#radio .src{font-size:11px;color:#7a6a58;text-decoration:none;border-bottom:1px dotted #b3a38e;align-self:flex-start}#radio .src:hover{color:#7a1c14}
+#radio .bar{height:2px;background:rgba(60,40,20,.15);margin:6px 0 0}#radio .bar i{display:block;height:100%;width:0;background:#7a1c14;transition:width .3s linear}
+#radio .yr{font-style:normal}
 @media (max-width:900px),(max-aspect-ratio:1/1){#radio{display:none}}
 
 /* 資料夾裡的自我介紹 */
@@ -395,7 +395,6 @@ body.lamp::before{background-image:url(img/base-night.webp)}
 <div id="scene"><img class="base" src="img/base.webp" alt=""><img class="base night" src="img/base-night.webp" alt=""></div>
 <div id="veil"></div><div id="lens" aria-hidden="true"><div class="rig"><div class="view"><div></div></div><img src="img/ui-lens.png" alt=""></div></div><div id="tag"></div>
 <p id="loading" class="strip">正在把東西擺上桌…</p>
-<p id="hint" class="strip">點桌上的東西看看 ・ 檯燈可以開關</p>
 <div id="reader" role="dialog" aria-modal="true" aria-label="章節"></div>
 <div class="chnav"><button id="prev" class="strip">← 上一樣</button><span id="chname"></span><button id="next" class="strip">下一樣 →</button></div>
 <div id="toast" class="strip"></div>
@@ -403,14 +402,14 @@ body.lamp::before{background-image:url(img/base-night.webp)}
 <section id="small"><div class="np2">
   <h2>Koros Studio</h2>
   <p>林廷一・系統開發・網站・App</p>
-  <p class="red">接案中 ✓ 台中・可遠端合作</p>
+  <p class="red">人在台中，遠端也可以</p>
   <p>從需求、設計一路做到上線。</p>
   <p>ERP 導入、後台、會員 App、</p>
   <p>舊系統整合，都可以聊聊。</p>
   <p><a href="mailto:gxgemini777@gmail.com">gxgemini777@gmail.com</a></p>
   <p><a href="https://github.com/DHoper" target="_blank" rel="noopener">github.com/DHoper</a></p>
   <p><a class="go" href="https://dhoper.github.io/Personal-Web/" target="_blank" rel="noopener">看作品與經歷（像素版）→</a></p>
-  <p class="sm">書桌版請用電腦打開這個網址</p>
+  <p class="sm">完整的書桌，用電腦看會舒服些</p>
 </div></section>
 
 <script>
@@ -460,7 +459,7 @@ addEventListener('resize',fit);fit();
 fetch('meta.json').then(r=>r.json()).then(list=>{
   list.forEach(o=>{meta[o.id]=o;const d=document.createElement('div');d.className='obj';d.id='o-'+o.id;
     d.style.cssText=`left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px`;d.innerHTML=o.id==='pencils'?['a','b','c'].map(n=>`<span class="pc"><img src="img/pencil-${n}.png" alt=""><img class="n" src="img/n-pencil-${n}.png" alt=""></span>`).join(''):`<img src="img/${o.id}.png" alt=""><img class="n" src="img/n-${o.id}.png" alt="">`;scene.appendChild(d)});
-  PICK=list.filter(o=>o.hit).reverse();
+  PICK=list.filter(o=>o.hit).reverse();warmGlyphs();
   scene.insertAdjacentHTML('beforeend',`<img class="dfx screen" id="fx-screen" src="img/fx-screen.webp" alt=""><img class="dfx steam" id="fx-steam1" src="img/fx-steam.webp" alt="" style="left:911px;top:222px"><img class="dfx steam" id="fx-steam2" src="img/fx-steam.webp" alt="" style="left:925px;top:216px"><img class="dfx zzz" id="fx-zzz" src="img/fx-zzz.webp" alt="" style="left:1152px;top:560px">`);
   ambient();
   const imgs=[...scene.querySelectorAll('img')];
@@ -468,7 +467,7 @@ fetch('meta.json').then(r=>r.json()).then(list=>{
     // 進場：桌子先出現，桌上的東西由後往前一件件落到桌上
     const objs=[...scene.querySelectorAll('.obj')].sort((a,b)=>parseFloat(a.style.top)-parseFloat(b.style.top));
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)objs.forEach((d,i)=>d.animate([{opacity:0,transform:'translateY(-30px) scale(1.04) rotate(-1.5deg)'},{opacity:1,transform:'translateY(2px) scale(.995)',offset:.72},{transform:'none'}],{duration:560,delay:350+i*70,easing:'cubic-bezier(.35,.2,.3,1)',fill:'backwards'}));
-    scene.classList.add('ready');document.getElementById('loading').classList.add('done');setTimeout(()=>ORDER.forEach(k=>{ghImg(`img/${k}.png`);ghImg(`img/n-${k}.png`)}),1200);setTimeout(()=>document.getElementById('hint').classList.add('show'),350+objs.length*70+500);
+    scene.classList.add('ready');document.getElementById('loading').classList.add('done');setTimeout(()=>ORDER.forEach(k=>{ghImg(`img/${k}.png`);ghImg(`img/n-${k}.png`)}),1200);setTimeout(()=>0,350+objs.length*70+500);
     const idle=window.requestIdleCallback||(f=>setTimeout(f,400));idle(()=>ORDER.forEach(loadCh))});
 });
 const MUG=[[912,318],[985,312],[1012,330],[1010,372],[990,410],[930,410],[912,380]];
@@ -476,11 +475,18 @@ const LAMP=[[980,200],[1060,150],[1150,110],[1260,95],[1275,130],[1210,200],[120
 function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[e,f]=p[j];if((b>y)!==(f>y)&&x<(e-a)*(y-b)/(f-b)+a)c=!c}return c}
 function pick(px,py){for(const o of PICK){const x=px-o.x,y=py-o.y;if(x<0||y<0||x>=o.w||y>=o.h)continue;const row=o.hit[Math.min(o.hit.length-1,Math.floor(y/4))];
   if(row&&row[Math.min(row.length-1,Math.floor(x/4))]==='1')return o.id}return inPoly(px,py,MUG)?'mug':inPoly(px,py,LAMP)?'lamp':null}
+function warmGlyphs(){const w=document.createElement('div');w.setAttribute('aria-hidden','true');w.style.cssText='position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none';
+  const t=Object.values(meta).map(o=>o.ch+o.sub).join('')+'咖啡還熱著開燈晚上關燈白天檯燈';
+  w.innerHTML=`<span style="font:900 14px 'Noto Serif TC'">${esc(t)}</span><span style="font:500 10px 'Noto Sans TC'">${esc(t)}</span>`;document.body.appendChild(w)}
 const LABEL=id=>id==='mug'?['咖啡','還熱著']:id==='lamp'?[document.body.classList.contains('lamp')?'關燈・白天':'開燈・晚上','檯燈']:[meta[id].ch,meta[id].sub];
 function toScene(e){const r=scene.getBoundingClientRect(),s=scene._s;return[(e.clientX-r.left)/s,(e.clientY-r.top)/s]}
 addEventListener('mousemove',e=>{if(!PICK.length||lifted||current)return;const k=pick(...toScene(e));
   if(k!==hot){hot&&meta[hot]&&document.getElementById('o-'+hot).classList.remove('on');hot=k;k&&meta[k]&&document.getElementById('o-'+k).classList.add('on');document.body.style.cursor=k?'pointer':''}
-  if(k){const[a,b]=LABEL(k);tag.innerHTML=esc(a)+`<small>${esc(b)}</small>`;tag.style.left=Math.min(e.clientX+26,innerWidth-134)+'px';tag.style.top=Math.max(8,e.clientY-74)+'px';tag.classList.add('on')}else tag.classList.remove('on')});
+  // 標籤：只在換物件時換字；離開物件時稍等一下才收起，滑過遮罩的小縫不會閃
+  clearTimeout(tag._off);
+  if(k){const[a,b]=LABEL(k),key=k+a;if(tag._k!==key){tag._k=key;tag.innerHTML=esc(a)+`<small>${esc(b)}</small>`}
+    tag.style.left=Math.min(e.clientX+26,innerWidth-134)+'px';tag.style.top=Math.max(8,e.clientY-74)+'px';tag.classList.add('on')}
+  else tag._off=setTimeout(()=>tag.classList.remove('on'),160)});
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)}
 scene.addEventListener('click',()=>{
   if(current){closeCh();return}
@@ -493,7 +499,7 @@ scene.addEventListener('click',()=>{
 
 /* ── 桌上小物件 ── */
 const SITE='https://dhoper.github.io/Personal-Web/';
-const NOTES=[['TODO：先把需求問清楚，再動手。','（第一份工作學到的事）'],['每次 push：<br>建置 → 掃描 → 測試 → 才部署','（耐特資訊的 CI/CD）'],['看不懂？<br>去讀原始碼。','（Odoo 就是這樣摸透的）'],['大問題拆小，<br>先做最關鍵的那一件。','（壓力大的時候）'],['接案中 ✓<br>台中・可遠端合作','（現在）']];let noteI=0;
+const NOTES=[['TODO：先把需求問清楚，再動手。','（第一份工作學到的事）'],['每次 push：<br>建置 → 掃描 → 測試 → 才部署','（耐特資訊的 CI/CD）'],['看不懂？<br>去讀原始碼。','（Odoo 就是這樣摸透的）'],['大問題拆小，<br>先做最關鍵的那一件。','（壓力大的時候）'],['下一個專案，<br>也許是你的。','（台中・遠端皆宜）']];let noteI=0;
 function rise(el,{dy=-70,dur=2600,peak=.75,sx=1}={}){return el.animate([{opacity:0,transform:`translateY(0) scaleX(${sx}) scale(.8)`},{opacity:peak,offset:.3},{opacity:0,transform:`translateY(${dy}px) scaleX(${sx}) scale(1.15)`}],{duration:dur,easing:'ease-out'})}
 let ambT=null;function ambient(){clearInterval(ambT);let n=0;ambT=setInterval(()=>{if(current||document.hidden)return;n++;
   if(n%2)rise(document.getElementById('fx-steam'+(1+(n>>1)%2)),{peak:.35,sx:(n>>1)%2?-1:1});
@@ -521,7 +527,7 @@ const pop=document.getElementById('pop');
  // 鏡片裡的桌面分身只建一次：白天／晚上跟著 body 的 class 自動切換，不用重建
 }
 async function popOpen(k,html,cls,onPaper){const d=document.getElementById('o-'+k),from=deskRect(k);
-  document.body.classList.add('open');pop.innerHTML=`<div class="paper ${cls}">${html}</div><p class="hint strip">${onPaper?'點便條紙撕下一張・點旁邊放回去':'點一下放回去'}</p>`;pop.classList.add('on');
+  document.body.classList.add('open');pop.innerHTML=`<div class="paper ${cls}">${html}</div>`;pop.classList.add('on');
   await Promise.all([...pop.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));
   const p=pop.querySelector('.paper'),r=p.getBoundingClientRect();d.style.opacity=0;
   const t0=`translate(-50%,-50%) translate(${from.x+from.w/2-innerWidth/2}px,${from.y+from.h/2-innerHeight/2}px) scale(${Math.min(from.w/r.width,from.h/r.height)}) rotate(${cls==='note'?-12:-6}deg)`;
@@ -530,40 +536,44 @@ async function popOpen(k,html,cls,onPaper){const d=document.getElementById('o-'+
   pop.onclick=async e=>{if(e.target.closest('a'))return;if(onPaper&&e.target.closest('.paper')){onPaper(p);return}pop.onclick=null;
     await p.animate([{transform:'translate(-50%,-50%)'},{transform:t0}],{duration:480,easing:'cubic-bezier(.6,0,.4,1)',fill:'forwards'}).finished;
     document.body.classList.remove('open');d.style.opacity='';pop.classList.remove('on');pop.innerHTML=''}}
-/* 收音機：用 YouTube 官方上架的音源播放（唱片公司提供的版本），播放器要看得到，所以放在一張小卡片裡 */
-const RADIO=[
- {t:'FIRST NOTE',a:'上原ひろみ・馬場智章・石若駿（BLUE GIANT）',v:'zPaReFxjc0k'},
- {t:'Waltz for Debby',a:'Bill Evans Trio',v:'Kv9Mt65Usys'},
- {t:'La vie en rose',a:'Édith Piaf',v:'TGIj_YUB9Pg'},
- {t:'My Funny Valentine',a:'Chet Baker',v:'ni9Cp9mOOOg'},
- {t:'Take Five',a:'The Dave Brubeck Quartet',v:'ryA6eHZNnXY'},
- {t:'Les feuilles mortes',a:'Yves Montand',v:'8Na0VbDT9BI'}];
-const RD={i:0,yt:null,ready:null,on:false,fails:0};
+/* 收音機：1920 年代的公有領域錄音（Wikimedia Commons），用 <audio> 直接播，沒有廣告也不用嵌播放器。
+   換台時用 Web Audio 做一小段沙沙聲，像轉旋鈕。 */
+const RADIO=[{"t": "St. Louis Blues", "a": "Bessie Smith & Louis Armstrong", "y": "1925", "s": ["https://upload.wikimedia.org/wikipedia/commons/b/b2/Bessie_Smith_and_Louis_Armstrong_-_The_St._Louis_Blues_%281925%29.mp3"], "p": "https://commons.wikimedia.org/wiki/File:Bessie_Smith_and_Louis_Armstrong_-_The_St._Louis_Blues_%281925%29.mp3"}, {"t": "Je te veux", "a": "Erik Satie 作曲・早期錄音", "y": "1920s", "s": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/0/06/Je_te_Veux.ogg/Je_te_Veux.ogg.mp3", "https://upload.wikimedia.org/wikipedia/commons/0/06/Je_te_Veux.ogg"], "p": "https://commons.wikimedia.org/wiki/File:Je_te_Veux.ogg"}, {"t": "Dipper Mouth Blues", "a": "King Oliver's Creole Jazz Band", "y": "1923", "s": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e6/Dippermouth_Blues_-_KING_OLIVER%27S_JAZZ_BAND.flac/Dippermouth_Blues_-_KING_OLIVER%27S_JAZZ_BAND.flac.mp3", "https://upload.wikimedia.org/wikipedia/commons/e/e6/Dippermouth_Blues_-_KING_OLIVER%27S_JAZZ_BAND.flac"], "p": "https://commons.wikimedia.org/wiki/File:Dippermouth_Blues_-_KING_OLIVER%27S_JAZZ_BAND.flac"}, {"t": "Downhearted Blues", "a": "Bessie Smith", "y": "1923", "s": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/2/27/Bessie_Smith_-_Downhearted_Blues_%281923%29.ogg/Bessie_Smith_-_Downhearted_Blues_%281923%29.ogg.mp3", "https://upload.wikimedia.org/wikipedia/commons/2/27/Bessie_Smith_-_Downhearted_Blues_%281923%29.ogg"], "p": "https://commons.wikimedia.org/wiki/File:Bessie_Smith_-_Downhearted_Blues_%281923%29.ogg"}, {"t": "Rhapsody in Blue（上）", "a": "Paul Whiteman 樂團・George Gershwin 鋼琴", "y": "1924", "s": ["https://upload.wikimedia.org/wikipedia/commons/c/cb/Paul_Whiteman_Concert_Orchestra_-_Rhapsody_in_Blue_Part_01.mp3"], "p": "https://commons.wikimedia.org/wiki/File:Paul_Whiteman_Concert_Orchestra_-_Rhapsody_in_Blue_Part_01.mp3"}, {"t": "Rhapsody in Blue（下）", "a": "Paul Whiteman 樂團・George Gershwin 鋼琴", "y": "1924", "s": ["https://upload.wikimedia.org/wikipedia/commons/b/be/Paul_Whiteman_Concert_Orchestra_-_Rhapsody_in_Blue_Part_02.mp3"], "p": "https://commons.wikimedia.org/wiki/File:Paul_Whiteman_Concert_Orchestra_-_Rhapsody_in_Blue_Part_02.mp3"}, {"t": "The Japanese Sandman", "a": "Paul Whiteman and His Ambassador Orchestra", "y": "1920", "s": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/b/b9/%22The_Japanese_Sandman%22_%281920%29%2C_by_Paul_Whiteman_and_His_Ambassador_Orchestra.oga/%22The_Japanese_Sandman%22_%281920%29%2C_by_Paul_Whiteman_and_His_Ambassador_Orchestra.oga.mp3", "https://upload.wikimedia.org/wikipedia/commons/b/b9/%22The_Japanese_Sandman%22_%281920%29%2C_by_Paul_Whiteman_and_His_Ambassador_Orchestra.oga"], "p": "https://commons.wikimedia.org/wiki/File:%22The_Japanese_Sandman%22_%281920%29%2C_by_Paul_Whiteman_and_His_Ambassador_Orchestra.oga"}, {"t": "Krooked Blues", "a": "King Oliver's Creole Jazz Band", "y": "1923", "s": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c6/King_Oliver%27s_Creole_Jazz_Band--_%22Krooked_Blues%22_%281923%29.ogg/King_Oliver%27s_Creole_Jazz_Band--_%22Krooked_Blues%22_%281923%29.ogg.mp3", "https://upload.wikimedia.org/wikipedia/commons/c/c6/King_Oliver%27s_Creole_Jazz_Band--_%22Krooked_Blues%22_%281923%29.ogg"], "p": "https://commons.wikimedia.org/wiki/File:King_Oliver%27s_Creole_Jazz_Band--_%22Krooked_Blues%22_%281923%29.ogg"}, {"t": "Sweet Georgia Brown", "a": "Ben Bernie Orchestra", "y": "1925", "s": ["https://upload.wikimedia.org/wikipedia/commons/1/1e/1925_%28USA%29_Archives_1925_03_19_Ben_Bernie_Orchestra_-_Sweet_Georgia_Brown.mp3"], "p": "https://commons.wikimedia.org/wiki/File:1925_%28USA%29_Archives_1925_03_19_Ben_Bernie_Orchestra_-_Sweet_Georgia_Brown.mp3"}, {"t": "Swanee", "a": "Al Jolson", "y": "1920", "s": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/b/bf/Al_Jolson%2C_George_Gershwin%2C_Irving_Caesar%2C_Swanee_1920.ogg/Al_Jolson%2C_George_Gershwin%2C_Irving_Caesar%2C_Swanee_1920.ogg.mp3", "https://upload.wikimedia.org/wikipedia/commons/b/bf/Al_Jolson%2C_George_Gershwin%2C_Irving_Caesar%2C_Swanee_1920.ogg"], "p": "https://commons.wikimedia.org/wiki/File:Al_Jolson%2C_George_Gershwin%2C_Irving_Caesar%2C_Swanee_1920.ogg"}];
+const RD={i:0,au:null,on:false,fails:0,ac:null};
 function radioUI(){let c=document.getElementById('radio');if(c)return c;
-  c=document.createElement('div');c.id='radio';c.innerHTML=`<div class="rp"><div id="ytp"></div></div><div class="ri"><small>KOROS 電台</small><b></b><span></span>
+  c=document.createElement('div');c.id='radio';c.innerHTML=`<div class="ri"><small>KOROS 電台・<i class="yr"></i></small><b></b><span class="ar"></span>
+    <div class="bar"><i></i></div>
     <p class="rb"><button type="button" data-d="-1" aria-label="上一首">◀◀</button><button type="button" data-d="0" aria-label="暫停或播放">❚❚</button><button type="button" data-d="1" aria-label="下一首">▶▶</button><button type="button" data-d="x" aria-label="關掉收音機">✕</button></p>
-    <a class="yt" target="_blank" rel="noopener">在 YouTube 聽 →</a></div>`;
+    <a class="src" target="_blank" rel="noopener">公有領域錄音・Wikimedia Commons</a></div>`;
   document.body.appendChild(c);
   c.querySelector('.rb').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset.d;
-    if(d==='x')radioOff();else if(d==='0'){if(!RD.yt)return;const st=RD.yt.getPlayerState();st===1?RD.yt.pauseVideo():RD.yt.playVideo()}else radioGo(RD.i+(+d))};
+    if(d==='x')radioOff();else if(d==='0'){const au=RD.au;if(!au)return;au.paused?au.play().catch(()=>{}):au.pause()}else radioGo(RD.i+(+d))};
   return c}
-function radioInfo(){const c=radioUI(),T=RADIO[RD.i];c.querySelector('b').textContent=T.t;c.querySelector('span').textContent=T.a;c.querySelector('.yt').href='https://www.youtube.com/watch?v='+T.v}
-function radioLoad(){if(RD.ready)return RD.ready;RD.ready=new Promise((res,rej)=>{window.onYouTubeIframeAPIReady=()=>res();
-  const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';sc.onerror=()=>rej();document.head.appendChild(sc);setTimeout(()=>rej(),6000)});return RD.ready}
-async function radioGo(i){RD.i=(i+RADIO.length)%RADIO.length;radioInfo();
-  if(RD.yt){RD.yt.loadVideoById(RADIO[RD.i].v);return}
-  try{await radioLoad()}catch(e){const c=radioUI();c.classList.add('off');c.querySelector('.rp').innerHTML='<p class="np">這個頁面不能直接播放，請點下面的連結到 YouTube 聽。</p>';return}
-  RD.yt=new YT.Player('ytp',{width:200,height:200,videoId:RADIO[RD.i].v,playerVars:{autoplay:1,playsinline:1,rel:0},
-    events:{onStateChange:e=>{const p=e.data===1;document.getElementById('o-radio').classList.toggle('playing',p);radioUI().querySelector('[data-d="0"]').textContent=p?'❚❚':'▶';if(p)RD.fails=0;if(e.data===0)radioGo(RD.i+1)},
-      onError:()=>{if(++RD.fails<RADIO.length)radioGo(RD.i+1)}}})}
-function radioOff(){RD.on=false;if(RD.yt){RD.yt.stopVideo()}document.getElementById('o-radio').classList.remove('playing');const c=document.getElementById('radio');c&&c.classList.remove('on')}
+function radioInfo(msg){const c=radioUI(),T=RADIO[RD.i];c.querySelector('b').textContent=T.t;c.querySelector('.ar').textContent=msg||T.a;c.querySelector('.yr').textContent=T.y;c.querySelector('.src').href=T.p}
+function radioState(){const p=RD.au&&!RD.au.paused;document.getElementById('o-radio').classList.toggle('playing',!!p);radioUI().querySelector('[data-d="0"]').textContent=p?'❚❚':'▶'}
+function radioStatic(ms=650){try{const ac=RD.ac||(RD.ac=new (window.AudioContext||window.webkitAudioContext)());ac.resume&&ac.resume();
+  const n=ac.sampleRate*ms/1000,buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++){const t=i/n;d[i]=(Math.random()*2-1)*Math.sin(Math.PI*t)*(.6+.4*Math.sin(i/37))}
+  const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();f.type='bandpass';f.frequency.value=2400;f.Q.value=.7;g.gain.value=.05;
+  src.buffer=buf;src.connect(f).connect(g).connect(ac.destination);src.start()}catch(e){}}
+function radioGo(i,quiet){RD.i=(i+RADIO.length)%RADIO.length;radioInfo();if(!quiet)radioStatic();
+  if(!RD.au){RD.au=new Audio();RD.au.preload='auto';
+    RD.au.addEventListener('play',radioState);RD.au.addEventListener('pause',radioState);
+    RD.au.addEventListener('playing',()=>{RD.fails=0;radioInfo()});
+    RD.au.addEventListener('waiting',()=>radioInfo('調頻中…'));
+    RD.au.addEventListener('ended',()=>radioGo(RD.i+1));
+    RD.au.addEventListener('timeupdate',()=>{const a=RD.au,w=a.duration?a.currentTime/a.duration*100:0;radioUI().querySelector('.bar i').style.width=w+'%'});
+    RD.au.addEventListener('error',()=>{const T=RADIO[RD.i],k=RD.au._k+1;if(k<T.s.length){RD.au._k=k;RD.au.src=T.s[k];RD.au.play().catch(()=>{});return}
+      if(++RD.fails<RADIO.length)radioGo(RD.i+1,true);else radioInfo('今天收不到訊號')})}
+  const au=RD.au;au._k=0;au.src=RADIO[RD.i].s[0];radioInfo('調頻中…');setTimeout(()=>au.play().catch(()=>radioState()),RD.ac?380:0)}
+function radioOff(){RD.on=false;if(RD.au){RD.au.pause()}document.getElementById('o-radio').classList.remove('playing');const c=document.getElementById('radio');c&&c.classList.remove('on')}
 const TOY={
  radio:k=>{if(RD.on){const c=radioUI();c.classList.add('on');return}RD.on=true;const c=radioUI();c.classList.add('on');wobble(k,[{transform:'none'},{transform:'rotate(-2deg) translateY(-3px)'},{transform:'rotate(1.5deg)'},{transform:'none'}],{duration:500});radioGo(RD.i)},
- mug:()=>{for(let i=0;i<4;i++)setTimeout(()=>rise(document.getElementById('fx-steam'+(1+i%2)),{peak:.8,dur:2000,dy:-90,sx:i%2?-1:1}),i*260);toast('咖啡還熱著。下班後的小作品，多半是配著它寫的。')},
+ mug:()=>{for(let i=0;i<4;i++)setTimeout(()=>rise(document.getElementById('fx-steam'+(1+i%2)),{peak:.8,dur:2000,dy:-90,sx:i%2?-1:1}),i*260)},
  tapir:k=>{document.getElementById('o-'+k).style.transformOrigin='50% 85%';   // 睡著的貘被戳一下：深吸一口氣、左右挪一挪、再窩回去
    wobble(k,[{transform:'none',offset:0},{transform:'scale(1.025,1.06) translateY(-2px)',offset:.2},{transform:'rotate(-3.5deg) translateX(-5px) scale(1.01)',offset:.38},
      {transform:'rotate(2.5deg) translateX(4px)',offset:.56},{transform:'rotate(-1deg) translateX(-1px)',offset:.72},{transform:'scale(1.015,.965)',offset:.86},{transform:'none',offset:1}],{duration:1500,easing:'ease-in-out'});
-   rise(document.getElementById('fx-zzz'),{dy:-60,dur:2200,peak:1});toast('這是馬來貘。像素版網站裡，牠會在頁面下面散步。')},
+   rise(document.getElementById('fx-zzz'),{dy:-60,dur:2200,peak:1})},
  pencils:k=>{ // 三支六角鉛筆往長軸的垂直方向滾：每轉過一面，筆身寬度微縮、光影一明一暗，滾到停；過一下再滾回來
    const pcs=[...document.querySelectorAll('#o-pencils .pc')],phi=-35.7,v=[.583,.812],face=4.2;
    const roll=(from,to,dur,delay,el)=>{const N=36,fr=[];for(let i=0;i<=N;i++){const f=i/N,e=1-Math.pow(1-f,2.6),dd=from+(to-from)*e,ph=Math.abs(dd)/face;
@@ -585,13 +595,13 @@ const TOY={
        {duration:950,easing:'cubic-bezier(.45,.05,.35,1)',fill:'forwards'}).finished;
      top.remove();noteI++;const nt=p.querySelectorAll('.sh');nt[nt.length-1].animate([{transform:'translate(3px,4px) rotate(1.5deg)'},{transform:'none'}],{duration:260,easing:'ease-out',fill:'forwards'});p.insertAdjacentHTML('afterbegin',sheet(noteI+1));p.querySelector('.cnt').textContent=`${noteI%NOTES.length+1} / ${NOTES.length}`;p._t=0})},
  stampcards:k=>{const L=[[8.6,34.3,'大型系統・耐特資訊'],[52,34.3,'醫療系統・雄互聯'],[8.6,63.2,'補習班 App・富錦未來'],[52,63.2,'Odoo ERP・富錦未來']];
-   popOpen(k,`<img class="bgi" src="img/stamp-album.webp" alt="郵票收藏卡">${L.map(([x,y,t])=>`<span class="lb" style="left:${x}%;top:${y}%;width:36.2%">${t}</span>`).join('')}<div class="ttl"><b>收集到的郵票</b>做過的每個系統，都在這裡貼一張。<br>細節請看桌上的報紙。</div>`,'album')},
- laptop:async()=>{if(TOY._lap)return;TOY._lap=1;document.body.classList.add('busy');const sc=document.getElementById('fx-screen');sc.classList.add('on');toast('> npm run portfolio');await wait(800);
+   popOpen(k,`<img class="bgi" src="img/stamp-album.webp" alt="郵票收藏卡">${L.map(([x,y,t])=>`<span class="lb" style="left:${x}%;top:${y}%;width:36.2%">${t}</span>`).join('')}<div class="ttl"><b>收集到的郵票</b></div>`,'album')},
+ laptop:async()=>{if(TOY._lap)return;TOY._lap=1;document.body.classList.add('busy');const sc=document.getElementById('fx-screen');sc.classList.add('on');await wait(800);
    const o={x:560,y:140,w:212,h:222},s0=scene._s,z=Math.min(innerWidth/(o.w*s0),innerHeight/(o.h*s0))*.85,s=s0*z;
    const cx=o.x+o.w/2,cy=o.y+o.h/2;
    scene.animate([{transform:scene.style.transform},{transform:`translate(${innerWidth/2-cx*s-innerWidth/2}px,${innerHeight/2-cy*s-innerHeight/2}px) scale(${s})`}],{duration:1100,easing:'cubic-bezier(.6,0,.3,1)',fill:'forwards'});
    await wait(1100);
-   pop.innerHTML=`<a class="go strip" href="${SITE}" target="_blank" rel="noopener">打開 PIXEL 版網站 →</a><p class="hint strip">點其他地方回到書桌</p>`;pop.classList.add('on');
+   pop.innerHTML=`<a class="go strip" href="${SITE}" target="_blank" rel="noopener">打開 PIXEL 版網站 →</a>`;pop.classList.add('on');
    pop.onclick=async e=>{if(e.target.closest('a'))return;pop.onclick=null;pop.classList.remove('on');pop.innerHTML='';
      const a=scene.getAnimations();await scene.animate([{transform:getComputedStyle(scene).transform},{transform:scene.style.transform}],{duration:900,easing:'cubic-bezier(.6,0,.3,1)'}).finished;
      a.forEach(x=>x.cancel());sc.classList.remove('on');TOY._lap=0;document.body.classList.remove('busy')}},
@@ -638,7 +648,7 @@ function flightFrames(from,r,dir){
   const ch=go.map(({f,p})=>({offset:f,transform:`translate(${p.x-rc[0]}px,${p.y-rc[1]}px) scale(${p.s/fit}) perspective(1200px) rotateX(${tilt(f)}deg) rotate(${rot(f)}deg)`,opacity:cO(f)}));
   if(dir==='close'){ghost.reverse().forEach((k,i)=>k.offset=F[i]);ch.reverse().forEach((k,i)=>k.offset=F[i])}
   return{ghost,ch}}
-async function openCh(k){if(current)return;current=k;hot=null;tag.classList.remove('on');document.body.style.cursor='';document.getElementById('hint').classList.remove('show');
+async function openCh(k){if(current)return;current=k;hot=null;tag.classList.remove('on');document.body.style.cursor='';
   const d=document.getElementById('o-'+k);d.classList.remove('on');
   document.getElementById('chname').textContent=`${ORDER.indexOf(k)+1} / ${ORDER.length}　${CH[k]}`;
   // 1. 預備：物件先往下壓一點，再浮起（陰影跟著變大）
@@ -680,7 +690,7 @@ async function closeCh(next){const k=current;if(!k||closing)return;closing=true;
     d.classList.remove('gone');clearGhost();
     d.animate([{transform:'translateY(-3px)'},{transform:'translateY(1px) scale(1.005,.99)'},{transform:'none'}],{duration:240,easing:'ease-out'});
   }else{document.body.classList.remove('open');camera(k,false);d.classList.remove('gone')}
-  reader.classList.remove('on');reader.innerHTML='';reader._back=null;reader._sk=0;reader._cc=0;reader._frHome=null;current=null;closing=false;if(typeof next!=='string')document.getElementById('hint').classList.add('show');
+  reader.classList.remove('on');reader.innerHTML='';reader._back=null;reader._sk=0;reader._cc=0;reader._frHome=null;current=null;closing=false;
   if(typeof next==='string')openCh(next)}
 let closing=false;
 function step(d){if(!current)return;const i=ORDER.indexOf(current);closeCh(ORDER[(i+d+ORDER.length)%ORDER.length])}
@@ -740,42 +750,30 @@ let BOOK=null;
 
 /* 自我介紹：桌上的資料夾，一個跨頁一個主題 */
 const ME=[
- {l:`<span class="no">ABOUT</span><h3>嗨，我是 Koros。</h3><p class="tl lead">我做系統開發：把一個想法整理成規格，做出來、上線，再好好交給你。</p><p>這三年我做過企業的 ERP、醫療院所的系統整合、補習班家長每天在用的 App，也在大型系統裡負責架構設計和自動化交付。</p><p>一個人從頭做到尾可以，跟你的團隊一起合作也可以。</p><span class="folio">2</span>`,
-  r:`<h4>我做事的順序</h4><div class="flow"><img src="img/nb-flow.webp" alt=""><div><span>需求</span><span>設計</span><span>開發</span><span>交付</span></div></div><ol class="how"><li><b>需求</b>：先弄清楚要解決什麼問題、誰會用。</li><li><b>設計</b>：先想資料怎麼存，再想之後哪裡最會變。</li><li><b>開發</b>：前台、後台、API 到部署都能自己完成。</li><li><b>交付</b>：自動化測試和部署，上線後留下文件。</li></ol><span class="folio">3</span>`},
- {l:`<h3>想法還很模糊也沒關係</h3><p>我不會一開始就問「要做哪些功能」，而是先問：這要解決什麼問題？誰會用？現在是怎麼做的？</p><p>聊完我會整理成流程圖和規格，跟你一起確認範圍、排好先後，雙方對著同一份文件點頭了，才開始動手。</p><span class="folio">4</span>`,
-  r:`<h3>設計時我先想的三件事</h3><ol class="how"><li><b>資料</b>：有哪些東西、彼此怎麼關聯、從哪裡來。這決定了資料庫和 API 的樣子。</li><li><b>變化</b>：以後最可能改的地方先拆開，加功能時才不用大動。</li><li><b>串接與維運</b>：要跟哪些系統打交道，出問題時怎麼發現、怎麼恢復。</li></ol><span class="folio">5</span>`},
- {l:`<h3>合作過的人大概會這樣說</h3><p class="quote">「交給他，就會處理到好。」</p><p>需求我會問得很細，做完也會自己把測試和部署顧好。</p><p>遇到不熟的東西，我習慣直接讀原始碼查到底。Odoo 就是這樣摸透的，那時候身邊沒有人可以問。</p><span class="folio">6</span>`,
-  r:`<h3>還在練習的事</h3><p>以前我容易什麼都自己扛，因為第一份工作只有我一個工程師。</p><p>現在我會早一點把進度和風險攤開來講，讓大家一起決定，而不是到最後才說來不及。</p><p>事情多的時候，就把大問題拆小，先做最關鍵的那一件。</p><span class="folio">7</span>`},
+ {l:`<span class="no">ABOUT</span><h3>嗨，我是 Koros。</h3><p class="tl lead">本名林廷一，在台中做系統開發。</p><p>這幾年待過三個地方：一個人替公司導入 Odoo ERP；替醫療院所把舊系統和影像儀器的資料接到一起；做了補習班家長每天打開的 App。現在在耐特資訊，負責大型系統的架構和交付流程。</p><p>小到一個管理後台，大到要跟好幾套系統打交道的專案，都做過。</p><span class="folio">2</span>`,
+  r:`<h4>我做事的順序</h4><div class="flow"><img src="img/nb-flow.webp" alt=""><div><span>需求</span><span>設計</span><span>開發</span><span>交付</span></div></div><ol class="how"><li><b>需求</b>：弄清楚要解決的是什麼、誰在用。</li><li><b>設計</b>：先把資料理清楚，再想以後哪裡最常改。</li><li><b>開發</b>：前台、後台、API 到部署，可以一路接起來。</li><li><b>交付</b>：測試和部署自動化，上線後留下文件，交接不會斷。</li></ol><span class="folio">3</span>`},
+ {l:`<h3>想法還模糊也沒關係</h3><p>很多案子一開始只有一句話：「我們想做一個系統。」</p><p>我會先問現在是怎麼做的、卡在哪裡、誰會用。聊完整理成流程圖和規格，兩邊對過一遍，範圍和先後都說定了，才開始寫。</p><span class="folio">4</span>`,
+  r:`<h3>設計時先想的三件事</h3><ol class="how"><li><b>資料</b>：有哪些東西、彼此怎麼關聯、從哪裡來。這些想清楚，資料庫和 API 就有了形狀。</li><li><b>變化</b>：以後最可能改的地方先拆開，加功能時不必大動。</li><li><b>串接與維運</b>：要跟哪些系統打交道；出了問題，怎麼最快發現、怎麼恢復。</li></ol><span class="folio">5</span>`},
+ {l:`<h3>共事過的人說</h3><p class="quote">「交給他，就會處理到好。」</p><p>我問需求會問得比較細，細到有時對方覺得囉嗦，但這樣做完才不用重來。</p><p>碰到不熟的東西就去讀原始碼。做 Odoo 那段時間，公司只有我一個工程師，沒人可問，就是這樣一行一行讀懂的。</p><span class="folio">6</span>`,
+  r:`<h3>還在練習的事</h3><p>第一份工作只有我一個工程師，養成了什麼都自己扛的習慣。</p><p>現在會早一點把進度和風險攤開來，讓大家一起決定，不撐到最後才說來不及。</p><p>事情一多，就把大問題拆小，先做最要緊的那件。</p><span class="folio">7</span>`},
  {l:`<h3>基本資料</h3><dl class="kv"><dt>所在地</dt><dd>台中，遠端合作為主</dd><dt>會議</dt><dd>線上，台中可約面談</dd><dt>語言</dt><dd>中文、英文（TOEIC 780）</dd><dt>學歷</dt><dd>國立台中空中大學 資訊學系</dd></dl><span class="folio">8</span>`,
-  r:`<h3>接下來可以看看</h3><ul class="guide"><li><b>報紙</b>：做過的四個系統</li><li><b>書架</b>：自己的作品，抽一本出來翻</li><li><b>筆記本</b>：會的技術</li><li><b>打字機</b>：直接問我問題</li><li><b>信封</b>：寫信給我</li></ul><span class="folio">9</span>`}];
+  r:`<h3>工作以外</h3><p>下班後常做些小東西：希臘神話的塔羅占卜、廟口算命攤風格的取名工具、會在網頁上散步的像素馬來貘。</p><p>做這些沒什麼目的，只是想看看某個點子能不能成真。</p><p>寫程式的時候，多半開著爵士樂。</p><span class="folio">9</span>`}];
 /* 技能：寫在筆記本的橫線上 */
 const nbSkills=()=>SKG.map((G,i)=>{const list=(SK||[]).filter(x=>x.g===G.g),by=l=>list.filter(x=>x.l===l).map(x=>esc(x.n)).join('、');
   const lines=[[3,'熟練'],[2,'常用'],[1,'用過']].filter(([l])=>by(l)).map(([l,t])=>`<p><b class="lv">${t}</b>${by(l)}</p>`).join('');
   return{l:`<h2>${G.t}</h2><p>${G.lead}</p><p>&nbsp;</p>${lines}`,
          r:`<h3>怎麼做</h3>${G.how.map((h,j)=>`<p>${'①②③④'[j]} ${h}</p>`).join('')}<p>&nbsp;</p><p class="pn2">${i+1} / ${SKG.length}</p>`}});
-const NB=[
- {l:`<h2>嗨，我是 Koros。</h2><p>3 年系統建置經驗，專注把業務需求</p><p>變成能穩定交付的系統。</p><p>擅長把複雜的需求拆成<span class="hl">清楚的架構</span>，</p><p>再落實成<span class="hl">穩定、好維護的系統</span>。</p><p>做過 ERP、醫療系統、行動 App、大型系統，</p><p>從需求、分析設計，一路做到上線。</p><p style="color:#a3362c">→ 現在接案中：系統開發、網站、App</p>`,
-  r:`<h3>我做事的順序</h3><div class="flow"><img src="img/nb-flow.webp" alt=""><div><span>需求</span><span>設計</span><span>開發</span><span>交付</span></div></div><p><b>需求</b>：先問要解決什麼問題、誰會用。</p><p><b>設計</b>：先想資料，再想哪裡最會變。</p><p><b>開發</b>：前後台、API 到部署，獨立完成。</p><p><b>交付</b>：CI/CD、源碼掃描、自動化測試。</p>`},
- {l:`<h3>拿到模糊的需求</h3><p>我會先問「這要解決什麼問題、</p><p>誰會用、現在怎麼做」，</p><p>而不是先問要什麼功能。</p><p>接著把聽到的整理成流程圖和規格，</p><p>拿回去跟需求方確認，</p><p>一起把範圍和優先順序定下來。</p><p>雙方對著同一份文件確認過，</p><p>才開始設計和開發。</p>`,
-  r:`<h3>做系統設計時先想的事</h3><p>① 資料：有哪些實體、怎麼關聯、</p><p>　 從哪裡來，這決定 ERD 和 API。</p><p>② 變化：之後最可能改的地方，</p><p>　 做成獨立模組。</p><p>③ 整合與維運：要跟哪些系統介接</p><p>　 （PACS、ERP、LINE），</p><p>　 出錯時怎麼發現、怎麼回復。</p>`},
- {l:`<h3>同事大概會這樣說我</h3><p>「交給他就會處理到好。」</p><p>需求會問得很細，</p><p>做完也會自己把測試和部署顧好。</p><p>遇到不熟的東西，我會直接讀原始碼</p><p>查到底——Odoo 就是這樣自己摸透的，</p><p>當時公司沒有人可以問。</p>`,
-  r:`<h3>還在改進的地方</h3><p>以前容易什麼都想自己扛，</p><p>因為第一份工作只有我一個工程師。</p><p>現在我會早一點把風險和進度攤開，</p><p>讓團隊一起分擔，</p><p>而不是到最後才說來不及。</p><p>壓力大時就把大問題拆小，</p><p>先處理最關鍵的那一件。</p>`},
- {l:`<h3>我在找的工作</h3><p>職位：SA／SD、PM、RD</p><p>地點：台中，可遠端</p><p>合作：遠端為主，台中可面談</p><p>英文：TOEIC 780</p><p>學歷：國立台中空中大學 資訊學系</p>`,
-  r:`<h3>接下來可以看看</h3><p>報紙 → 我做過的四個系統</p><p>那疊書 → 我的作品，抽一本出來翻</p><p>資料夾 → 我會的技能</p><p>打字機 → 直接問我問題</p><p>信封 → 聯絡我</p><p style="color:#a3362c">（點左頁翻回去，點右頁翻下一頁）</p>`},
-];
 /* ── 各章內容 ── */
 const BUILD={
-notebook:()=>`<div class="nbk art"></div><div class="pbnav"><span>點右頁翻下一頁・點左頁翻回去</span><span class="pgno"></span></div>`,
+notebook:()=>`<div class="nbk art"></div><div class="pbnav"><span></span><span class="pgno"></span></div>`,
 frame:()=>`<div class="fr"><div class="in"><div class="face front"><img src="img/fr-front.webp" alt="Koros（林廷一）的照片"></div>
-  <div class="face back"><img class="bg" src="img/fr-back.webp" alt=""><dl><h3>關於這張照片的主人</h3>
-  <dt>姓名</dt><dd>林廷一（Koros）</dd><dt>現職</dt><dd>耐特資訊・資深系統開發工程師</dd><dt>現居</dt><dd>台中（可遠端）</dd>
+  <div class="face back"><img class="bg" src="img/fr-back.webp" alt=""><dl><h3>林廷一 Koros</h3>
+  <dt>現職</dt><dd>耐特資訊・資深系統開發工程師</dd><dt>現居</dt><dd>台中（可遠端）</dd>
   <dt>學歷</dt><dd>國立台中空中大學 資訊學系</dd><dt>英文</dt><dd>TOEIC 780</dd>
-  <dt>接案</dt><dd>系統開發、網站、App</dd><dt>合作</dt><dd>遠端為主，台中可面談</dd><span class="sig">— Koros</span></dl></div></div>
-  <p class="tip">點一下翻面</p></div>`,
+  <dt>專長</dt><dd>系統開發、網站、App</dd><dt>合作</dt><dd>遠端為主，台中可面談</dd><span class="sig">— Koros</span></dl></div></div></div>`,
 corkboard:()=>{const C=[[13.7,53.1,14.5,49.4,-13.7],[37.6,50.5,14.9,49.1,16.9],[61.4,52.1,15,46.8,6.2],[85.3,43.3,16,48,5.2]];
   return `<div class="cw art"><div class="cork"><img class="bg" src="img/cork-board.webp" alt="軟木板" style="width:100%">
-  ${EXP.map((e,i)=>{const[cx,cy,w,h,a]=C[i];return `<div class="card" tabindex="0" style="left:${cx-w/2}%;top:${cy-h/2}%;width:${w}%;height:${h}%;transform:rotate(${a}deg)">${e.now?'<span class="now">現在</span>':''}<small>${e.p}</small><b>${e.t}</b><span class="co">${e.c}</span><ul>${e.pts.map(p=>`<li>${p}</li>`).join('')}</ul></div>`}).join('')}</div></div>
-  <p class="tip">點卡片看細節，再點一下拉遠</p>`},
+  ${EXP.map((e,i)=>{const[cx,cy,w,h,a]=C[i];return `<div class="card" tabindex="0" style="left:${cx-w/2}%;top:${cy-h/2}%;width:${w}%;height:${h}%;transform:rotate(${a}deg)">${e.now?'<span class="now">現在</span>':''}<small>${e.p}</small><b>${e.t}</b><span class="co">${e.c}</span><ul>${e.pts.map(p=>`<li>${p}</li>`).join('')}</ul></div>`}).join('')}</div></div>`},
 newspaper:()=>`<div class="npv"><div class="npctl" role="group" aria-label="看哪一則"><button class="strip" data-f="-1" aria-pressed="true">整版</button>${PROJ.map((p,i)=>`<button class="strip" data-f="${i}">${p.k}</button>`).join('')}</div>
   <article class="np folded"><div class="nleaf"><img class="nf" src="img/np-bot.webp" alt=""></div><img class="full" src="img/np-page.webp" alt="報紙"><img class="ntop" src="img/np-top.webp" alt="">
   <div class="ov mast"><b>交付日報</b><span><i>THE DELIVERY DAILY</i><i>工作專案特刊</i></span></div>
@@ -790,20 +788,20 @@ newspaper:()=>`<div class="npv"><div class="npctl" role="group" aria-label="看�
   <div class="ov txt gloss"><h4>小辭典</h4><p style="text-indent:0">PACS：醫療影像的儲存與傳輸系統。</p><p style="text-indent:0">PWA：可以裝到手機上的網頁 App。</p></div>
   <p class="ov cap c2">▲ 醫療影像儀器的資料，要整合進新系統</p>
   <p class="ov cap c3">▲ 家長 App 的即時聊天</p>
-  <div class="ov txt ad"><b>承接案件</b><p>系統開發・網站・App</p><p>ERP 導入與客製</p><p>台中・可遠端合作</p><p>歡迎來信洽談</p><p><a href="mailto:gxgemini777@gmail.com">gxgemini777@gmail.com</a></p></div>
+  <div class="ov txt ad"><b>工作室小啟</b><p>系統開發・網站・App</p><p>ERP 導入與客製</p><p>台中・遠端皆宜</p><p>有想法，來信聊聊</p><p><a href="mailto:gxgemini777@gmail.com">gxgemini777@gmail.com</a></p></div>
   </article></div>`,
-openbook:()=>`<div class="wbk art"></div><div class="pbnav"><span>點右頁翻下一頁・點左頁翻回去</span><span class="pgno"></span></div>`,
+openbook:()=>`<div class="wbk art"></div><div class="pbnav"><span></span><span class="pgno"></span></div>`,
 books:()=>`<div class="shelfw art"><div class="shelf"><img class="bg" src="img/shelf.webp" alt="書架"></div>
-  <p class="shelfnote"><span class="strip">金字書背是我的作品，抽一本出來翻翻</span></p>
-  <div class="skbook"><div class="wbk art"></div><p class="pbnav" style="justify-content:center"><span>點右頁看下一件・點書外面放回書架</span></p></div></div>`,
+  <p class="shelfnote"><span class="strip">燙金的那幾本，是自己做的東西</span></p>
+  <div class="skbook"><div class="wbk art"></div></div></div>`,
 typewriter:()=>`<div class="tw"><div class="mach"><img src="img/tw-machine2.webp" alt="打字機">
-  <div class="sheet"><h2>問問 Koros</h2><p class="sub">回答都是我事先寫好的原話。問不到的題目，歡迎來信。</p><div class="log" id="log"></div></div>
+  <div class="sheet"><h2>問問 Koros</h2><p class="sub">每一則回答都是我親手寫的。沒問到的，就寫信來聊。</p><div class="log" id="log"></div></div>
   <form id="qf"><input id="qi" placeholder="> 打下你的問題，例如：可以遠端嗎？" aria-label="你的問題" autocomplete="off"><button class="strip" aria-label="送出">↵</button></form></div>
   <div class="qs" id="qs"></div></div>`,
 envelope:()=>`<div class="ev s0"><div class="pc"><div class="pci"><div class="pcb"><img class="bg" src="img/postcard-back.webp" alt="明信片">
-  <div class="msg"><b>你好，</b><br>謝謝你翻完我的書桌。<br>手上有想做的系統或網站，<br>寫信跟我聊聊吧，我很快會回。<br><br>— Koros</div>
+  <div class="msg"><b>嗨，</b><p>想做的東西，或哪個流程讓你頭痛很久，都可以寫信來。</p><p>想法還沒成形也沒關係，邊聊邊整理。</p><p class="sg">— Koros</p></div>
   <div class="to"><div class="t1">gxgemini777@gmail.com<button class="copy" type="button">複製</button></div><div class="t2"><a href="https://github.com/DHoper" target="_blank" rel="noopener">github.com/DHoper</a></div><div class="t3">台中市・可遠端</div></div>
-  <img class="stp" src="img/stamp-tapir.webp" alt=""><div class="owk">接案中</div></div><div class="pcf"><img class="bg" src="img/postcard-front.webp" alt="明信片正面：馬來貘走在雨林裡"></div></div></div>
+  <img class="stp" src="img/stamp-tapir.webp" alt=""></div><div class="pcf"><img class="bg" src="img/postcard-front.webp" alt="明信片正面：馬來貘走在雨林裡"></div></div></div>
   <div class="pocket"><img src="img/env-pocket.webp" alt=""></div><div class="env"><img class="closed" src="img/env-closed.webp" alt="封蠟信封"><img class="body" src="img/env-body.webp" alt=""><img class="open" src="img/env-open.webp" alt=""><div class="flap"><img class="ff" src="img/env-flapF.webp" alt=""><img class="fb" src="img/env-flapB.webp" alt=""></div></div></div>`,
 };
 
@@ -1032,7 +1030,7 @@ const AFTER={
    await pc.animate([{transform:at(up2)},{transform:at(end+(ph*1.42-ph)/2,1.42)}],{duration:760,easing:'cubic-bezier(.4,.1,.2,1)',fill:'forwards'}).finished;
    ev.classList.add('s3');
    // 點明信片翻面：背面是聯絡方式，正面是馬來貘的插畫
-   {const pci=pc.querySelector('.pci');let side=0,busy=false;pc.title='點一下翻面';
+   {const pci=pc.querySelector('.pci');let side=0,busy=false;
     pc.onclick=async e=>{if(busy||e.target.closest('a,button'))return;busy=true;const a=side*180,b=a+180;
       await pci.animate([{transform:`rotateY(${a}deg)`},{transform:`translateZ(60px) rotateX(6deg) rotateY(${a+90}deg)`},{transform:`rotateY(${b}deg)`}],{duration:780,easing:'cubic-bezier(.45,.05,.3,1)',fill:'forwards'}).finished;
       side=1-side;busy=false}}
