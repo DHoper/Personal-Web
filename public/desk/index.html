@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Koros Studio</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&family=Noto+Sans+TC:wght@400;500;700&family=LXGW+WenKai+TC:wght@400;700&family=Courier+Prime:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&family=Noto+Sans+TC:wght@400;500;700&family=LXGW+WenKai+TC:wght@400;700&family=Iansui&family=Courier+Prime:wght@400;700&display=swap">
 <style>
 /* 規則：所有看得到的圖都是 Recraft 素材；CSS 只負責排文字、擺位置、做動畫。 */
 :root{--ink:#2a2622;--muted:#6b6257;--red:#a3362c}
@@ -238,7 +238,8 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .wbk .no{font:700 1.25cqw 'Courier Prime';letter-spacing:.2em;color:#a3362c}
 .wbk h3{margin:.3cqw 0 1cqw;font:900 3.3cqw/1.25 'Noto Serif TC';text-wrap:balance;word-break:keep-all}
 .wbk .tl{margin:0 0 1.2cqw;font:600 1.6cqw/1.5 'Noto Serif TC';color:#4a423a}
-.wbk p{margin:0 0 1cqw;font:400 1.82cqw/1.8 'Noto Serif TC'}
+.wbk p{margin:0 0 1cqw;font:400 1.82cqw/1.8 'Iansui','LXGW WenKai TC',serif}
+.wbk .how li,.wbk dl.kv dd,.wbk ul.guide li,.nbk .how li,.nbk .tl{font-family:'Iansui','LXGW WenKai TC',serif}
 .wbk ul{margin:0 0 1cqw;padding-left:1.2em;font:400 1.72cqw/1.75 'Noto Serif TC'}
 .wbk .tech{font:700 1.3cqw 'Courier Prime';color:#4a423a;margin-bottom:.8cqw}
 .wbk .lk{margin-right:1em;font:700 1.45cqw 'Noto Sans TC'}
@@ -697,7 +698,7 @@ function step(d){if(!current)return;const i=ORDER.indexOf(current);closeCh(ORDER
 document.getElementById('prev').onclick=()=>step(-1);document.getElementById('next').onclick=()=>step(1);
 reader.addEventListener('click',e=>{if(e.target===reader)closeCh()});
 addEventListener('dragstart',e=>{if(e.target.tagName==='IMG')e.preventDefault()});
-addEventListener('keydown',e=>{if(!current)return;if(e.key==='Escape'){if(reader._back){reader._back();return}closeCh();return}if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&!AFTER.keys(e,1))step(1);if(e.key==='ArrowLeft'&&!AFTER.keys(e,-1))step(-1)});
+addEventListener('keydown',e=>{if(!current){const pp=document.getElementById('pop');if(e.key==='Escape'&&pp&&pp.classList.contains('on')&&pp.onclick)pp.onclick({target:pp});return}if(e.key==='Escape'){if(reader._back){reader._back();return}closeCh();return}if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'&&!AFTER.keys(e,1))step(1);if(e.key==='ArrowLeft'&&!AFTER.keys(e,-1))step(-1)});
 
 /* ── 會翻頁的本子：頁面是從 Recraft 畫的跨頁切出的紙張，繞著書脊 3D 翻過去 ── */
 const BOOKS={
@@ -765,7 +766,7 @@ const nbSkills=()=>SKG.map((G,i)=>{const list=(SK||[]).filter(x=>x.g===G.g),by=l
          r:`<h3>怎麼做</h3>${G.how.map((h,j)=>`<p>${'①②③④'[j]} ${h}</p>`).join('')}<p>&nbsp;</p><p class="pn2">${i+1} / ${SKG.length}</p>`}});
 /* ── 各章內容 ── */
 const BUILD={
-notebook:()=>`<div class="nbk art"></div><div class="pbnav"><span></span><span class="pgno"></span></div>`,
+notebook:()=>`<div class="nbk art"></div>`,
 frame:()=>`<div class="fr"><div class="in"><div class="face front"><img src="img/fr-front.webp" alt="Koros（林廷一）的照片"></div>
   <div class="face back"><img class="bg" src="img/fr-back.webp" alt=""><dl><h3>林廷一 Koros</h3>
   <dt>現職</dt><dd>耐特資訊・資深系統開發工程師</dd><dt>現居</dt><dd>台中（可遠端）</dd>
@@ -1002,7 +1003,7 @@ const AFTER={
  openbook:r=>{},
  books:r=>{},
  typewriter:r=>{const qs=r.querySelector('#qs'),log=r.querySelector('#log');
-   const PICKQ=['你可以接哪些類型的案子？','合作流程是什麼？','怎麼報價？','最有成就感的專案是哪一個？','拿到模糊的需求，你會怎麼釐清？','可以遠端合作嗎？人在哪裡？'];
+   const PICKQ=['什麼樣的東西可以找你做？','合作大概怎麼進行？','費用怎麼算？','最有成就感的專案是哪一個？','拿到模糊的需求，你會怎麼釐清？','可以遠端合作嗎？人在哪裡？'];
    const ready=()=>{if(!QA){setTimeout(ready,150);return}PICKQ.forEach(q=>{const b=document.createElement('button');b.type='button';b.className='strip';b.textContent=q;b.onclick=()=>ask(q);qs.appendChild(b)})};ready();
    let busy=null;
    function match(t){const s=t.toLowerCase().replace(/\s+/g,'');let best=null,sc=0;for(const it of QA.qa){if(it.q===t)return it;let v=0;for(const k of it.k){const kk=k.toLowerCase().replace(/\s+/g,'');if(!kk)continue;const hit=/^[a-z]{1,3}$/.test(kk)?new RegExp('(^|[^a-z])'+kk+'([^a-z]|$)').test(s):s.includes(kk);if(hit)v+=kk.length}if(v>sc){sc=v;best=it}}return best}
@@ -1010,7 +1011,7 @@ const AFTER={
      const pq=document.createElement('p');pq.className='q';pq.textContent='> '+q;const pa=document.createElement('p');pa.className='a cur'+(it?'':' miss');log.append(pq,pa);
      let i=0;const mach=r.querySelector('.mach>img');mach.animate([{transform:'none'},{transform:'translateX(-12px) rotate(-.4deg)',offset:.35},{transform:'translateX(3px)',offset:.7},{transform:'none'}],{duration:420,easing:'cubic-bezier(.3,.6,.3,1)'});busy=setInterval(()=>{pa.textContent=ans.slice(0,i+=2);mach.animate([{transform:'translateY(0)'},{transform:`translate(${(i%4)-2}px,1.5px)`},{transform:'translateY(0)'}],{duration:70});const sh=r.querySelector('.sheet');if(!sh){clearInterval(busy);busy=null;return}follow(sh);if(i>=ans.length){clearInterval(busy);busy=null;pa.classList.remove('cur')}},28)}
    r.querySelector('#qf').onsubmit=e=>{e.preventDefault();const v=r.querySelector('#qi').value.trim();if(v){ask(v);r.querySelector('#qi').value=''}};
-   setTimeout(()=>ask('你可以接哪些類型的案子？'),700)},
+   setTimeout(()=>ask('什麼樣的東西可以找你做？'),700)},
  envelope:async r=>{const ev=r.querySelector('.ev'),pc=ev.querySelector('.pc'),env=ev.querySelector('.env'),pk=ev.querySelector('.pocket');
    // 位置都用信封本身的大小算：卡片先在口袋裡（上緣在口袋開口下面一點），再抽出來
    const E=env.getBoundingClientRect(),V=ev.getBoundingClientRect(),eh=E.height,ew=E.width,ph=pc.offsetHeight,pw=pc.offsetWidth;
