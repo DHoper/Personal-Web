@@ -70,12 +70,11 @@ const WORKS: WorkDef[] = [
     purpose: 'fun',
     stack: 'client',
     scale: 'large',
-    access: ['live', 'source'],
+    access: ['source'],
     tech: ['JavaScript', 'ES Modules', 'CSS', 'Cloudflare Workers', 'DeepSeek API'],
     color: '#d8b45a',
     image: 'oracle-tarot.webp',
     links: [
-      { kind: 'live', href: 'https://dhoper.github.io/delphi-oracle/' },
       { kind: 'source', href: GH + 'delphi-oracle' },
     ],
     zh: {
@@ -111,12 +110,11 @@ const WORKS: WorkDef[] = [
     purpose: 'fun',
     stack: 'client',
     scale: 'large',
-    access: ['live', 'source'],
+    access: ['source'],
     tech: ['JavaScript', 'CSS', 'Cloudflare Workers', 'DeepSeek API'],
     color: '#e0533d',
     image: 'wenmingtang.webp',
     links: [
-      { kind: 'live', href: 'https://dhoper.github.io/wenmingtang/' },
       { kind: 'source', href: GH + 'wenmingtang' },
     ],
     zh: {
@@ -152,11 +150,10 @@ const WORKS: WorkDef[] = [
     purpose: 'tool',
     stack: 'fullstack',
     scale: 'large',
-    access: ['live', 'download', 'source'],
+    access: ['download', 'source'],
     tech: ['JavaScript', 'GitHub Actions', 'Chrome Extension', 'Node.js', 'SearXNG'],
     color: '#6fa8dc',
     links: [
-      { kind: 'live', href: 'https://dhoper.github.io/vidscope/' },
       { kind: 'download', href: GH + 'vidscope/raw/main/dist/vidscope-extension.zip', label: { zh: '全網搜尋擴充功能', en: 'Web-wide search extension' } },
       { kind: 'source', href: GH + 'vidscope' },
     ],
@@ -509,4 +506,4 @@ export const FORMS: Form[] = ['web', 'extension', 'desktop', 'service']
 export const PURPOSES: Purpose[] = ['business', 'tool', 'fun', 'community']
 export const STACKS: Stack[] = ['client', 'fullstack', 'backend']
 export const SCALES: Scale[] = ['large', 'small']
-export const ACCESSES: Access[] = ['live', 'download', 'source']
+export const ACCESSES: Access[] = (['live', 'download', 'source'] as Access[]).filter((a) => WORKS.some((w) => w.access.includes(a)))
