@@ -326,7 +326,7 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 #small{display:none}
 @media (max-width:900px),(max-aspect-ratio:1/1){#scene,#hint,#reader,.chnav{display:none}#small{display:grid;place-items:center;position:fixed;inset:0;padding:24px}
   #small{background:#1c140c url(img/base.webp) center/cover no-repeat}#small::before{content:"";position:fixed;inset:0;background:rgba(28,18,8,.55)}
-  #small .np2{--w:min(340px,88vw);--h:calc(var(--w)*419/316);--l:calc(var(--h)*.0513);position:relative;width:var(--w);height:var(--h);padding:calc(var(--h)*.1575 - var(--l)*.78) 8% 0 23%;background:url(img/ui-notepaper.webp) center/100% 100% no-repeat;font:400 calc(var(--l)*.6)/var(--l) 'LXGW WenKai TC','Noto Serif TC',serif;color:#2a2622;filter:drop-shadow(0 14px 18px rgba(0,0,0,.5));transform:rotate(-1.5deg)}
+  #small .np2{--w:min(340px,88vw);--h:calc(var(--w)*419/316);--l:calc(var(--h)*.0513);position:relative;width:var(--w);height:var(--h);padding:calc(var(--h)*.1575 - var(--l)*1.02) 8% 0 23%;background:url(img/ui-notepaper.webp) center/100% 100% no-repeat;font:400 calc(var(--l)*.6)/var(--l) 'LXGW WenKai TC','Noto Serif TC',serif;color:#2a2622;filter:drop-shadow(0 14px 18px rgba(0,0,0,.5));transform:rotate(-1.5deg)}
   #small .np2 h2,#small .np2 p{margin:0;height:var(--l);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #small .np2 h2{font:900 calc(var(--l)*.74)/var(--l) 'Noto Serif TC',serif;letter-spacing:.1em}
   #small .np2 .red{color:#a3362c;font-weight:700}#small .np2 a{color:#7a1c14}#small .np2 .go{font-weight:700}#small .np2 .sm{font-size:calc(var(--l)*.46);color:#6b6257}}
@@ -403,15 +403,16 @@ body.lamp::before{background-image:url(img/base-night.webp)}
 <div id="pop"></div>
 <section id="small"><div class="np2">
   <h2>Koros Studio</h2>
-  <p>林廷一・系統開發・網站・App</p>
-  <p class="red">人在台中，遠端也可以</p>
-  <p>從需求、設計一路做到上線。</p>
-  <p>ERP 導入、後台、會員 App、</p>
-  <p>舊系統整合，都可以聊聊。</p>
+  <p>林廷一，在台中做系統開發。</p>
+  <p>網站、後台、App、ERP 導入，</p>
+  <p>新舊系統要接在一起，也可以。</p>
+  <p>&nbsp;</p>
+  <p class="red">遠端合作為主</p>
   <p><a href="mailto:gxgemini777@gmail.com">gxgemini777@gmail.com</a></p>
   <p><a href="https://github.com/DHoper" target="_blank" rel="noopener">github.com/DHoper</a></p>
-  <p><a class="go" href="https://dhoper.github.io/Personal-Web/" target="_blank" rel="noopener">看作品與經歷（像素版）→</a></p>
-  <p class="sm">完整的書桌，用電腦看會舒服些</p>
+  <p>&nbsp;</p>
+  <p><a class="go" href="https://dhoper.github.io/Personal-Web/" target="_blank" rel="noopener">作品與經歷（像素版）→</a></p>
+  <p class="sm">完整的書桌，用電腦開比較好看</p>
 </div></section>
 
 <script>
@@ -480,7 +481,7 @@ function pick(px,py){for(const o of PICK){const x=px-o.x,y=py-o.y;if(x<0||y<0||x
 function warmGlyphs(){const w=document.createElement('div');w.setAttribute('aria-hidden','true');w.style.cssText='position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none';
   const t=Object.values(meta).map(o=>o.ch+o.sub).join('')+'咖啡還熱著開燈晚上關燈白天檯燈';
   w.innerHTML=`<span style="font:900 14px 'Noto Serif TC'">${esc(t)}</span><span style="font:500 10px 'Noto Sans TC'">${esc(t)}</span>`;document.body.appendChild(w)}
-const LABEL=id=>id==='mug'?['咖啡','還熱著']:id==='lamp'?[document.body.classList.contains('lamp')?'關燈・白天':'開燈・晚上','檯燈']:[meta[id].ch,meta[id].sub];
+const LABEL=id=>id==='mug'?['咖啡','還熱著']:id==='lamp'?['檯燈',document.body.classList.contains('lamp')?'亮著':'關著']:[meta[id].ch,meta[id].sub];
 function toScene(e){const r=scene.getBoundingClientRect(),s=scene._s;return[(e.clientX-r.left)/s,(e.clientY-r.top)/s]}
 addEventListener('mousemove',e=>{if(!PICK.length||lifted||current)return;const k=pick(...toScene(e));
   if(k!==hot){hot&&meta[hot]&&document.getElementById('o-'+hot).classList.remove('on');hot=k;k&&meta[k]&&document.getElementById('o-'+k).classList.add('on');document.body.style.cursor=k?'pointer':''}
