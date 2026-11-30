@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Koros Studio</title>
+<meta name="description" content="Koros（林廷一）在台中做系統開發：網站、後台、App、ERP 導入與系統整合，遠端合作為主。">
+<meta property="og:title" content="Koros Studio">
+<meta property="og:description" content="一張手繪的工作桌，放著 Koros（林廷一）做過的系統、作品和聯絡方式。">
+<meta property="og:image" content="https://dhoper.github.io/Personal-Web/desk/img/base.webp">
+<meta property="og:type" content="website">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&family=Noto+Sans+TC:wght@400;500;700&family=LXGW+WenKai+TC:wght@400;700&family=Iansui&family=Courier+Prime:wght@400;700&display=swap">
 <style>
 /* 規則：所有看得到的圖都是 Recraft 素材；CSS 只負責排文字、擺位置、做動畫。 */
@@ -50,8 +55,6 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 #tag.on{opacity:.96;transform:rotate(-4deg)}
 #tag small{display:block;font:500 10px 'Noto Sans TC';color:#6b4a2a;margin-top:2px}
 .strip{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:6px 30px 10px;background:url(img/ui-strip.webp) center/100% 100% no-repeat;font:700 16px 'LXGW WenKai TC',serif;color:#2a2622;filter:drop-shadow(0 4px 5px rgba(0,0,0,.3))}
-#hint{position:fixed;z-index:40;left:18px;bottom:14px;transform:rotate(-1.5deg);transition:opacity .6s;margin:0;opacity:0}
-#hint.show{opacity:1}
 #toast{position:fixed;z-index:300;left:50%;top:18px;transform:translateX(-50%);opacity:0;transition:opacity .3s;pointer-events:none;font-family:'Courier Prime','Noto Sans TC',monospace}
 #toast.on{opacity:1}
 #reader{position:fixed;inset:0;z-index:100;display:grid;place-items:center;pointer-events:none}
@@ -97,7 +100,6 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 #pop .album .lb{position:absolute;height:4.2%;display:flex;align-items:center;justify-content:center;font:700 clamp(9px,1.25vh,12px)/1 'Noto Sans TC';color:#2a2622;white-space:nowrap}
 #pop .album .ttl{position:absolute;left:6%;right:6%;top:77%;text-align:center;font:400 clamp(12px,1.7vh,15px)/1.7 'LXGW WenKai TC';color:#3a2f1e}
 #pop .album .ttl b{display:block;font-size:1.25em}
-#pop .hint{position:absolute;left:50%;bottom:6%;transform:translateX(-50%)}
 #pop .go{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:18px;padding:14px 40px 18px}
 .ccard{position:fixed;z-index:120;transform-style:preserve-3d;pointer-events:none}
 .ccard .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
@@ -396,7 +398,7 @@ body.lamp::before{background-image:url(img/base-night.webp)}
 <body>
 <div id="scene"><img class="base" src="img/base.webp" alt=""><img class="base night" src="img/base-night.webp" alt=""></div>
 <div id="veil"></div><div id="lens" aria-hidden="true"><div class="rig"><div class="view"><div></div></div><img src="img/ui-lens.png" alt=""></div></div><div id="tag"></div>
-<p id="loading" class="strip">正在把東西擺上桌…</p>
+<p id="loading" class="strip">Koros Studio</p>
 <div id="reader" role="dialog" aria-modal="true" aria-label="章節"></div>
 <div class="chnav"><button id="prev" class="strip">← 上一樣</button><span id="chname"></span><button id="next" class="strip">下一樣 →</button></div>
 <div id="toast" class="strip"></div>
