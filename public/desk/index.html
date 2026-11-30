@@ -95,7 +95,7 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 #pop .note .t small{display:block;margin-top:.6em;font-size:.6em;color:#8a6a3a}
 #pop .album{width:min(400px,46vh);aspect-ratio:520/841}
 #pop .album .lb{position:absolute;height:4.2%;display:flex;align-items:center;justify-content:center;font:700 clamp(9px,1.25vh,12px)/1 'Noto Sans TC';color:#2a2622;white-space:nowrap}
-#pop .album .ttl{position:absolute;left:6%;right:6%;top:73%;text-align:center;font:400 clamp(12px,1.7vh,15px)/1.7 'LXGW WenKai TC';color:#3a2f1e}
+#pop .album .ttl{position:absolute;left:6%;right:6%;top:77%;text-align:center;font:400 clamp(12px,1.7vh,15px)/1.7 'LXGW WenKai TC';color:#3a2f1e}
 #pop .album .ttl b{display:block;font-size:1.25em}
 #pop .hint{position:absolute;left:50%;bottom:6%;transform:translateX(-50%)}
 #pop .go{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:18px;padding:14px 40px 18px}
@@ -364,9 +364,9 @@ img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 @keyframes hum{50%{transform:translateY(-1.5px) rotate(-.4deg);filter:brightness(1.08) drop-shadow(0 0 6px rgba(255,200,120,.45))}}
 #radio{position:fixed;z-index:95;right:18px;bottom:18px;display:flex;gap:12px;align-items:stretch;padding:12px 14px 14px;background:url(img/ui-notepaper.webp) center/100% 100%;filter:drop-shadow(0 10px 14px rgba(0,0,0,.45));transform:translateY(140%) rotate(1deg);transition:transform .5s cubic-bezier(.3,.8,.3,1);font-family:'LXGW WenKai TC','Noto Serif TC',serif;color:#2a2622}
 #radio.on{transform:none rotate(1deg);transform:rotate(1deg)}
-#radio .ri{display:flex;flex-direction:column;justify-content:center;gap:4px;width:230px;padding:4px 6px 0 16px}
+#radio .ri{display:flex;flex-direction:column;justify-content:center;gap:4px;width:250px;padding:4px 10px 0 34px}
 #radio small{font:700 11px 'Courier Prime';letter-spacing:.2em;color:#7a1c14}
-#radio b{font:900 18px/1.25 'Noto Serif TC',serif}
+#radio b{font:900 16px/1.25 'Noto Serif TC',serif}
 #radio span{font-size:12.5px;line-height:1.4;color:#5a5048}
 #radio .rb{display:flex;gap:4px;margin:8px 0 2px}
 #radio .rb button{min-width:36px;min-height:36px;border:1px solid rgba(60,40,20,.35);border-radius:4px;background:rgba(255,250,240,.6);font:700 12px 'Courier Prime';color:#2a2622}
@@ -546,7 +546,7 @@ function radioUI(){let c=document.getElementById('radio');if(c)return c;
   c=document.createElement('div');c.id='radio';c.innerHTML=`<div class="ri"><small>KOROS 電台・<i class="yr"></i></small><b></b><span class="ar"></span>
     <div class="bar"><i></i></div>
     <p class="rb"><button type="button" data-d="-1" aria-label="上一首">◀◀</button><button type="button" data-d="0" aria-label="暫停或播放">❚❚</button><button type="button" data-d="1" aria-label="下一首">▶▶</button><button type="button" data-d="x" aria-label="關掉收音機">✕</button></p>
-    <a class="src" target="_blank" rel="noopener">公有領域錄音・Wikimedia Commons</a></div>`;
+    <a class="src" target="_blank" rel="noopener">公有領域錄音・Commons</a></div>`;
   document.body.appendChild(c);
   c.querySelector('.rb').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset.d;
     if(d==='x')radioOff();else if(d==='0'){const au=RD.au;if(!au)return;au.paused?au.play().catch(()=>{}):au.pause()}else radioGo(RD.i+(+d))};
@@ -596,7 +596,7 @@ const TOY={
        {transform:'translate(520px,-90px) rotateZ(22deg)',opacity:0,filter:'drop-shadow(0 30px 18px rgba(0,0,0,.2))'}],
        {duration:950,easing:'cubic-bezier(.45,.05,.35,1)',fill:'forwards'}).finished;
      top.remove();noteI++;const nt=p.querySelectorAll('.sh');nt[nt.length-1].animate([{transform:'translate(3px,4px) rotate(1.5deg)'},{transform:'none'}],{duration:260,easing:'ease-out',fill:'forwards'});p.insertAdjacentHTML('afterbegin',sheet(noteI+1));p.querySelector('.cnt').textContent=`${noteI%NOTES.length+1} / ${NOTES.length}`;p._t=0})},
- stampcards:k=>{const L=[[8.6,34.3,'大型系統・耐特資訊'],[52,34.3,'醫療系統・雄互聯'],[8.6,63.2,'補習班 App・富錦未來'],[52,63.2,'Odoo ERP・富錦未來']];
+ stampcards:k=>{const L=[[8.6,32.7,'大型系統'],[52,32.7,'醫療系統介接'],[8.6,61,'補習班 App'],[52,61,'Odoo ERP']];
    popOpen(k,`<img class="bgi" src="img/stamp-album.webp" alt="郵票收藏卡">${L.map(([x,y,t])=>`<span class="lb" style="left:${x}%;top:${y}%;width:36.2%">${t}</span>`).join('')}<div class="ttl"><b>收集到的郵票</b></div>`,'album')},
  laptop:async()=>{if(TOY._lap)return;TOY._lap=1;document.body.classList.add('busy');const sc=document.getElementById('fx-screen');sc.classList.add('on');await wait(800);
    const o={x:560,y:140,w:212,h:222},s0=scene._s,z=Math.min(innerWidth/(o.w*s0),innerHeight/(o.h*s0))*.85,s=s0*z;
