@@ -248,7 +248,6 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .wbk .lk{margin-right:1em;font:700 1.45cqw 'Noto Sans TC'}
 .wbk .folio{position:absolute;bottom:2.2cqw;font:400 1.2cqw 'Courier Prime';color:#8a7f70}
 .wbk .L .folio{left:3.6cqw}.wbk .R .folio{right:3.8cqw}
-.wbk .draft{display:block;margin-top:1.2cqw;font:700 1.3cqw 'Noto Sans TC';color:#a3362c}
 .wbk .big h3{font-size:4cqw}
 .wbk .big p{font:400 2.3cqw/1.9 'LXGW WenKai TC';color:#2b2a33}
 
@@ -868,9 +867,6 @@ const LV=l=>l===3?'熟練':l===2?'常用':'用過';
 const skillSpreads=()=>SKG.map((G,i)=>{const list=(SK||[]).filter(x=>x.g===G.g).sort((a,b)=>b.l-a.l);return{
   l:`<span class="no">${String(i+1).padStart(2,'0')} / ${String(SKG.length).padStart(2,'0')}</span><h3>${G.t}</h3><p class="tl lead">${G.lead}</p><ul class="sk">${list.map(x=>`<li class="l${x.l}"><b>${esc(x.n)}</b><i>${LV(x.l)}</i></li>`).join('')}</ul><span class="folio">${i*2+2}</span>`,
   r:`<h4>怎麼做</h4><ol class="how">${G.how.map(h=>`<li>${h}</li>`).join('')}</ol><span class="folio">${i*2+3}</span>`}});
-const skillPage=(s,i)=>({
-  l:`<span class="no">${esc(s.g)}</span><h3>${esc(s.n)}</h3><p class="tl">${s.l===3?'核心技術':s.l===2?'熟悉、實際專案用過':'接觸過、能維護'}</p><p><b>用在哪：</b>${esc(s.w)}</p>${s.draft?'<span class="draft">※ 草稿：這頁是依履歷推測寫的，還沒經本人改過</span>':''}<span class="folio">${i*2+2}</span>`,
-  r:`<div class="big">${s.p.map(p=>`<p>${esc(p)}</p>`).join('')}</div><span class="folio">${i*2+3}</span>`});
 const pgno=(r,i,n)=>{const e=r.querySelector('.pgno');if(e)e.textContent=`${i+1} / ${n}`};
 
 /* 報紙：鏡頭在不規則版面間斜向移動 */
@@ -925,55 +921,6 @@ async function openWork(r,b,k){if(r._sk)return;r._sk=1;
     await bk.animate([{transform:'none',opacity:1},{transform:`translate(${dx2*.5}px,${dy2*.5-30}px) scale(${(sc2+1)/2}) perspective(900px) rotateY(-40deg)`,offset:.5},
       {transform:`translate(${dx2}px,${dy2}px) scale(${sc2}) perspective(900px) rotateY(-84deg)`,opacity:.7}],{duration:620,easing:'cubic-bezier(.5,0,.3,1)',fill:'forwards'}).finished.catch(()=>{});await shp;
     spines.forEach(x=>x.style.visibility='');b.style.visibility='';sb.classList.remove('on');await wait(60);spines.forEach(x=>x.classList.remove('out'));
-    setTimeout(()=>bk.getAnimations().forEach(a=>a.cancel()),400);r._sk=0};
-  sb.onclick=e=>{if(e.target.closest('.pb'))return;r._back&&r._back()}}
-
-/* 書架 */
-function buildShelf(r){const sh=r.querySelector('.shelf'),wrap=r.querySelector('.shelfw');
-  const fitS=()=>sh.style.transform=`scale(${wrap.clientWidth/1372})`;fitS();addEventListener('resize',fitS);
-  // 每層先量好書的總寬，再把剩下的空間平均分給各分類之間，讓整層排滿；書一律站在層板上
-  const groups=[...new Set(SK.map(s=>s.g))],rows=[[groups[0],groups[1]],[groups[2],groups[3]]],floor=[396,688],room=[270,252],X0=96,X1=1276;let si=0;
-  rows.forEach((gs,ri)=>{
-    const lay=gs.map(g=>SK.filter(s=>s.g===g).map(s=>{const[w,h]=SP[si%SP.length];const idx=si++;return{s,idx,w,h}}));
-    let k=Math.min(...lay.flat().map(b=>room[ri]/b.h)),tot=lay.flat().reduce((a,b)=>a+b.w,0);
-    k=Math.min(k,(X1-X0-60*(gs.length-1))/tot);
-    const used=lay.flat().reduce((a,b)=>a+Math.round(b.w*k)+2,0),gap=Math.min(110,(X1-X0-used)/Math.max(1,gs.length-1));
-    let x=X0+(X1-X0-used-gap*(gs.length-1))/2;
-    lay.forEach((items,gi)=>{const gx=x;
-      items.forEach(({s,idx,w,h},j)=>{const bw=Math.round(w*k),bh=Math.round(h*k);
-        const b=document.createElement('button');b.className='spn'+(s.l===3?' core':'');b.style.cssText=`left:${x}px;top:${floor[ri]-bh}px;width:${bw}px;height:${bh}px`;
-        b.innerHTML=`<img src="img/sp/${String(idx%SP.length).padStart(2,'0')}.webp" alt=""><span>${esc(s.n)}</span>`;b.setAttribute('aria-label',`技能：${s.n}`);
-        b.onclick=()=>openSkill(r,b,s);sh.appendChild(b);x+=bw+2});
-      const l=document.createElement('span');l.className='gl strip';l.textContent=gs[gi];sh.appendChild(l);
-      l.style.cssText=`left:${(gx+x)/2}px;top:${floor[ri]+12}px;transform:translateX(-50%) rotate(${gi?1.2:-1.2}deg)`;
-      x+=gap})})}
-async function openSkill(r,b,s){if(r._sk)return;r._sk=1;
-  r.querySelectorAll('.spn').forEach(x=>x.classList.remove('out'));b.classList.add('out');
-  const sb=r.querySelector('.skbook'),bk=sb.querySelector('.wbk');const i=SK.indexOf(s);
-  const si=+(b.querySelector('img').getAttribute('src').match(/(\d+)\.webp/)||[0,0])[1],[dh,sa,li]=SPT[si]||[0,1,1];
-  bk.style.setProperty('--tint',`hue-rotate(${dh}deg) saturate(${sa}) brightness(${li})`);
-  // 抽書的同時就把書排好、解碼（看不到），抽完立刻接著飛，不停頓
-  sb.style.visibility='hidden';sb.classList.add('on');
-  r._skb=pageBook(bk,'bk',SK.map(skillPage),i,n=>{r.querySelectorAll('.spn').forEach((x,k)=>x.classList.toggle('out',k===n))});r._skb.close();
-  await Promise.all([wait(300),...[...bk.querySelectorAll('img')].map(im=>im.decode().catch(()=>{}))]);
-  r.querySelector('.shelfw').classList.add('dim');
-  const br=b.getBoundingClientRect(),cr=bk.getBoundingClientRect(),cv=bk.querySelector('.pbin');
-  sb.style.visibility='';b.style.visibility='hidden';
-  // 書從書背的位置轉出來：一開始幾乎側對你（看起來就是書背），轉正的同時放大到中央
-  const dx=br.left+br.width/2-(cr.left+cr.width/2),dy=br.top+br.height/2-(cr.top+cr.height/2),sc=br.height/cr.height;
-  const fl=bk.animate([{transform:`translate(${dx}px,${dy}px) scale(${sc}) perspective(900px) rotateY(-84deg)`,opacity:.6},
-    {transform:`translate(${dx*.45}px,${dy*.45-30}px) scale(${(sc+1)/2}) perspective(900px) rotateY(-40deg)`,opacity:1,offset:.45},
-    {transform:'none'}],{duration:700,easing:'cubic-bezier(.35,.1,.25,1)'});
-  await wait(560);await r._skb.open();await fl.finished.catch(()=>{});r._sk=0;
-  r._back=async()=>{if(r._sk)return;r._sk=1;r._back=null;
-    const sp=r.querySelector('.spn.out')||b;const sh=r._skb.shut();await wait(560);   // 封面快蓋好時就開始飛回去
-    const br2=sp.getBoundingClientRect(),cr2=bk.getBoundingClientRect(),sc2=br2.height/cr2.height;
-    const dx2=br2.left+br2.width/2-(cr2.left+cr2.width/2),dy2=br2.top+br2.height/2-(cr2.top+cr2.height/2);
-    r.querySelector('.shelfw').classList.remove('dim');
-    await bk.animate([{transform:'none',opacity:1},{transform:`translate(${dx2*.5}px,${dy2*.5-30}px) scale(${(sc2+1)/2}) perspective(900px) rotateY(-40deg)`,offset:.5},
-      {transform:`translate(${dx2}px,${dy2}px) scale(${sc2}) perspective(900px) rotateY(-84deg)`,opacity:.7}],{duration:620,easing:'cubic-bezier(.5,0,.3,1)',fill:'forwards'}).finished.catch(()=>{});await sh;
-    r.querySelectorAll('.spn').forEach(x=>x.style.visibility='');sb.classList.remove('on');
-    await wait(60);r.querySelectorAll('.spn').forEach(x=>x.classList.remove('out'));
     setTimeout(()=>bk.getAnimations().forEach(a=>a.cancel()),400);r._sk=0};
   sb.onclick=e=>{if(e.target.closest('.pb'))return;r._back&&r._back()}}
 
