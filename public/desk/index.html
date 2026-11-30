@@ -195,7 +195,7 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .np .mast span{display:flex;justify-content:space-between;font:700 13px 'Courier Prime';letter-spacing:.3em;margin:6px 40px 0}
 .np .date{left:40px;top:203px;width:950px;height:22px;display:flex;justify-content:space-between;font:600 12.5px/22px 'Noto Serif TC'}
 .np .cap{font:italic 400 11.5px/1.3 'Noto Serif TC';color:#3a332b}
-.np .c1{left:40px;top:632px;width:570px;height:18px}
+.np .c1{left:40px;top:638px;width:570px;height:18px}
 .np .c2{left:40px;top:1298px;width:248px;height:22px}
 .np .c3{left:828px;top:1298px;width:168px;height:22px}
 .np .hd{left:40px;top:660px;width:572px;height:94px}
@@ -212,7 +212,11 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .np .k3{left:378px;top:762px;width:128px;height:560px}
 .np .k4{left:520px;top:762px;width:100px;height:560px}
 .np .k5{left:638px;top:254px;width:168px;height:784px}
-.np .side{left:832px;top:258px;width:160px;height:752px;padding:6px 8px}
+.np .side{left:832px;top:258px;width:160px;height:752px;padding:6px 8px;display:flex;flex-direction:column;justify-content:space-between}
+.np .side .orn{text-align:center;text-indent:0;font-size:18px;margin:.2em 0;color:#4a423a}
+.np .side .wx{text-align:center;text-indent:0;line-height:1.5}.np .side .wx b{font:900 30px 'Noto Serif TC'}.np .side .wx small{font-size:11px;color:#5a5047}
+.np .side .mx{text-align:center;text-indent:0;font:700 14px/1.6 'Noto Serif TC'}
+.np .lead .pq{margin:.6em 0;padding:.5em 0;border-top:1.5px solid #1d1a17;border-bottom:1.5px solid #1d1a17;text-indent:0;text-align:center;font:900 15.5px/1.55 'Noto Serif TC';break-inside:avoid}
 .np .side h4{margin:0 0 6px;font:900 15px 'Noto Serif TC';text-align:center;letter-spacing:.3em}
 .np .side ol{margin:0 0 10px;padding-left:1.4em}
 .np .side li{margin-bottom:4px}
@@ -791,12 +795,12 @@ newspaper:()=>`<div class="npv"><div class="npctl" role="group" aria-label="看�
   <div class="ov date"><span>第 3 年・第 4 期</span><span>需求・設計・開發・交付</span><span>2026 年 11 月 29 日　星期日</span></div>
   <p class="ov cap c1">▲ 需求訪談之後，先在白板上把流程畫清楚，是每個專案的第一步。</p>
   <div class="ov hd st" data-i="0"><span class="kick">頭版・現職</span><h2>大型系統開發與 AI 交付流程</h2><p>耐特資訊資深系統開發工程師　與 PM 協作，把業務需求轉成系統規格</p></div>
-  <div class="ov txt lead st" data-i="0"><p>林廷一目前在耐特資訊擔任資深系統開發工程師，主要工作是跟 PM 協作，把業務需求轉成系統規格和技術設計，並負責大型系統的架構設計與核心開發。</p><p>他在團隊裡建置了 CI/CD、源碼掃描和 AI Agent 自動化測試：每次 push 都會跑建置、掃描和測試，通過了才部署。</p><p>他也推動團隊把生成式 AI 放進日常開發。他的看法是：AI 讓寫程式變便宜，所以人更該把時間放在需求理解、設計和驗收。</p><p class="tags">架構設計 · CI/CD · AI Agent</p></div>
+  <div class="ov txt lead st" data-i="0"><p>林廷一目前在耐特資訊擔任資深系統開發工程師，主要工作是跟 PM 協作，把業務需求轉成系統規格和技術設計，並負責大型系統的架構設計與核心開發。</p><p>他在團隊裡建置了 CI/CD、源碼掃描和 AI Agent 自動化測試：每次 push 都會跑建置、掃描和測試，通過了才部署。</p><p>他也推動團隊把生成式 AI 放進日常開發。他的看法是：AI 讓寫程式變便宜，所以人更該把時間放在需求理解、設計和驗收。</p><p class="pq">「寫程式變便宜了，<br>想清楚要做什麼，<br>才是貴的部分。」</p><p class="tags">架構設計 · CI/CD · AI Agent</p></div>
   <div class="ov txt k3 st" data-i="2"><h3>醫療系統介接</h3><p class="sub">新系統建置 × PACS 儀器整合</p><p>在雄互聯科技，他依醫療院所的需求規劃並開發新系統。</p><p>重點是把舊系統、PACS 醫療影像儀器和資料庫的資料整合到同一個平台。每邊的資料格式和規則都不一樣，他先把每個來源的欄位和流程逐一對照清楚，整理成對應表，再分批移轉和驗證，最後才讓新系統上線。</p><p>同時也維護既有系統，依新需求擴充功能、修正錯誤。</p><p class="tags">C# · .NET Core · SQL Server</p></div>
   <div class="ov txt k4 st" data-i="1"><h3>Odoo ERP 導入</h3><p class="sub">一個人，從讀原始碼開始</p><p>在富錦未來，公司只有他一個工程師，沒有人可以問。</p><p>他從讀 Odoo 原始碼開始掌握核心架構，再客製模組與介面，從需求釐清一路做到正式上線。</p><p>他說這是最有成就感的專案。</p><p class="tags">Odoo 17 · Python · PostgreSQL</p><p class="tags"><a href="https://github.com/DHoper/odoo17" target="_blank" rel="noopener">GitHub →</a></p></div>
   <div class="ov txt k5 st" data-i="3"><h3>補習班 App</h3><p class="sub">家長 PWA × 教務管理系統</p><p>同樣在富錦未來，他用 Next.js 做了家長 App 和教務管理系統，讓老師、家長和行政人員在同一個平台溝通。</p><h4>家長這一端</h4><p>即時聊天、背景推播通知、出缺席紀錄、課表查詢。PWA 不用上架就能裝到手機，還能收背景推播。</p><h4>學校這一端</h4><p>班級、課程與行政的管理後台，前後端放在同一個專案裡。</p><h4>為什麼這樣做</h4><p>補習班這種規模，需要的是家長真的會打開、老師真的會用的工具，而不是一套很重的系統。</p><p class="tags">Next.js 14 · PWA · Web Push · Socket.io</p></div>
-  <div class="ov txt side"><h4>本期要目</h4><ol><li>大型系統開發<br><small>頭版</small></li><li>Odoo ERP 導入<br><small>第 4 欄</small></li><li>醫療系統介接<br><small>第 3 欄</small></li><li>補習班 App<br><small>第 5 欄</small></li></ol><h4>編者按</h4><p>四個系統，四種情境：一個人扛全部、跟舊系統和儀器打交道、做給家長天天用的 App，以及在團隊裡把交付流程建起來。</p><p>共通點只有一個：先把需求問清楚，再動手。</p></div>
-  <div class="ov txt gloss"><h4>小辭典</h4><p style="text-indent:0">PACS：醫療影像的儲存與傳輸系統。</p><p style="text-indent:0">PWA：可以裝到手機上的網頁 App。</p></div>
+  <div class="ov txt side"><h4>本期要目</h4><ol><li>大型系統開發<br><small>頭版</small></li><li>Odoo ERP 導入<br><small>第 4 欄</small></li><li>醫療系統介接<br><small>第 3 欄</small></li><li>補習班 App<br><small>第 5 欄</small></li></ol><h4>編者按</h4><p>四個系統，四種情境：一個人扛全部、跟舊系統和儀器打交道、做給家長天天用的 App，以及在團隊裡把交付流程建起來。</p><p>共通點只有一個：先把需求問清楚，再動手。</p><p class="orn">❦</p><h4>台中天氣</h4><p class="wx">晴時多雲<br><b>22°</b> / 16°<br><small>宜 整理需求・忌 邊做邊改規格</small></p><p class="orn">❦</p><h4>交付格言</h4><p class="mx">能動的版本，<br>勝過完美的規格。</p></div>
+  <div class="ov txt gloss"><h4>小辭典</h4><p style="text-indent:0">PACS：醫療影像的儲存與傳輸系統。</p><p style="text-indent:0">PWA：可以裝到手機上的網頁 App。</p><p style="text-indent:0">CI/CD：改完程式後自動建置、測試、部署。</p></div>
   <p class="ov cap c2">▲ 醫療影像儀器的資料，要整合進新系統</p>
   <p class="ov cap c3">▲ 家長 App 的即時聊天</p>
   <div class="ov txt ad"><b>工作室小啟</b><p>系統開發・網站・App</p><p>ERP 導入與客製</p><p>台中・遠端皆宜</p><p>有想法，來信聊聊</p><p><a href="mailto:gxgemini777@gmail.com">gxgemini777@gmail.com</a></p></div>
