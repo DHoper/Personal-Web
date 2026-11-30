@@ -385,6 +385,10 @@ img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 /* 筆記本裡的技能 */
 .nbk .lv{display:inline-block;min-width:3.4em;color:#8a3a20}
 .nbk .pn2{text-align:right;font:400 1cqw 'Courier Prime';color:#8a7f70}
+
+/* 視窗比畫面扁或窄時，四周補上模糊的桌面，不會露出黑邊 */
+body::before{content:"";position:fixed;inset:-40px;z-index:-1;background:url(img/base.webp) center/cover;filter:blur(18px) brightness(.72) saturate(.9)}
+body.lamp::before{background-image:url(img/base-night.webp)}
 </style>
 </head>
 <body>
@@ -443,7 +447,14 @@ const DATA=Promise.all([fetch('skills.json').then(r=>r.json()).then(d=>SK=d),fet
 /* ── 場景 ── */
 const scene=document.getElementById('scene'),tag=document.getElementById('tag'),reader=document.getElementById('reader');
 let meta={},PICK=[],hot=null,lifted=null,current=null;
-function fit(){const s=Math.max(innerWidth/W,innerHeight/H);scene.style.transform=`translate(${-W*s/2}px,${-H*s/2}px) scale(${s})`;scene._s=s}
+/* 畫面縮放：盡量填滿視窗，但桌上所有東西（含窗台的收音機、軟木板）一定要完整看得到。
+   視窗比較扁（例如筆電開著瀏覽器）時就縮小一點，空出來的邊用模糊的桌面圖補上。 */
+const SAFE={x0:70,y0:8,x1:1520,y1:822};
+function fit(){const vw=innerWidth,vh=innerHeight,cover=Math.max(vw/W,vh/H);
+  const s=Math.min(cover,vw/(SAFE.x1-SAFE.x0),vh/(SAFE.y1-SAFE.y0));
+  const place=(v,len,a,b)=>{const L=len*s;if(L<=v)return(v-L)/2-v/2;const c=(a+b)/2*s;return Math.min(0,Math.max(v-L,v/2-c))-v/2};
+  const tx=place(vw,W,SAFE.x0,SAFE.x1),ty=place(vh,H,SAFE.y0,SAFE.y1);
+  scene._s=s;scene._tx=tx;scene._ty=ty;scene.style.transform=`translate(${tx}px,${ty}px) scale(${s})`}
 addEventListener('resize',fit);fit();
 {const h=new Date().getHours();if(h>=18||h<6)document.body.classList.add('lamp')}
 fetch('meta.json').then(r=>r.json()).then(list=>{
@@ -599,9 +610,9 @@ function flipT(from,el){const r=el.getBoundingClientRect();const sx=from.w/r.wid
 /* 打開：桌上的物件微微浮起 → 換成章節素材，從桌上原位置飛到畫面中央 → 播放該物件自己的打開影格 */
 /* 鏡頭：打開時整張桌子往被拿起的物件方向推近一點，關上時拉回 */
 function camera(k,on){const o=meta[k],ox=(o.x+o.w/2)/W*100,oy=(o.y+o.h/2)/H*100;
-  const s=scene._s,z=on?1.045:1,base=`translate(${-W*s/2}px,${-H*s/2}px) scale(${s})`;
-  const cx=(o.x+o.w/2)*s,cy=(o.y+o.h/2)*s,dx=on?(W*s/2-cx)*.06:0,dy=on?(H*s/2-cy)*.06:0;
-  const to=`translate(${-W*s/2+dx-(z-1)*cx}px,${-H*s/2+dy-(z-1)*cy}px) scale(${s*z})`;
+  const s=scene._s,z=on?1.045:1,TX=scene._tx,TY=scene._ty,base=`translate(${TX}px,${TY}px) scale(${s})`;
+  const cx=(o.x+o.w/2)*s,cy=(o.y+o.h/2)*s,dx=on?(innerWidth/2-(TX+innerWidth/2+cx))*.06:0,dy=on?(innerHeight/2-(TY+innerHeight/2+cy))*.06:0;
+  const to=`translate(${TX+dx-(z-1)*cx}px,${TY+dy-(z-1)*cy}px) scale(${s*z})`;
   const a=scene.animate([{transform:getComputedStyle(scene).transform},{transform:on?to:base}],{duration:on?900:700,easing:'cubic-bezier(.45,.05,.25,1)',fill:'forwards'});
   if(!on)a.finished.then(()=>{a.cancel()}).catch(()=>{});return a}
 /* 桌上那一張圖的分身：拿起時從桌上浮起、沿弧線飛向中央，途中淡出換成章節素材 */
