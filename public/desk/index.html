@@ -103,11 +103,12 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .ccard .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .ccard .face img{position:absolute;inset:0;width:100%;height:100%}
 .ccard .back{transform:rotateY(180deg)}
-.ccard .back .tx{position:absolute;left:9%;top:12%;width:82%;font-family:'LXGW WenKai TC',serif;color:#2a2622}
-.ccard .back small{display:block;font-size:1.9vmin;color:#6b6257}
-.ccard .back b{display:block;font-size:3.6vmin;line-height:1.3;margin:.2em 0}
-.ccard .back .co{display:block;font-size:2.4vmin;color:#6b4a2a;margin-bottom:.6em}
-.ccard .back ul{margin:0;padding-left:1.2em;font-size:2.3vmin;line-height:1.8}
+.ccard .back{container-type:size}
+.ccard .back .tx{position:absolute;inset:6% 9% 8%;display:flex;flex-direction:column;justify-content:center;font-family:'LXGW WenKai TC',serif;color:#2a2622}
+.ccard .back small{display:block;font-size:2.6cqw;color:#6b6257}
+.ccard .back b{display:block;font-size:5.2cqw;line-height:1.3;margin:.2em 0}
+.ccard .back .co{display:block;font-size:3.3cqw;color:#6b4a2a;margin-bottom:.8em}
+.ccard .back ul{margin:0;padding-left:1.2em;font:3.2cqw/1.8 'Iansui','LXGW WenKai TC',serif}
 .cork .card.away{opacity:0}
 
 /* ── 會翻頁的本子（筆記本、作品集、技能書共用） ── */
@@ -262,7 +263,7 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .gl{position:absolute;z-index:2;min-height:34px;padding:2px 22px 6px;font:700 15px 'LXGW WenKai TC';letter-spacing:.12em;pointer-events:none}
 .shelfnote{position:absolute;left:0;right:0;bottom:-56px;text-align:center}
 .skbook{position:fixed;inset:0;z-index:2;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .35s}
-.skbook .wbk{width:min(900px,78vw,calc((100vh - 230px)*1.333))}
+.skbook .wbk{width:min(980px,80vw,calc((100vh - 170px)*1.333))}
 .skbook{padding-bottom:70px}
 .skbook .fly{position:absolute;opacity:0;pointer-events:none}
 .shelfw.dim .shelfnote{opacity:0}.shelfw.dim .shelf{filter:brightness(.45) blur(2px);transition:filter .4s}.shelfw .shelf{transition:filter .4s}
@@ -422,9 +423,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 /* ── 資料（取自個人網站） ── */
 const EXP=[
- {p:'2025.06 – 現在',now:1,t:'資深系統開發工程師',c:'耐特資訊',pts:['與 PM 協作，將業務需求轉化為系統規格與技術設計','負責大型系統的架構設計與核心開發','建置 CI/CD、源碼掃描與 AI Agent 自動化測試','推動團隊導入生成式 AI 開發方式']},
- {p:'2024.08 – 2025.04',t:'網頁工程師（全端）',c:'雄互聯科技',pts:['依醫療院所需求規劃並開發新系統','整合舊系統、PACS 醫療影像儀器與資料庫','維護既有系統，擴充功能與修正錯誤']},
- {p:'2023.12 – 2024.06',t:'軟體工程師',c:'富錦未來',pts:['獨立負責軟體開發，從需求到上線','研讀 Odoo 原始碼，建置公司專屬 ERP','以 Next.js 開發補習班家長 App 與教務系統']},
+ {p:'2025.06 – 現在',now:1,t:'資深系統開發工程師',c:'耐特資訊',pts:['跟 PM 一起把業務需求變成系統規格','負責大型系統的架構和核心開發','建起 CI/CD、源碼掃描和 AI 自動化測試','帶團隊把生成式 AI 用進日常開發']},
+ {p:'2024.08 – 2025.04',t:'網頁工程師（全端）',c:'雄互聯科技',pts:['替醫療院所規劃、開發新系統','把舊系統、PACS 影像儀器和資料庫接在一起','維護既有系統，補功能、修問題']},
+ {p:'2023.12 – 2024.06',t:'軟體工程師',c:'富錦未來',pts:['公司唯一的工程師，從需求做到上線','讀 Odoo 原始碼，建起公司自己的 ERP','用 Next.js 做補習班家長 App 和教務系統']},
  {p:'學歷',t:'資訊學系',c:'國立台中空中大學',pts:['TOEIC 780','邊工作邊把資訊基礎補扎實']},
 ];
 const PROJ=[
@@ -793,11 +794,10 @@ newspaper:()=>`<div class="npv"><div class="npctl" role="group" aria-label="看�
   </article></div>`,
 openbook:()=>`<div class="wbk art"></div><div class="pbnav"><span></span><span class="pgno"></span></div>`,
 books:()=>`<div class="shelfw art"><div class="shelf"><img class="bg" src="img/shelf.webp" alt="書架"></div>
-  <p class="shelfnote"><span class="strip">燙金的那幾本，是自己做的東西</span></p>
   <div class="skbook"><div class="wbk art"></div></div></div>`,
 typewriter:()=>`<div class="tw"><div class="mach"><img src="img/tw-machine2.webp" alt="打字機">
   <div class="sheet"><h2>問問 Koros</h2><p class="sub">每一則回答都是我親手寫的。沒問到的，就寫信來聊。</p><div class="log" id="log"></div></div>
-  <form id="qf"><input id="qi" placeholder="> 打下你的問題，例如：可以遠端嗎？" aria-label="你的問題" autocomplete="off"><button class="strip" aria-label="送出">↵</button></form></div>
+  <form id="qf"><input id="qi" placeholder="> 想問什麼？" aria-label="你的問題" autocomplete="off"><button class="strip" aria-label="送出">↵</button></form></div>
   <div class="qs" id="qs"></div></div>`,
 envelope:()=>`<div class="ev s0"><div class="pc"><div class="pci"><div class="pcb"><img class="bg" src="img/postcard-back.webp" alt="明信片">
   <div class="msg"><b>嗨，</b><p>想做的東西，或哪個流程讓你頭痛很久，都可以寫信來。</p><p>想法還沒成形也沒關係，邊聊邊整理。</p><p class="sg">— Koros</p></div>
