@@ -386,6 +386,14 @@ img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 #radio .bar{height:2px;background:rgba(60,40,20,.15);margin:6px 0 0}#radio .bar i{display:block;height:100%;width:0;background:#7a1c14;transition:width .3s linear}
 #radio .yr{font-style:normal}
 @media (max-width:900px),(max-aspect-ratio:1/1){#radio{display:none}}
+/* 矮螢幕（手機橫放、小筆電）：導覽縮小貼底，問答題目列可捲動，不互相壓到 */
+@media (max-height:560px){
+ .chnav{bottom:4px;gap:8px}.chnav .strip{min-height:36px;padding:3px 18px 6px;font-size:13px}.chnav span{font-size:11.5px;min-width:96px}
+ .tw .qs{gap:6px;max-height:calc(100vh - 70px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:4px 8px 4px 4px}
+ .tw .qs::-webkit-scrollbar{display:none}
+ .tw .qs button{font-size:12.5px;padding:6px 18px 9px;min-height:0}
+ .close{transform:scale(.75);transform-origin:100% 0}
+}
 
 /* 資料夾裡的自我介紹 */
 .wbk .flow{position:relative;height:9cqw;margin:.6cqw 0 1cqw}
