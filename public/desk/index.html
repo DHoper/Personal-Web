@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Koros Studio</title>
 <link rel="preload" as="image" href="img/base.webp">
-<meta name="description" content="Koros（林廷一）在台中做系統開發：網站、後台、App、ERP 導入與系統整合，遠端合作為主。">
+<meta name="description" content="Koros（林廷一），台中的系統開發工程師。做過大型系統架構、Odoo ERP、醫療系統整合與補習班 App。">
 <meta property="og:title" content="Koros Studio">
 <meta property="og:description" content="一張手繪的工作桌，放著 Koros（林廷一）做過的系統、作品和聯絡方式。">
 <meta property="og:image" content="https://dhoper.github.io/Personal-Web/desk/img/base.webp">
@@ -423,10 +423,10 @@ body.lamp::before{background-image:url(img/base-night.webp)}
 <section id="small"><div class="np2">
   <h2>Koros Studio</h2>
   <p>林廷一，在台中做系統開發。</p>
-  <p>網站、後台、App、ERP 導入，</p>
-  <p>新舊系統要接在一起，也可以。</p>
+  <p>做過 ERP、醫療系統整合、</p>
+  <p>補習班 App 和大型系統。</p>
   <p>&nbsp;</p>
-  <p class="red">遠端合作為主</p>
+  <p class="red">耐特資訊・資深系統開發工程師</p>
   <p><a href="mailto:gxgemini777@gmail.com">gxgemini777@gmail.com</a></p>
   <p><a href="https://github.com/DHoper" target="_blank" rel="noopener">github.com/DHoper</a></p>
   <p>&nbsp;</p>
@@ -521,7 +521,7 @@ scene.addEventListener('click',()=>{
 
 /* ── 桌上小物件 ── */
 const SITE='https://dhoper.github.io/Personal-Web/';
-const NOTES=[['TODO：先把需求問清楚，再動手。','（第一份工作學到的事）'],['每次 push：<br>建置 → 掃描 → 測試 → 才部署','（耐特資訊的 CI/CD）'],['看不懂？<br>去讀原始碼。','（Odoo 就是這樣摸透的）'],['大問題拆小，<br>先做最關鍵的那一件。','（壓力大的時候）'],['下一個專案，<br>也許是你的。','（台中・遠端皆宜）']];let noteI=0;
+const NOTES=[['TODO：先把需求問清楚，再動手。','（第一份工作學到的事）'],['每次 push：<br>建置 → 掃描 → 測試 → 才部署','（耐特資訊的 CI/CD）'],['看不懂？<br>去讀原始碼。','（Odoo 就是這樣摸透的）'],['大問題拆小，<br>先做最關鍵的那一件。','（壓力大的時候）'],['看不懂的地方，<br>就去讀原始碼。','（做 Odoo 那一年）']];let noteI=0;
 function rise(el,o){if(!el)return;const fx=el.dataset.fx;if(fx)document.querySelectorAll(`[data-fx=${fx}]`).forEach(x=>x!==el&&rise1(x,o));return rise1(el,o)}
 function rise1(el,{dy=-70,dur=2600,peak=.75,sx=1}={}){return el.animate([{opacity:0,transform:`translateY(0) scaleX(${sx}) scale(.8)`},{opacity:peak,offset:.3},{opacity:0,transform:`translateY(${dy}px) scaleX(${sx}) scale(1.15)`}],{duration:dur,easing:'ease-out'})}
 let ambT=null;function ambient(){clearInterval(ambT);let n=0;ambT=setInterval(()=>{if(current||document.hidden)return;n++;
@@ -797,11 +797,11 @@ let BOOK=null;
 const ME=[
  {l:`<span class="no">ABOUT</span><h3>嗨，我是 Koros。</h3><p class="tl lead">本名林廷一，在台中做系統開發。</p><p>這幾年待過三個地方：一個人替公司導入 Odoo ERP；替醫療院所把舊系統和影像儀器的資料接到一起；做了補習班家長每天打開的 App。現在在耐特資訊，負責大型系統的架構和交付流程。</p><p>小到一個管理後台，大到要跟好幾套系統打交道的專案，都做過。</p><span class="folio">2</span>`,
   r:`<h4>我做事的順序</h4><div class="flow"><img src="img/nb-flow.webp" alt=""><div><span>需求</span><span>設計</span><span>開發</span><span>交付</span></div></div><ol class="how"><li><b>需求</b>：弄清楚要解決的是什麼、誰在用。</li><li><b>設計</b>：先把資料理清楚，再想以後哪裡最常改。</li><li><b>開發</b>：前台、後台、API 到部署，可以一路接起來。</li><li><b>交付</b>：測試和部署自動化，上線後留下文件，交接不會斷。</li></ol><span class="folio">3</span>`},
- {l:`<h3>想法還模糊也沒關係</h3><p>很多案子一開始只有一句話：「我們想做一個系統。」</p><p>我會先問現在是怎麼做的、卡在哪裡、誰會用。聊完整理成流程圖和規格，兩邊對過一遍，範圍和先後都說定了，才開始寫。</p><span class="folio">4</span>`,
+ {l:`<h3>需求還模糊的時候</h3><p>很多專案一開始只有一句話：「我們想做一個系統。」</p><p>我會先問現在是怎麼做的、卡在哪裡、誰會用。問完整理成流程圖和規格，大家對過一遍，範圍和先後都說定了，才開始寫。</p><span class="folio">4</span>`,
   r:`<h3>設計時先想的三件事</h3><ol class="how"><li><b>資料</b>：有哪些東西、彼此怎麼關聯、從哪裡來。這些想清楚，資料庫和 API 就有了形狀。</li><li><b>變化</b>：以後最可能改的地方先拆開，加功能時不必大動。</li><li><b>串接與維運</b>：要跟哪些系統打交道；出了問題，怎麼最快發現、怎麼恢復。</li></ol><span class="folio">5</span>`},
  {l:`<h3>共事過的人說</h3><p class="quote">「交給他，就會處理到好。」</p><p>我問需求會問得比較細，細到有時對方覺得囉嗦，但這樣做完才不用重來。</p><p>碰到不熟的東西就去讀原始碼。做 Odoo 那段時間，公司只有我一個工程師，沒人可問，就是這樣一行一行讀懂的。</p><span class="folio">6</span>`,
   r:`<h3>還在練習的事</h3><p>第一份工作只有我一個工程師，養成了什麼都自己扛的習慣。</p><p>現在會早一點把進度和風險攤開來，讓大家一起決定，不撐到最後才說來不及。</p><p>事情一多，就把大問題拆小，先做最要緊的那件。</p><span class="folio">7</span>`},
- {l:`<h3>基本資料</h3><dl class="kv"><dt>所在地</dt><dd>台中，遠端合作為主</dd><dt>會議</dt><dd>線上，台中可約面談</dd><dt>語言</dt><dd>中文、英文（TOEIC 780）</dd><dt>學歷</dt><dd>國立台中空中大學 資訊學系</dd></dl><span class="folio">8</span>`,
+ {l:`<h3>基本資料</h3><dl class="kv"><dt>現職</dt><dd>耐特資訊・資深系統開發工程師</dd><dt>所在地</dt><dd>台中</dd><dt>語言</dt><dd>中文、英文（TOEIC 780）</dd><dt>學歷</dt><dd>國立台中空中大學 資訊學系</dd></dl><span class="folio">8</span>`,
   r:`<h3>工作以外</h3><p>下班後常做些小東西：希臘神話的塔羅占卜、廟口算命攤風格的取名工具、會在網頁上散步的像素馬來貘。</p><p>做這些沒什麼目的，只是想看看某個點子能不能成真。</p><p>寫程式的時候，多半開著爵士樂。</p><span class="folio">9</span>`}];
 /* 技能：寫在筆記本的橫線上 */
 const nbSkills=()=>SKG.map((G,i)=>{const list=(SK||[]).filter(x=>x.g===G.g),by=l=>list.filter(x=>x.l===l).map(x=>esc(x.n)).join('、');
@@ -813,9 +813,9 @@ const BUILD={
 notebook:()=>`<div class="nbk art"></div>`,
 frame:()=>`<div class="fr"><div class="in"><div class="face front"><img src="img/fr-front.webp" alt="Koros（林廷一）的照片"></div>
   <div class="face back"><img class="bg" src="img/fr-back.webp" alt=""><dl><h3>林廷一 Koros</h3>
-  <dt>現職</dt><dd>耐特資訊・資深系統開發工程師</dd><dt>現居</dt><dd>台中（可遠端）</dd>
+  <dt>現職</dt><dd>耐特資訊・資深系統開發工程師</dd><dt>現居</dt><dd>台中</dd>
   <dt>學歷</dt><dd>國立台中空中大學 資訊學系</dd><dt>英文</dt><dd>TOEIC 780</dd>
-  <dt>專長</dt><dd>系統開發、網站、App</dd><dt>合作</dt><dd>遠端為主，台中可面談</dd><span class="sig">— Koros</span></dl></div></div></div>`,
+  <dt>專長</dt><dd>系統開發、網站、App</dd><span class="sig">— Koros</span></dl></div></div></div>`,
 corkboard:()=>{const C=[[13.7,53.1,14.5,49.4,-13.7],[37.6,50.5,14.9,49.1,16.9],[61.4,52.1,15,46.8,6.2],[85.3,43.3,16,48,5.2]];
   return `<div class="cw art"><div class="cork"><img class="bg" src="img/cork-board.webp" alt="軟木板" style="width:100%">
   ${EXP.map((e,i)=>{const[cx,cy,w,h,a]=C[i];return `<div class="card" tabindex="0" style="left:${cx-w/2}%;top:${cy-h/2}%;width:${w}%;height:${h}%;transform:rotate(${a}deg)">${e.now?'<span class="now">現在</span>':''}<small>${e.p}</small><b>${e.t}</b><span class="co">${e.c}</span><ul>${e.pts.map(p=>`<li>${p}</li>`).join('')}</ul></div>`}).join('')}</div></div>`},
@@ -833,18 +833,18 @@ newspaper:()=>`<div class="npv"><div class="npctl" role="group" aria-label="看�
   <div class="ov txt gloss"><h4>小辭典</h4><p style="text-indent:0">PACS：醫療影像的儲存與傳輸系統。</p><p style="text-indent:0">PWA：可以裝到手機上的網頁 App。</p><p style="text-indent:0">CI/CD：改完程式後自動建置、測試、部署。</p></div>
   <p class="ov cap c2">▲ 醫療影像儀器的資料，要整合進新系統</p>
   <p class="ov cap c3">▲ 家長 App 的即時聊天</p>
-  <div class="ov txt ad"><b>工作室小啟</b><p>系統開發・網站・App</p><p>ERP 導入與客製</p><p>台中・遠端皆宜</p><p>有想法，來信聊聊</p><p><a href="mailto:gxgemini777@gmail.com">gxgemini777@gmail.com</a></p></div>
+  <div class="ov txt ad"><b>本報小啟</b><p>本期四個系統</p><p>皆為作者親手參與</p><p>細節以原始碼為準</p><p>來函請寄</p><p><a href="mailto:gxgemini777@gmail.com">gxgemini777@gmail.com</a></p></div>
   </article></div>`,
 openbook:()=>`<div class="wbk art"></div><div class="pbnav"><span></span><span class="pgno"></span></div>`,
 books:()=>`<div class="shelfw art"><div class="shelf"><img class="bg" src="img/shelf.webp" alt="書架"></div>
   <div class="skbook"><div class="wbk art"></div></div></div>`,
 typewriter:()=>`<div class="tw"><div class="mach"><img src="img/tw-machine2.webp" alt="打字機">
-  <div class="sheet"><h2>問問 Koros</h2><p class="sub">每一則回答都是我親手寫的。沒問到的，就寫信來聊。</p><div class="log" id="log"></div></div>
+  <div class="sheet"><h2>問問 Koros</h2><p class="sub">每一則回答都是我親手寫的。</p><div class="log" id="log"></div></div>
   <form id="qf"><input id="qi" placeholder="> 想問什麼？" aria-label="你的問題" autocomplete="off"><button class="strip" aria-label="送出">↵</button></form></div>
   <div class="qs" id="qs"></div></div>`,
 envelope:()=>`<div class="ev s0"><div class="pc"><div class="pci"><div class="pcb"><img class="bg" src="img/postcard-back.webp" alt="明信片">
-  <div class="msg"><b>嗨，</b><p>想做的東西，或哪個流程讓你頭痛很久，都可以寫信來。</p><p>想法還沒成形也沒關係，邊聊邊整理。</p><p class="sg">— Koros</p></div>
-  <div class="to"><div class="t1">gxgemini777@gmail.com<button class="copy" type="button">複製</button></div><div class="t2"><a href="https://github.com/DHoper" target="_blank" rel="noopener">github.com/DHoper</a></div><div class="t3">台中市・可遠端</div></div>
+  <div class="msg"><b>嗨，</b><p>對哪個專案好奇，或想聊聊技術，都可以寫信給我。</p><p>通常幾天內會回。</p><p class="sg">— Koros</p></div>
+  <div class="to"><div class="t1">gxgemini777@gmail.com<button class="copy" type="button">複製</button></div><div class="t2"><a href="https://github.com/DHoper" target="_blank" rel="noopener">github.com/DHoper</a></div><div class="t3">台中市</div></div>
   <img class="stp" src="img/stamp-tapir.webp" alt=""></div><div class="pcf"><img class="bg" src="img/postcard-front.webp" alt="明信片正面：馬來貘走在雨林裡"></div></div></div>
   <div class="pocket"><img src="img/env-pocket.webp" alt=""></div><div class="env"><img class="closed" src="img/env-closed.webp" alt="封蠟信封"><img class="body" src="img/env-body.webp" alt=""><img class="open" src="img/env-open.webp" alt=""><div class="flap"><img class="ff" src="img/env-flapF.webp" alt=""><img class="fb" src="img/env-flapB.webp" alt=""></div></div></div>`,
 };
@@ -897,7 +897,7 @@ const workPages=()=>WORKS.map((w,i)=>({
 /* 技能：資料夾裡一個跨頁一類，寫「能幫你做到什麼」 */
 const SKG=[
  {g:'分析與交付',t:'從需求到交付',lead:'把模糊的想法，整理成做得出來、也驗收得了的規格。',
-  how:['先問「為什麼要」，再談「要什麼」，把真正要解決的問題找出來。','流程圖、ERD、規格文件——雙方對著同一份東西確認範圍和優先順序。','排出里程碑，定期給你看能操作的進度，不會到最後才一次交。']},
+  how:['先問「為什麼要」，再談「要什麼」，把真正要解決的問題找出來。','流程圖、ERD、規格文件——雙方對著同一份東西確認範圍和優先順序。','排出里程碑，定期交出能操作的版本，不會到最後才一次交。']},
  {g:'後端',t:'後端與資料',lead:'資料怎麼存、規則怎麼跑，決定系統能用多久。',
   how:['.NET、Node.js、Python 都能做；已經有的系統用什麼，就延續什麼。','資料庫先想清楚哪裡最會變，之後加功能才不用大改。','Odoo ERP 可以從原始碼層級客製，不只是改設定。']},
  {g:'前端',t:'介面與 App',lead:'給每天要用的人一個順手、不用教的畫面。',
@@ -994,7 +994,7 @@ const AFTER={
  openbook:r=>{},
  books:r=>{},
  typewriter:r=>{const qs=r.querySelector('#qs'),log=r.querySelector('#log');
-   const PICKQ=['什麼樣的東西可以找你做？','合作大概怎麼進行？','費用怎麼算？','最有成就感的專案是哪一個？','拿到模糊的需求，你會怎麼釐清？','可以遠端合作嗎？人在哪裡？'];
+   const PICKQ=['你是誰？','最有成就感的專案是哪一個？','拿到模糊的需求，你會怎麼釐清？','你怎麼把 AI 用在開發上？','這個網站是怎麼做的？','怎麼聯絡你？'];
    const ready=()=>{if(!QA){setTimeout(ready,150);return}PICKQ.forEach(q=>{const b=document.createElement('button');b.type='button';b.className='strip';b.textContent=q;b.onclick=()=>ask(q);qs.appendChild(b)})};ready();
    let busy=null;
    function match(t){const s=t.toLowerCase().replace(/\s+/g,'');let best=null,sc=0;for(const it of QA.qa){if(it.q===t)return it;let v=0;for(const k of it.k){const kk=k.toLowerCase().replace(/\s+/g,'');if(!kk)continue;const hit=/^[a-z]{1,3}$/.test(kk)?new RegExp('(^|[^a-z])'+kk+'([^a-z]|$)').test(s):s.includes(kk);if(hit)v+=kk.length}if(v>sc){sc=v;best=it}}return best}
@@ -1002,7 +1002,7 @@ const AFTER={
      const pq=document.createElement('p');pq.className='q';pq.textContent='> '+q;const pa=document.createElement('p');pa.className='a cur'+(it?'':' miss');log.append(pq,pa);
      let i=0;const mach=r.querySelector('.mach>img');mach.animate([{transform:'none'},{transform:'translateX(-12px) rotate(-.4deg)',offset:.35},{transform:'translateX(3px)',offset:.7},{transform:'none'}],{duration:420,easing:'cubic-bezier(.3,.6,.3,1)'});busy=setInterval(()=>{pa.textContent=ans.slice(0,i+=2);mach.animate([{transform:'translateY(0)'},{transform:`translate(${(i%4)-2}px,1.5px)`},{transform:'translateY(0)'}],{duration:70});const sh=r.querySelector('.sheet');if(!sh){clearInterval(busy);busy=null;return}follow(sh);if(i>=ans.length){clearInterval(busy);busy=null;pa.classList.remove('cur')}},28)}
    r.querySelector('#qf').onsubmit=e=>{e.preventDefault();const v=r.querySelector('#qi').value.trim();if(v){ask(v);r.querySelector('#qi').value=''}};
-   setTimeout(()=>ask('什麼樣的東西可以找你做？'),700)},
+   setTimeout(()=>ask('你是誰？'),700)},
  envelope:async r=>{const ev=r.querySelector('.ev'),pc=ev.querySelector('.pc'),env=ev.querySelector('.env'),pk=ev.querySelector('.pocket');
    // 位置都用信封本身的大小算：卡片先在口袋裡（上緣在口袋開口下面一點），再抽出來
    const E=env.getBoundingClientRect(),V=ev.getBoundingClientRect(),eh=E.height,ew=E.width,ph=pc.offsetHeight,pw=pc.offsetWidth;
