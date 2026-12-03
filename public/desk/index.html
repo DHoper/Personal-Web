@@ -111,12 +111,12 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .ccard .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .ccard .face img{position:absolute;inset:0;width:100%;height:100%}
 .ccard .back{transform:rotateY(180deg)}
-.ccard .back{container-type:size}
-.ccard .back .tx{position:absolute;inset:6% 9% 8%;display:flex;flex-direction:column;justify-content:center;font-family:'LXGW WenKai TC',serif;color:#2a2622}
-.ccard .back small{display:block;font-size:2.6cqw;color:#6b6257}
-.ccard .back b{display:block;font-size:5.2cqw;line-height:1.3;margin:.2em 0}
-.ccard .back .co{display:block;font-size:3.3cqw;color:#6b4a2a;margin-bottom:.8em}
-.ccard .back ul{margin:0;padding-left:1.2em;font:3.2cqw/1.8 'Iansui','LXGW WenKai TC',serif}
+.ccard .face{container-type:size}
+.ccard .tx{position:absolute;inset:12% 12% 10% 11%;display:flex;flex-direction:column;justify-content:center;font-family:'LXGW WenKai TC',serif;color:#2a2622}
+.ccard .face small{display:block;font-size:3.2cqw;color:#6b6257}
+.ccard .face b{display:block;font-size:6.6cqw;line-height:1.3;margin:.2em 0}
+.ccard .face .co{display:block;font-size:4.2cqw;color:#6b4a2a;margin-bottom:.8em}
+.ccard .face ul{margin:0;padding-left:1.2em;font:4.1cqw/1.75 'Iansui','LXGW WenKai TC',serif}
 .cork .card.away{opacity:0}
 
 /* ── 會翻頁的本子（筆記本、作品集、技能書共用） ── */
@@ -402,7 +402,7 @@ img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 .wbk .quote{font:400 2.6cqw/1.5 'LXGW WenKai TC';color:#7a1c14;margin:.6cqw 0 1.4cqw}
 .wbk dl.kv{display:grid;grid-template-columns:auto 1fr;gap:1.1cqw 2cqw;margin:1cqw 0 0;font:400 1.82cqw/1.6 'Noto Serif TC'}
 .wbk dl.kv dt{font-weight:700;color:#6b4a2a}.wbk dl.kv dd{margin:0}
-.wbk ul.guide{list-style:none;padding:0;font:400 1.9cqw/2.2 'LXGW WenKai TC'}.wbk ul.guide b{color:#7a1c14;margin-right:.4em}
+.wbk ul.guide{list-style:none;padding:0;font:400 1.8cqw/1.75 'LXGW WenKai TC'}.wbk ul.guide li{position:relative;padding-left:1.1em;margin-bottom:.55em}.wbk ul.guide li::before{content:'・';position:absolute;left:0;color:#7a1c14}.wbk ul.guide b{color:#7a1c14;margin-right:.4em}
 /* 筆記本裡的技能 */
 .nbk .lv{display:inline-block;min-width:3.4em;color:#8a3a20}
 .nbk .pn2{text-align:right;font:400 1cqw 'Courier Prime';color:#8a7f70}
@@ -443,9 +443,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 /* ── 資料（取自個人網站） ── */
 const EXP=[
- {p:'2025.06 – 現在',now:1,t:'資深系統開發工程師',c:'耐特資訊',pts:['跟 PM 一起把業務需求變成系統規格','負責大型系統的架構和核心開發','建起 CI/CD、源碼掃描和 AI 自動化測試','帶團隊把生成式 AI 用進日常開發']},
+ {p:'2025.06 – 現在',now:1,t:'資深系統開發工程師',c:'耐特資訊',pts:['與 PM 協作，將業務需求轉化為系統規格與技術設計','負責大型系統的架構設計與核心開發','建置 CI/CD、源碼掃描與 AI Agent 自動化測試','推動團隊導入生成式 AI 開發方式']},
  {p:'2024.08 – 2025.04',t:'網頁工程師（全端）',c:'雄互聯科技',pts:['替醫療院所規劃、開發新系統','把舊系統、PACS 影像儀器和資料庫接在一起','維護既有系統，補功能、修問題']},
- {p:'2023.12 – 2024.06',t:'軟體工程師',c:'富錦未來',pts:['公司唯一的工程師，從需求做到上線','讀 Odoo 原始碼，建起公司自己的 ERP','用 Next.js 做補習班家長 App 和教務系統']},
+ {p:'2023.12 – 2024.06',t:'軟體工程師',c:'富錦未來',pts:['獨立負責公司軟體開發，從需求釐清到上線','讀 Odoo 原始碼，建起公司自己的 ERP','用 Next.js 做補習班家長 App 和教務系統']},
  {p:'學歷',t:'資訊學系',c:'國立台中空中大學',pts:['TOEIC 780','邊工作邊把資訊基礎補扎實']},
 ];
 const PROJ=[
@@ -521,7 +521,7 @@ scene.addEventListener('click',()=>{
 
 /* ── 桌上小物件 ── */
 const SITE='https://dhoper.github.io/Personal-Web/';
-const NOTES=[['TODO：先把需求問清楚，再動手。','（第一份工作學到的事）'],['每次 push：<br>建置 → 掃描 → 測試 → 才部署','（耐特資訊的 CI/CD）'],['看不懂？<br>去讀原始碼。','（Odoo 就是這樣摸透的）'],['大問題拆小，<br>先做最關鍵的那一件。','（壓力大的時候）'],['看不懂的地方，<br>就去讀原始碼。','（做 Odoo 那一年）']];let noteI=0;
+const NOTES=[['每次 push：<br>建置 → 掃描 → 測試 → 才部署','（耐特資訊）'],['Odoo 17：<br>先讀原始碼，再客製模組。','（富錦未來）'],['PACS 影像儀器 ↔ 新系統<br>舊系統資料整合','（雄互聯科技）'],['家長 App：<br>即時聊天、推播、出缺席','（補習班 App）']];let noteI=0;
 function rise(el,o){if(!el)return;const fx=el.dataset.fx;if(fx)document.querySelectorAll(`[data-fx=${fx}]`).forEach(x=>x!==el&&rise1(x,o));return rise1(el,o)}
 function rise1(el,{dy=-70,dur=2600,peak=.75,sx=1}={}){return el.animate([{opacity:0,transform:`translateY(0) scaleX(${sx}) scale(.8)`},{opacity:peak,offset:.3},{opacity:0,transform:`translateY(${dy}px) scaleX(${sx}) scale(1.15)`}],{duration:dur,easing:'ease-out'})}
 let ambT=null;function ambient(){clearInterval(ambT);let n=0;ambT=setInterval(()=>{if(current||document.hidden)return;n++;
@@ -795,19 +795,19 @@ let BOOK=null;
 
 /* 自我介紹：桌上的資料夾，一個跨頁一個主題 */
 const ME=[
- {l:`<span class="no">ABOUT</span><h3>嗨，我是 Koros。</h3><p class="tl lead">本名林廷一，在台中做系統開發。</p><p>這幾年待過三個地方：一個人替公司導入 Odoo ERP；替醫療院所把舊系統和影像儀器的資料接到一起；做了補習班家長每天打開的 App。現在在耐特資訊，負責大型系統的架構和交付流程。</p><p>小到一個管理後台，大到要跟好幾套系統打交道的專案，都做過。</p><span class="folio">2</span>`,
-  r:`<h4>我做事的順序</h4><div class="flow"><img src="img/nb-flow.webp" alt=""><div><span>需求</span><span>設計</span><span>開發</span><span>交付</span></div></div><ol class="how"><li><b>需求</b>：弄清楚要解決的是什麼、誰在用。</li><li><b>設計</b>：先把資料理清楚，再想以後哪裡最常改。</li><li><b>開發</b>：前台、後台、API 到部署，可以一路接起來。</li><li><b>交付</b>：測試和部署自動化，上線後留下文件，交接不會斷。</li></ol><span class="folio">3</span>`},
- {l:`<h3>需求還模糊的時候</h3><p>很多專案一開始只有一句話：「我們想做一個系統。」</p><p>我會先問現在是怎麼做的、卡在哪裡、誰會用。問完整理成流程圖和規格，大家對過一遍，範圍和先後都說定了，才開始寫。</p><span class="folio">4</span>`,
-  r:`<h3>設計時先想的三件事</h3><ol class="how"><li><b>資料</b>：有哪些東西、彼此怎麼關聯、從哪裡來。這些想清楚，資料庫和 API 就有了形狀。</li><li><b>變化</b>：以後最可能改的地方先拆開，加功能時不必大動。</li><li><b>串接與維運</b>：要跟哪些系統打交道；出了問題，怎麼最快發現、怎麼恢復。</li></ol><span class="folio">5</span>`},
- {l:`<h3>共事過的人說</h3><p class="quote">「交給他，就會處理到好。」</p><p>我問需求會問得比較細，細到有時對方覺得囉嗦，但這樣做完才不用重來。</p><p>碰到不熟的東西就去讀原始碼。做 Odoo 那段時間，公司只有我一個工程師，沒人可問，就是這樣一行一行讀懂的。</p><span class="folio">6</span>`,
-  r:`<h3>還在練習的事</h3><p>第一份工作只有我一個工程師，養成了什麼都自己扛的習慣。</p><p>現在會早一點把進度和風險攤開來，讓大家一起決定，不撐到最後才說來不及。</p><p>事情一多，就把大問題拆小，先做最要緊的那件。</p><span class="folio">7</span>`},
+ {l:`<span class="no">ABOUT</span><h3>嗨，我是 Koros。</h3><p class="tl lead">本名林廷一，在台中做系統開發，約三年。</p><p>參與過 ERP、醫療系統、行動 App 與大型系統的建置，工作從需求釐清、系統分析與設計，一路到開發實作與上線。</p><span class="folio">2</span>`,
+  r:`<h4>工作的四個階段</h4><div class="flow"><img src="img/nb-flow.webp" alt=""><div><span>需求</span><span>設計</span><span>開發</span><span>交付</span></div></div><ol class="how"><li><b>需求</b>：釐清要解決的問題，整理成流程與規格。</li><li><b>設計</b>：規劃架構、資料庫與 API。</li><li><b>開發</b>：前後台、API 到部署上線。</li><li><b>交付</b>：CI/CD、源碼掃描與自動化測試。</li></ol><span class="folio">3</span>`},
+ {l:`<span class="no">2025 – 現在</span><h3>耐特資訊</h3><p class="tl">資深系統開發工程師</p><ul class="guide"><li>與 PM 協作，將業務需求轉化為系統規格與技術設計</li><li>負責大型系統的架構設計與核心開發</li><li>建置 CI/CD、源碼掃描與 AI Agent 自動化測試</li><li>推動團隊導入生成式 AI 開發方式</li></ul><span class="folio">4</span>`,
+  r:`<span class="no">2024 – 2025</span><h3>雄互聯科技</h3><p class="tl">網頁工程師（全端）</p><ul class="guide"><li>依醫療院所需求規劃並開發新系統</li><li>將舊有系統、PACS 醫療影像儀器與資料庫的資料整合到同一平台</li><li>維護既有系統，擴充功能與修正錯誤</li></ul><span class="folio">5</span>`},
+ {l:`<span class="no">2023 – 2024</span><h3>富錦未來</h3><p class="tl">軟體工程師</p><ul class="guide"><li>獨立負責公司軟體開發，從需求釐清、系統規劃、開發到上線</li><li>研讀 Odoo 原始碼，建置並客製公司專屬的 ERP</li><li>以 Next.js 開發補習班家長 App 與教務管理系統</li></ul><span class="folio">6</span>`,
+  r:`<h3>我在意的事</h3><p>生成式 AI 讓寫程式的成本快速下降。</p><p>真正決定成敗的，是需求有沒有被理解正確、設計能不能承受變化、專案能不能如期交付。</p><span class="folio">7</span>`},
  {l:`<h3>基本資料</h3><dl class="kv"><dt>現職</dt><dd>耐特資訊・資深系統開發工程師</dd><dt>所在地</dt><dd>台中</dd><dt>語言</dt><dd>中文、英文（TOEIC 780）</dd><dt>學歷</dt><dd>國立台中空中大學 資訊學系</dd></dl><span class="folio">8</span>`,
-  r:`<h3>工作以外</h3><p>下班後常做些小東西：希臘神話的塔羅占卜、廟口算命攤風格的取名工具、會在網頁上散步的像素馬來貘。</p><p>做這些沒什麼目的，只是想看看某個點子能不能成真。</p><p>寫程式的時候，多半開著爵士樂。</p><span class="folio">9</span>`}];
+  r:`<h3>工作以外</h3><p>下班後做些小東西：希臘神話的塔羅占卜、姓名解讀與取名網站、在網頁上養像素小動物的擴充功能。都放在書架上。</p><p>喜歡聽爵士樂。</p><span class="folio">9</span>`}];
 /* 技能：寫在筆記本的橫線上 */
 const nbSkills=()=>SKG.map((G,i)=>{const list=(SK||[]).filter(x=>x.g===G.g),by=l=>list.filter(x=>x.l===l).map(x=>esc(x.n)).join('、');
   const lines=[[3,'熟練'],[2,'常用'],[1,'用過']].filter(([l])=>by(l)).map(([l,t])=>`<p><b class="lv">${t}</b>${by(l)}</p>`).join('');
   return{l:`<h2>${G.t}</h2><p>${G.lead}</p><p>&nbsp;</p>${lines}`,
-         r:`<h3>怎麼做</h3>${G.how.map((h,j)=>`<p>${'①②③④'[j]} ${h}</p>`).join('')}<p>&nbsp;</p><p class="pn2">${i+1} / ${SKG.length}</p>`}});
+         r:`<h3>做過的事</h3>${G.how.map((h,j)=>`<p>${'①②③④'[j]} ${h}</p>`).join('')}<p>&nbsp;</p><p class="pn2">${i+1} / ${SKG.length}</p>`}});
 /* ── 各章內容 ── */
 const BUILD={
 notebook:()=>`<div class="nbk art"></div>`,
@@ -825,9 +825,9 @@ newspaper:()=>`<div class="npv"><div class="npctl" role="group" aria-label="看�
   <div class="ov date"><span>第 3 年・第 4 期</span><span>需求・設計・開發・交付</span><span>2026 年 11 月 29 日　星期日</span></div>
   <p class="ov cap c1">▲ 需求訪談之後，先在白板上把流程畫清楚，是每個專案的第一步。</p>
   <div class="ov hd st" data-i="0"><span class="kick">頭版・現職</span><h2>大型系統開發與 AI 交付流程</h2><p>耐特資訊資深系統開發工程師　與 PM 協作，把業務需求轉成系統規格</p></div>
-  <div class="ov txt lead st" data-i="0"><p>林廷一目前在耐特資訊擔任資深系統開發工程師，主要工作是跟 PM 協作，把業務需求轉成系統規格和技術設計，並負責大型系統的架構設計與核心開發。</p><p>他在團隊裡建置了 CI/CD、源碼掃描和 AI Agent 自動化測試：每次 push 都會跑建置、掃描和測試，通過了才部署。</p><p>他也推動團隊把生成式 AI 放進日常開發。他的看法是：AI 讓寫程式變便宜，所以人更該把時間放在需求理解、設計和驗收。</p><p class="pq">「寫程式變便宜了，<br>想清楚要做什麼，<br>才是貴的部分。」</p><p class="tags">架構設計 · CI/CD · AI Agent</p></div>
+  <div class="ov txt lead st" data-i="0"><p>林廷一目前在耐特資訊擔任資深系統開發工程師，主要工作是跟 PM 協作，把業務需求轉成系統規格和技術設計，並負責大型系統的架構設計與核心開發。</p><p>他在團隊裡建置了 CI/CD、源碼掃描和 AI Agent 自動化測試：每次 push 都會跑建置、掃描和測試，通過了才部署。</p><p>他也推動團隊把生成式 AI 放進日常開發。他的看法是：AI 讓寫程式變便宜，所以人更該把時間放在需求理解、設計和驗收。</p><p class="pq">「寫程式的成本快速下降，<br>真正決定成敗的，<br>是需求有沒有被理解正確。」</p><p class="tags">架構設計 · CI/CD · AI Agent</p></div>
   <div class="ov txt k3 st" data-i="2"><h3>醫療系統介接</h3><p class="sub">新系統建置 × PACS 儀器整合</p><p>在雄互聯科技，他依醫療院所的需求規劃並開發新系統。</p><p>重點是把舊系統、PACS 醫療影像儀器和資料庫的資料整合到同一個平台。每邊的資料格式和規則都不一樣，他先把每個來源的欄位和流程逐一對照清楚，整理成對應表，再分批移轉和驗證，最後才讓新系統上線。</p><p>同時也維護既有系統，依新需求擴充功能、修正錯誤。</p><p class="tags">C# · .NET Core · SQL Server</p></div>
-  <div class="ov txt k4 st" data-i="1"><h3>Odoo ERP 導入</h3><p class="sub">一個人，從讀原始碼開始</p><p>在富錦未來，公司只有他一個工程師，沒有人可以問。</p><p>他從讀 Odoo 原始碼開始掌握核心架構，再客製模組與介面，從需求釐清一路做到正式上線。</p><p>他說這是最有成就感的專案。</p><p class="tags">Odoo 17 · Python · PostgreSQL</p><p class="tags"><a href="https://github.com/DHoper/odoo17" target="_blank" rel="noopener">GitHub →</a></p></div>
+  <div class="ov txt k4 st" data-i="1"><h3>Odoo ERP 導入</h3><p class="sub">從讀原始碼開始</p><p>在富錦未來，他獨立負責公司的軟體開發。</p><p>他從讀 Odoo 原始碼開始掌握核心架構，再客製模組與介面，從需求釐清一路做到正式上線。</p><p></p><p class="tags">Odoo 17 · Python · PostgreSQL</p><p class="tags"><a href="https://github.com/DHoper/odoo17" target="_blank" rel="noopener">GitHub →</a></p></div>
   <div class="ov txt k5 st" data-i="3"><h3>補習班 App</h3><p class="sub">家長 PWA × 教務管理系統</p><p>同樣在富錦未來，他用 Next.js 做了家長 App 和教務管理系統，讓老師、家長和行政人員在同一個平台溝通。</p><h4>家長這一端</h4><p>即時聊天、背景推播通知、出缺席紀錄、課表查詢。PWA 不用上架就能裝到手機，還能收背景推播。</p><h4>學校這一端</h4><p>班級、課程與行政的管理後台，前後端放在同一個專案裡。</p><h4>為什麼這樣做</h4><p>補習班這種規模，需要的是家長真的會打開、老師真的會用的工具，而不是一套很重的系統。</p><p class="tags">Next.js 14 · PWA · Web Push · Socket.io</p></div>
   <div class="ov txt side"><h4>本期要目</h4><ol><li>大型系統開發<br><small>頭版</small></li><li>Odoo ERP 導入<br><small>第 4 欄</small></li><li>醫療系統介接<br><small>第 3 欄</small></li><li>補習班 App<br><small>第 5 欄</small></li></ol><h4>編者按</h4><p>四個系統，四種情境：一個人扛全部、跟舊系統和儀器打交道、做給家長天天用的 App，以及在團隊裡把交付流程建起來。</p><p>共通點只有一個：先把需求問清楚，再動手。</p><p class="orn">❦</p><h4>台中天氣</h4><p class="wx">晴時多雲<br><b>22°</b> / 16°<br><small>宜 整理需求・忌 邊做邊改規格</small></p><p class="orn">❦</p><h4>交付格言</h4><p class="mx">能動的版本，<br>勝過完美的規格。</p></div>
   <div class="ov txt gloss"><h4>小辭典</h4><p style="text-indent:0">PACS：醫療影像的儲存與傳輸系統。</p><p style="text-indent:0">PWA：可以裝到手機上的網頁 App。</p><p style="text-indent:0">CI/CD：改完程式後自動建置、測試、部署。</p></div>
@@ -839,7 +839,7 @@ openbook:()=>`<div class="wbk art"></div><div class="pbnav"><span></span><span c
 books:()=>`<div class="shelfw art"><div class="shelf"><img class="bg" src="img/shelf.webp" alt="書架"></div>
   <div class="skbook"><div class="wbk art"></div></div></div>`,
 typewriter:()=>`<div class="tw"><div class="mach"><img src="img/tw-machine2.webp" alt="打字機">
-  <div class="sheet"><h2>問問 Koros</h2><p class="sub">每一則回答都是我親手寫的。</p><div class="log" id="log"></div></div>
+  <div class="sheet"><h2>問問 Koros</h2><p class="sub">關於工作與專案的一些問答。</p><div class="log" id="log"></div></div>
   <form id="qf"><input id="qi" placeholder="> 想問什麼？" aria-label="你的問題" autocomplete="off"><button class="strip" aria-label="送出">↵</button></form></div>
   <div class="qs" id="qs"></div></div>`,
 envelope:()=>`<div class="ev s0"><div class="pc"><div class="pci"><div class="pcb"><img class="bg" src="img/postcard-back.webp" alt="明信片">
@@ -896,18 +896,18 @@ const workPages=()=>WORKS.map((w,i)=>({
   r:`<span class="no">WORK ${String(i+1).padStart(2,'0')} / ${String(WORKS.length).padStart(2,'0')}</span><h3>${w.t}</h3><p>${w.sum}</p><h4>做了什麼</h4><ul>${w.h.map(x=>`<li>${x}</li>`).join('')}</ul><span class="folio">${i*2+3}</span>`}));
 /* 技能：資料夾裡一個跨頁一類，寫「能幫你做到什麼」 */
 const SKG=[
- {g:'分析與交付',t:'從需求到交付',lead:'把模糊的想法，整理成做得出來、也驗收得了的規格。',
-  how:['先問「為什麼要」，再談「要什麼」，把真正要解決的問題找出來。','流程圖、ERD、規格文件——雙方對著同一份東西確認範圍和優先順序。','排出里程碑，定期交出能操作的版本，不會到最後才一次交。']},
- {g:'後端',t:'後端與資料',lead:'資料怎麼存、規則怎麼跑，決定系統能用多久。',
-  how:['.NET、Node.js、Python 都能做；已經有的系統用什麼，就延續什麼。','資料庫先想清楚哪裡最會變，之後加功能才不用大改。','Odoo ERP 可以從原始碼層級客製，不只是改設定。']},
- {g:'前端',t:'介面與 App',lead:'給每天要用的人一個順手、不用教的畫面。',
-  how:['管理後台、會員網站：Vue、React / Next.js。','PWA：不用上架，也能裝在手機桌面、收推播通知。','即時功能：聊天、通知、狀態同步（Socket.io）。']},
- {g:'DevOps × AI',t:'部署與自動化',lead:'上線不是終點，穩定跑下去才是。',
-  how:['CI/CD：每次更新都自動建置、掃描、測試，通過才部署。','Docker、Linux、Nginx：從架設到維運都能處理。','用 AI Agent 做自動化測試，把生成式 AI 放進日常開發。']}];
+ {g:'分析與設計',t:'需求與系統設計',lead:'從業務端的需求描述出發，整理成流程、規格與資料模型。',
+  how:['需求釐清與流程梳理、需求規格與資料模型（富錦未來時期獨立負責；耐特資訊與 PM 協作）。','大型系統架構設計、資料庫與 API 規劃。','異質系統整合：PACS 醫療影像儀器、既有系統、ERP、LINE。']},
+ {g:'後端',t:'後端與資料',lead:'C# / .NET Core、Node.js、Python，搭配 PostgreSQL、SQL Server。',
+  how:['醫療系統：C#、.NET Core、SQL Server。','Odoo 17 ERP：研讀原始碼後客製模組，Python ORM + PostgreSQL。','ORM 用過 Prisma 與 Odoo ORM。']},
+ {g:'前端',t:'介面與 App',lead:'Vue 3、Next.js、TypeScript。',
+  how:['補習班家長 App：Next.js 14 做的 PWA，含即時聊天與背景推播。','教務管理後台：班級、課程與行政管理。','個人作品：塔羅、取名網站與 Chrome 擴充功能。']},
+ {g:'DevOps × AI',t:'部署與自動化',lead:'在耐特資訊建置的交付流程。',
+  how:['CI/CD 與源碼掃描：每次更新自動建置、掃描、測試。','AI Agent 自動化測試，推動團隊導入生成式 AI 開發方式。','Docker、Linux、WSL2、Nginx；個人作品用 GitHub Actions 部署。']}];
 const LV=l=>l===3?'熟練':l===2?'常用':'用過';
 const skillSpreads=()=>SKG.map((G,i)=>{const list=(SK||[]).filter(x=>x.g===G.g).sort((a,b)=>b.l-a.l);return{
   l:`<span class="no">${String(i+1).padStart(2,'0')} / ${String(SKG.length).padStart(2,'0')}</span><h3>${G.t}</h3><p class="tl lead">${G.lead}</p><ul class="sk">${list.map(x=>`<li class="l${x.l}"><b>${esc(x.n)}</b><i>${LV(x.l)}</i></li>`).join('')}</ul><span class="folio">${i*2+2}</span>`,
-  r:`<h4>怎麼做</h4><ol class="how">${G.how.map(h=>`<li>${h}</li>`).join('')}</ol><span class="folio">${i*2+3}</span>`}});
+  r:`<h4>做過的事</h4><ol class="how">${G.how.map(h=>`<li>${h}</li>`).join('')}</ol><span class="folio">${i*2+3}</span>`}});
 const pgno=(r,i,n)=>{const e=r.querySelector('.pgno');if(e)e.textContent=`${i+1} / ${n}`};
 
 /* 報紙：鏡頭在不規則版面間斜向移動 */
@@ -978,23 +978,24 @@ const AFTER={
    setTimeout(flip,700);f.onclick=flip},
 
  corkboard:r=>{r.querySelectorAll('.card').forEach((c,idx)=>{const go=async()=>{if(r._cc)return;r._cc=1;const e=EXP[idx],cr=c.getBoundingClientRect();
-     const W2=Math.min(innerWidth*.46,innerHeight*.6*818/561),H2=W2*561/818;
+     // 放大的是同一張被圖釘釘住的紙：直式、紙色與描邊和板上的一樣，從原位拿起來移到中央放大，不翻面、不換形狀
+     const AR=883/635,H2=Math.min(innerHeight*.84,innerWidth*.5*AR),W2=H2/AR;
      const cc=document.createElement('div');cc.className='ccard';cc.style.cssText=`left:${innerWidth/2-W2/2}px;top:${innerHeight/2-H2/2}px;width:${W2}px;height:${H2}px`;
-     cc.innerHTML=`<div class="face front"><img src="img/ui-indexcard.webp" alt=""></div><div class="face back"><img src="img/ui-indexcard.webp" alt=""><div class="tx"><small>${e.p}</small><b>${e.t}</b><span class="co">${e.c}</span><ul>${e.pts.map(p=>`<li>${p}</li>`).join('')}</ul></div></div>`;
+     cc.innerHTML=`<div class="face"><img src="img/ui-pinnote.webp" alt=""><div class="tx"><small>${e.p}</small><b>${e.t}</b><span class="co">${e.c}</span><ul>${e.pts.map(p=>`<li>${p}</li>`).join('')}</ul></div></div>`;
      const m=new DOMMatrix(getComputedStyle(c).transform),rot=Math.atan2(m.b,m.a)*180/Math.PI;
-     const t0=`translate(${cr.left+cr.width/2-innerWidth/2}px,${cr.top+cr.height/2-innerHeight/2}px) rotate(${rot-90}deg) scale(${c.offsetHeight/W2},${c.offsetWidth/H2})`;
-     cc.style.transform=t0+' rotateY(0deg)';cc.style.visibility='hidden';   // 先放在卡片原位、看不到，解碼好再出現，不會在中央閃一下
+     const t0=`translate(${cr.left+cr.width/2-innerWidth/2}px,${cr.top+cr.height/2-innerHeight/2}px) rotate(${rot}deg) scale(${c.offsetWidth/W2*1.12},${c.offsetHeight/H2*1.12})`;
+     cc.style.transform=t0;cc.style.visibility='hidden';
      document.body.appendChild(cc);await cc.querySelector('img').decode().catch(()=>{});cc.style.visibility='';c.classList.add('away');
-     const T=950,E='cubic-bezier(.4,.05,.25,1)';
-     cc.animate([{transform:t0+' rotateY(0deg)'},{transform:'translateY(-40px) rotate(-6deg) scale(.75) rotateY(90deg)',offset:.45},{transform:'rotateY(180deg)'}],{duration:T,easing:E,fill:'forwards'});
-     const back=()=>{cc.animate([{transform:'rotateY(180deg)'},{transform:t0+' rotateY(0deg)'}],{duration:650,easing:'cubic-bezier(.6,0,.4,1)',fill:'forwards'}).finished.then(()=>{cc.remove();c.classList.remove('away');r._cc=0})};
+     const T=800,E='cubic-bezier(.4,.05,.25,1)';
+     cc.animate([{transform:t0},{transform:`translateY(-24px) rotate(${rot*.4-1.5}deg) scale(.7)`,offset:.5},{transform:'rotate(-1deg)'}],{duration:T,easing:E,fill:'forwards'});
+     const back=()=>{cc.animate([{transform:'rotate(-1deg)'},{transform:t0}],{duration:600,easing:'cubic-bezier(.6,0,.4,1)',fill:'forwards'}).finished.then(()=>{cc.remove();c.classList.remove('away');r._cc=0})};
      setTimeout(()=>{const close=ev=>{removeEventListener('click',close,true);r._back=null;if(ev.target.closest&&ev.target.closest('.close'))return;ev.stopPropagation();back()};addEventListener('click',close,true);r._back=()=>{removeEventListener('click',close,true);r._back=null;back()}},T)};
    c.onclick=go;c.onkeydown=ev=>{if(ev.key==='Enter')go()}})},
  newspaper:r=>{r.querySelectorAll('.npctl button').forEach(b=>b.onclick=()=>npSet(r,+b.dataset.f));setTimeout(()=>npSet(r,0),900);addEventListener('resize',()=>current==='newspaper'&&npSet(r,npFocus))},
  openbook:r=>{},
  books:r=>{},
  typewriter:r=>{const qs=r.querySelector('#qs'),log=r.querySelector('#log');
-   const PICKQ=['你是誰？','最有成就感的專案是哪一個？','拿到模糊的需求，你會怎麼釐清？','你怎麼把 AI 用在開發上？','這個網站是怎麼做的？','怎麼聯絡你？'];
+   const PICKQ=['你是誰？','介紹一下醫療系統的專案。','你怎麼把 AI 用在開發上？','你做過哪些 CI/CD？','這個網站是怎麼做的？','怎麼聯絡你？'];
    const ready=()=>{if(!QA){setTimeout(ready,150);return}PICKQ.forEach(q=>{const b=document.createElement('button');b.type='button';b.className='strip';b.textContent=q;b.onclick=()=>ask(q);qs.appendChild(b)})};ready();
    let busy=null;
    function match(t){const s=t.toLowerCase().replace(/\s+/g,'');let best=null,sc=0;for(const it of QA.qa){if(it.q===t)return it;let v=0;for(const k of it.k){const kk=k.toLowerCase().replace(/\s+/g,'');if(!kk)continue;const hit=/^[a-z]{1,3}$/.test(kk)?new RegExp('(^|[^a-z])'+kk+'([^a-z]|$)').test(s):s.includes(kk);if(hit)v+=kk.length}if(v>sc){sc=v;best=it}}return best}
