@@ -241,19 +241,19 @@ const WORKS: WorkDef[] = [
       { kind: 'source', href: GH + 'webpet' },
     ],
     zh: {
-      title: '網頁寵物',
-      tagline: '一隻小動物在你瀏覽的網頁底部散步',
+      title: '點點生活',
+      tagline: '像素小動物住在你瀏覽的網頁上，從寶寶養到長大',
       summary:
-        '小橘貓、柴柴、馬來貘、卡皮巴拉四選一，每隻個性不同。點牠會跳起來冒出愛心，按住可以拖到別處，全螢幕看影片時會自己躲起來。（這個網站畫面下緣散步的馬來貘就是牠。）',
-      highlights: ['像素逐格動畫', '點擊互動與親密度', '拖曳、全螢幕時自動隱藏', '可調大小、指定網站不顯示'],
+        'Chrome 擴充功能。23 種像素動物會在網頁上散步、發呆、跳上圖片、追游標；按住搓揉、餵食、洗澡，從寶寶養到長大。家裡的動物會自己生產，還能釣魚、養魚缸、種田、挖寶、開小舖，加上番茄鐘和喝水提醒。（這個網站畫面下緣散步的馬來貘就是牠。）',
+      highlights: ['23 種動物、每種都有寶寶和成年的逐格像素動畫', '在網頁上照顧：搓揉、餵食、洗澡、拖曳', '牧場系統：種田、釣魚、魚缸、挖掘、工坊、點點小舖', '番茄鐘與提醒、成就圖鑑、存檔匯出匯入'],
       note: EXT_NOTE.zh,
     },
     en: {
-      title: 'WebPet',
-      tagline: 'A little pet strolling along the bottom of every page',
+      title: 'Dotdot Life',
+      tagline: 'Pixel pets that live on the pages you browse, from baby to grown-up',
       summary:
-        'Pick a ginger cat, a Shiba, a Malayan tapir or a capybara — each with its own personality. Click it and it hops with a heart, drag it somewhere else, and it hides by itself when you watch videos full screen. (The tapir strolling along the bottom of this site is one of them.)',
-      highlights: ['Frame-by-frame pixel animation', 'Click interactions and affection', 'Drag, auto-hide in full screen', 'Adjustable size, per-site hiding'],
+        'A Chrome extension. 23 pixel animals stroll, laze, hop onto images and chase your cursor on any web page; rub, feed and bathe them as they grow up. Animals at home produce goods, and you can fish, keep an aquarium, farm, dig for treasure and run a little shop, plus a Pomodoro timer and reminders. (The tapir strolling along the bottom of this site is one of them.)',
+      highlights: ['23 animals with frame-by-frame baby and adult pixel animation', 'Care on the page: rub, feed, bathe, drag', 'Farm life: crops, fishing, aquarium, mining, workshop, shop', 'Pomodoro and reminders, achievements, save export/import'],
       note: EXT_NOTE.en,
     },
   },

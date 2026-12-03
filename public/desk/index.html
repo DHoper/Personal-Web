@@ -459,7 +459,7 @@ const WORKS=[
  {t:'問名堂',en:'Wen Ming Tang',img:'img/w-wenmingtang.webp',tl:'廟口算命攤風格的姓名解讀',sum:'輸入姓名就能看名字解讀，也能替孩子取名。所有計算都在瀏覽器完成，想聽細說時才接 DeepSeek。',h:['姓名學規則引擎，有生辰時解讀更深入','取名模式：竹籤候選名、兩名對照','手繪風格素材，搭配音效與轉場'],tech:'JavaScript · Cloudflare Workers · DeepSeek',src:'https://github.com/DHoper/wenmingtang'},
  {t:'Vidscope',en:'Vidscope',img:'img/w-vidscope.webp',tl:'一個搜尋框，搜遍各平台的影片',sum:'把 YouTube、Vimeo、Internet Archive、Pexels 等來源的影片放在同一個地方搜尋、篩選、播放。',h:['每個平台是一個 adapter，新增來源只要寫一個檔案','GitHub Actions 每 3 小時自動爬取一次','擴充功能補上 YouTube 與全網即時搜尋'],tech:'JavaScript · GitHub Actions · Chrome Extension',src:'https://github.com/DHoper/vidscope'},
  {t:'投準',en:'JobFit',img:'img/w-jobfit.webp',tl:'在職缺頁按一下，看這份工作值不值得投',sum:'Chrome 擴充功能。對照你的經歷評估職缺，標出責任制、薪資面議、派遣等常見地雷。',h:['104 職缺頁自動出現評估按鈕','地雷偵測，碰到自訂底線直接建議跳過','AI 金鑰由 Cloudflare Worker 代管'],tech:'Chrome Extension · Cloudflare Workers · DeepSeek',src:'https://github.com/DHoper/jobfit'},
- {t:'網頁寵物',en:'WebPet',img:'img/w-webpet.webp',tl:'在網頁上散步的像素小動物',sum:'可以放進任何網站的網頁寵物，會在畫面上走動、休息、回應滑鼠。像素版裡的馬來貘就是牠。',h:['純前端，一行 script 就能放進網站','動作狀態機：走路、休息、被摸','像素風格角色'],tech:'JavaScript · Canvas',src:'https://github.com/DHoper/webpet'},
+ {t:'點點生活',en:'Dotdot Life',img:'img/w-webpet.webp',tl:'像素小動物住在你瀏覽的網頁上',sum:'Chrome 擴充功能。23 種像素動物在網頁上散步、發呆、追游標，按住搓揉、餵食、洗澡，從寶寶養到長大；還能釣魚、養魚缸、種田、挖寶、開小舖。像素版網站底下散步的馬來貘就是牠。',h:['23 種動物，寶寶和成年各有逐格動畫','在網頁上照顧：搓揉、餵食、洗澡、拖曳','種田、釣魚、魚缸、挖掘、工坊、小舖'],tech:'Chrome Extension · JavaScript · Pixel art',src:'https://github.com/DHoper/webpet'},
 ];
 let QA=null,SK=null,SP=null;
 fetch('qa.json').then(r=>r.json()).then(d=>QA=d);
