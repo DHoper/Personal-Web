@@ -15,7 +15,7 @@
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#1a1410;color:var(--ink);font:16px/1.6 'Noto Sans TC',sans-serif}
 button{font:inherit}
 @media (pointer:fine){html,body,*{cursor:none!important}#twq{cursor:text!important}}
-kbd{text-shadow:none;display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;margin-inline-end:8px;border-radius:5px;background:var(--paper);color:var(--ink);font:700 13px 'Courier Prime',monospace;box-shadow:0 2px 0 #b9ab92}
+kbd{text-shadow:none;display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;margin-inline-end:8px;border-radius:4px;background:rgba(18,12,8,.45);border:1px solid rgba(246,239,226,.55);color:#f6efe2;font:700 12.5px 'Courier Prime',monospace;box-sizing:border-box}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -39,7 +39,7 @@ body.ready #track{opacity:0;transition:opacity .6s .3s}
 #enter:focus-visible{outline:1px dashed var(--paper);outline-offset:4px}
 .keys{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;margin-top:30px;color:#d8c8ac;font-size:14px}
 .keys span{display:flex;align-items:center}
-.keys kbd{background:rgba(246,239,226,.9)}
+.keys kbd{background:rgba(18,12,8,.35)}
 .keys.tk{display:none}body.touch .keys.tk{display:flex}body.touch .keys.dk{display:none}
 #err{display:none;position:fixed;left:50%;top:20px;translate:-50% 0;background:#a3362c;color:#fff;padding:10px 18px;border-radius:8px;z-index:50}
 </style>
@@ -66,7 +66,7 @@ body.ready #track{opacity:0;transition:opacity .6s .3s}
 #sitHint.on{opacity:.85}
 #toast{position:fixed;left:50%;top:22px;translate:-50% -10px;padding:8px 18px;border-radius:99px;background:rgba(246,239,226,.94);color:var(--ink);font-weight:500;opacity:0;transition:opacity .3s,translate .3s;pointer-events:none;z-index:30;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 #toast.on{opacity:1;translate:-50% 0}
-#say{position:fixed;left:50%;bottom:64px;translate:-50% 8px;max-width:min(720px,86vw);text-align:center;color:#fbf3e4;font:500 19px/1.6 'Noto Serif TC',serif;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 6px rgba(0,0,0,.35);opacity:0;transition:opacity .5s,translate .5s;pointer-events:none;z-index:8}
+#say{position:fixed;left:50%;width:max-content;bottom:64px;translate:-50% 8px;max-width:min(720px,86vw);text-align:center;color:#fbf3e4;font:500 19px/1.6 'Noto Serif TC',serif;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 6px rgba(0,0,0,.35);opacity:0;transition:opacity .5s,translate .5s;pointer-events:none;z-index:8}
 #say.on{opacity:1;translate:-50% 0}
 body[data-state=focus] #say,body[data-state=inspect] #say{bottom:auto;top:24px}
 body.touch #cross,body.touch #prompt,body.touch #sitHint{display:none}
@@ -105,7 +105,7 @@ body.touch[data-state=inspect] #mExit,body.touch[data-state=focus] #mExit,body.t
 /* 遊戲式按鍵提示：沒有底色的文字＋鍵帽 */
 .k{display:inline-flex;align-items:center;gap:0;color:#fbf3e4;text-decoration:none;font:500 15px 'Noto Sans TC';text-shadow:0 1px 2px rgba(0,0,0,.8);;opacity:.86;transition:opacity .15s}
 .k:hover,.k:focus-visible{opacity:1;outline:none}
-.k:hover kbd,.k:focus-visible kbd{background:#fff}
+.k:hover kbd,.k:focus-visible kbd{border-color:#fff;background:rgba(18,12,8,.6)}
 #act{position:fixed;right:calc(28px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));display:flex;gap:22px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:9}
 #act.on{opacity:1;pointer-events:auto}
 #hint{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;gap:22px;color:#efe4d2;font-size:14px;text-shadow:0 1px 3px #000;opacity:0;transition:opacity .6s;pointer-events:none;z-index:7;white-space:nowrap}
@@ -144,48 +144,91 @@ body.touch #twgo::after{content:' ›'}
 <div id="tw"><div class="wrap"><div id="twlist"></div><form id="twform"><input id="twq" placeholder="或自己打一個問題…" autocomplete="off" maxlength="60" enterkeyhint="send"><span class="k" id="twgo"><kbd>Enter</kbd>問</span><span class="k" id="twlook" role="button" tabindex="0"><kbd>⟲</kbd>拿起來看</span><span class="k"><kbd>Esc</kbd>起身</span></form></div><div id="twa"></div></div>
 
 <style>
-/* 暫停選單：遊戲式文字選單 */
-#pause{place-items:center start;background:linear-gradient(90deg,rgba(14,9,6,.9),rgba(14,9,6,.55) 60%,rgba(14,9,6,.25));z-index:20;padding-left:clamp(28px,8vw,120px);color:#f3e8d6}
-#pause .in{width:min(760px,88vw);max-height:92vh;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 48px}
-#pause h2{grid-column:1/-1;margin:0;font:900 44px 'Noto Serif TC',serif;letter-spacing:.04em}
-#pause h3{margin:0 0 10px;font:600 13px 'Noto Sans TC';color:#bfae92;letter-spacing:.12em}
-#pResume{grid-column:1/-1;justify-self:start;padding:6px 0;border:0;background:none;color:#fff;font:700 22px 'Noto Serif TC',serif;}
-#pResume::before,#quick button::before{content:"▸ ";opacity:0;transition:opacity .15s}
-#pResume:hover::before,#quick button:hover::before,#pResume:focus-visible::before,#quick button:focus-visible::before{opacity:1}
-#quick{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
-#quick button{padding:3px 0;border:0;background:none;color:#f3e8d6;font:500 17px 'Noto Serif TC',serif;;opacity:.82}
-#quick button:hover,#quick button:focus-visible{opacity:1;outline:none}
-#pResume:focus-visible{outline:none}
-.set label{display:grid;grid-template-columns:6em 1fr;align-items:center;gap:12px;font-size:14px;margin:8px 0}
-.set label.chk{grid-template-columns:auto 1fr}
-.set input[type=range]{width:100%;accent-color:#d8b27a}
-.set input[type=checkbox]{width:18px;height:18px;accent-color:#d8b27a}
-.links{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:26px;font-size:14px}
-.links a{color:#f3e8d6;text-decoration:none;border-bottom:1px solid rgba(243,232,214,.4)}
-.links a:hover{border-bottom-color:#fff}
-.ctl{font-size:14px;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
-@media(max-width:640px){#pause{padding:calc(20px + env(safe-area-inset-top)) 22px calc(20px + env(safe-area-inset-bottom));place-items:start}#pause .in{grid-template-columns:1fr;gap:20px;max-height:none}#pause h2{font-size:34px}}
-#pause{overflow:auto}
-body.touch .ctlBox{display:none}
+/* 暫停選單：左邊選項，右邊內容 */
+#pause{place-items:center;background:linear-gradient(90deg,rgba(12,8,5,.94) 0,rgba(12,8,5,.86) 46%,rgba(12,8,5,.7));-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);z-index:20;color:#f3e8d6;overflow:hidden}
+#pause .in{width:min(900px,calc(100vw - 64px));height:min(560px,calc(100vh - 64px));display:grid;grid-template-columns:220px 1fr;grid-template-rows:auto 1fr auto;column-gap:56px}
+#pause h2{grid-column:1;margin:0 0 26px;font:900 40px/1 'Noto Serif TC',serif;letter-spacing:.06em}
+#pnav{grid-column:1;grid-row:2;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+#pnav button{position:relative;padding:7px 0 7px 18px;border:0;background:none;color:#f3e8d6;font:500 19px 'Noto Serif TC',serif;opacity:.6;transition:opacity .15s;text-align:left}
+#pnav button::before{content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#e8c48a;opacity:0;transition:opacity .15s}
+#pnav button:hover,#pnav button:focus-visible{opacity:.95;outline:none}
+#pnav button.on{opacity:1}#pnav button.on::before{opacity:1}
+#pnav #pResume{font-weight:700;color:#fff;opacity:1;margin-bottom:14px}
+#pnav #pResume::before{opacity:0}#pnav #pResume:hover::before,#pnav #pResume:focus-visible::before{opacity:1}
+#pbody{grid-column:2;grid-row:1/3;min-height:0;overflow:auto;padding:6px 8px 6px 34px;border-left:1px solid rgba(243,232,214,.12)}
+#pbody section{display:none}#pbody section.on{display:block;animation:pin .2s ease-out}
+@keyframes pin{from{opacity:0;transform:translateX(6px)}}
+#pause h3{margin:0 0 18px;font:600 12px 'Noto Sans TC';color:#a8977b;letter-spacing:.18em}
+#pause h3.sub{margin-top:34px}
+#quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 24px}
+#quick button{padding:9px 0;border:0;border-bottom:1px solid rgba(243,232,214,.08);background:none;color:#f3e8d6;font:500 17px 'Noto Serif TC',serif;opacity:.85;text-align:left}
+#quick button:hover,#quick button:focus-visible{opacity:1;color:#fff;border-bottom-color:rgba(232,196,138,.6);outline:none}
+.row{display:grid;grid-template-columns:7.5em 1fr 3em;align-items:center;gap:16px;font-size:15px;margin:0 0 18px;max-width:460px}
+.row output{font:12px 'Courier Prime',monospace;color:#a8977b;text-align:right}
+.row.chk{grid-template-columns:7.5em auto;cursor:pointer}
+#pause input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0;cursor:pointer}
+#pause input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,#d8b27a var(--p,50%),rgba(243,232,214,.18) var(--p,50%))}
+#pause input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:rgba(243,232,214,.18)}
+#pause input[type=range]::-moz-range-progress{height:3px;border-radius:3px;background:#d8b27a}
+#pause input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5.5px;border-radius:50%;background:#f6efe2;box-shadow:0 0 0 3px rgba(216,178,122,.35)}
+#pause input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#f6efe2;box-shadow:0 0 0 3px rgba(216,178,122,.35)}
+#pause input[type=range]:focus-visible{outline:none}#pause input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(232,196,138,.7)}
+#pause input[type=checkbox]{-webkit-appearance:none;appearance:none;width:38px;height:20px;margin:0;border-radius:20px;background:rgba(243,232,214,.18);position:relative;cursor:pointer;transition:background .2s}
+#pause input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#f6efe2;transition:transform .2s}
+#pause input[type=checkbox]:checked{background:#c79c5e}#pause input[type=checkbox]:checked::after{transform:translateX(18px)}
+#pause input[type=checkbox]:focus-visible{outline:2px solid rgba(232,196,138,.7);outline-offset:2px}
+.ctl{font-size:15px;display:grid;grid-template-columns:auto 1fr;gap:14px 16px;align-items:center}
+.ctl kbd{justify-self:start}
+.links{grid-column:1/-1;grid-row:3;display:flex;flex-wrap:wrap;gap:8px 26px;font-size:13px;padding-top:22px}
+.links a{color:#bfae92;text-decoration:none}
+.links a:hover,.links a:focus-visible{color:#fff;outline:none}
+#pause ::-webkit-scrollbar{width:6px;height:6px}#pause ::-webkit-scrollbar-thumb{background:rgba(243,232,214,.22);border-radius:6px}#pause ::-webkit-scrollbar-track{background:transparent}
+#pause *{scrollbar-width:thin;scrollbar-color:rgba(243,232,214,.22) transparent}
+body.touch #pnav [data-p=ctl]{display:none}
+@media(max-width:700px){#pause{place-items:stretch;background:rgba(12,8,5,.9)}
+ #pause .in{width:auto;height:auto;padding:calc(18px + env(safe-area-inset-top)) 22px calc(18px + env(safe-area-inset-bottom));grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto;column-gap:0;min-height:0;max-height:100%}
+ #pause h2{font-size:30px;margin:6px 0 16px}
+ #pnav{grid-row:2;flex-direction:row;flex-wrap:wrap;gap:4px 20px;align-items:center;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(243,232,214,.12)}
+ #pnav button{padding:6px 0;font-size:17px}#pnav button::before{display:none}
+ #pnav button.on{border-bottom:2px solid #e8c48a}
+ #pnav #pResume{margin:0 0 0 auto;order:9;font-size:16px}
+ #pbody{grid-column:1;grid-row:3;padding:4px 0;border:0}
+ .links{grid-row:4;padding-top:14px}
+ .row{grid-template-columns:6.5em 1fr 2.6em;gap:12px}
+}
+@media(max-height:520px) and (min-width:701px){#pause h2{font-size:30px;margin-bottom:14px}#pnav button{padding:4px 0 4px 18px;font-size:17px}}
 </style>
 <div id="pause" class="ov"><div class="in">
   <h2>暫停</h2>
-  <button id="pResume">回到房間</button>
-  <div><h3>直接去看</h3><div id="quick"></div></div>
-  <div class="ctlBox"><h3>操作</h3><div class="ctl"><kbd>WASD</kbd><span>走動，C 蹲低</span><kbd>E</kbd><span>互動、放回去，左鍵也可以</span><kbd>拖曳</kbd><span>拿起來時轉動物品</span><kbd>點一下</kbd><span>翻頁、翻面</span><kbd>Esc</kbd><span>離開或打開這個選單</span></div></div>
-  <div class="set"><h3>設定</h3>
-    <label>滑鼠靈敏度<input id="sSens" type="range" min=".3" max="2.5" step=".05"></label>
-    <label>視野<input id="sFov" type="range" min="55" max="90" step="1"></label>
-    <label class="chk"><input id="sInv" type="checkbox">反轉上下視角</label>
-    <label class="chk"><input id="sShadow" type="checkbox">高品質陰影</label>
-  </div>
-  <div class="set"><h3>聲音</h3>
-    <label>主音量<input id="sMaster" type="range" min="0" max="1" step=".05"></label>
-    <label>收音機<input id="sMusic" type="range" min="0" max="1" step=".05"></label>
-    <label>音效<input id="sSfx" type="range" min="0" max="1" step=".05"></label>
+  <nav id="pnav"><button id="pResume">回到房間</button><button data-p="go" class="on">直接去看</button><button data-p="set">設定</button><button data-p="snd">聲音</button><button data-p="ctl">操作</button></nav>
+  <div id="pbody">
+    <section data-p="go" class="on"><div id="quick"></div></section>
+    <section data-p="set">
+      <label class="row">滑鼠靈敏度<input id="sSens" type="range" min=".3" max="2.5" step=".05"><output></output></label>
+      <label class="row">視野<input id="sFov" type="range" min="55" max="90" step="1"><output></output></label>
+      <label class="row chk">反轉上下視角<input id="sInv" type="checkbox"></label>
+      <label class="row chk">高品質陰影<input id="sShadow" type="checkbox"></label>
+    </section>
+    <section data-p="snd">
+      <label class="row">主音量<input id="sMaster" type="range" min="0" max="1" step=".05"><output></output></label>
+      <label class="row">收音機<input id="sMusic" type="range" min="0" max="1" step=".05"><output></output></label>
+      <label class="row">音效<input id="sSfx" type="range" min="0" max="1" step=".05"><output></output></label>
+    </section>
+    <section data-p="ctl"><div class="ctl"><kbd>W A S D</kbd><span>走動</span><kbd>C</kbd><span>蹲低</span><kbd>E</kbd><span>互動、放回去，左鍵也可以</span><kbd>拖曳</kbd><span>拿起來時轉動物品</span><kbd>點一下</kbd><span>翻頁、翻面</span><kbd>Esc</kbd><span>離開或打開這個選單</span></div></section>
   </div>
   <div class="links"><a href="https://dhoper.github.io/Personal-Web/" target="_blank" rel="noopener">像素版網站 ↗</a><a href="https://dhoper.github.io/Personal-Web/desk/" target="_blank" rel="noopener">手繪 2D 工作桌 ↗</a><a href="https://github.com/DHoper" target="_blank" rel="noopener">GitHub ↗</a></div>
 </div></div>
+<script>
+(function(){
+  const nav=document.getElementById('pnav'),body=document.getElementById('pbody');
+  nav.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;nav.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));body.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.dataset.p===b.dataset.p));body.scrollTop=0;});
+  const fmt={sSens:v=>(+v).toFixed(2),sFov:v=>v+'°'};
+  function paint(r){const p=(r.value-r.min)/(r.max-r.min)*100;r.style.setProperty('--p',p+'%');const o=r.nextElementSibling;if(o&&o.tagName==='OUTPUT')o.textContent=fmt[r.id]?fmt[r.id](r.value):Math.round(r.value*100);}
+  const rs=[...document.querySelectorAll('#pause input[type=range]')];
+  rs.forEach(r=>r.addEventListener('input',()=>paint(r)));
+  new MutationObserver(()=>{if(document.getElementById('pause').classList.contains('on'))rs.forEach(paint);}).observe(document.getElementById('pause'),{attributes:true,attributeFilter:['class']});
+})();
+</script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
