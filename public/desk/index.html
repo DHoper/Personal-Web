@@ -16,7 +16,7 @@
 :root{--ink:#2a2622;--muted:#6b6257;--red:#a3362c}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);font-family:'Noto Sans TC',sans-serif}
-button{font:inherit;color:inherit;border:0;padding:0;cursor:url(img/cur-hand.png) 1 3,pointer;background:none}
+button{font:inherit;color:inherit;border:0;padding:0;cursor:pointer;background:none}
 a{color:var(--red)}
 :focus-visible{outline:2px dashed #a3362c;outline-offset:3px}
 img{display:block}
@@ -99,7 +99,7 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 #pop .note .sh{position:absolute;inset:0;transform-origin:50% 8%}
 #pop .note .sh:first-child{transform:translate(3px,4px) rotate(1.5deg)}
 #pop .note .cnt{position:absolute;right:6%;bottom:-9%;font:700 13px 'Courier Prime';color:#f3e9d4;text-shadow:0 1px 3px #000}
-#pop .note{cursor:url(img/cur-hand.png) 1 3,pointer}
+#pop .note{cursor:pointer}
 #pop .note .t{position:absolute;left:13%;top:20%;width:72%;font:700 clamp(18px,2.6vh,26px)/1.6 'LXGW WenKai TC';color:#3a2f1e;transform:rotate(-2deg)}
 #pop .note .t small{display:block;margin-top:.6em;font-size:.6em;color:#8a6a3a}
 #pop .album{width:min(400px,46vh);aspect-ratio:520/841}
@@ -131,7 +131,7 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .pb.closed .face.b .tex{display:none}
 .pb.closed .pbin>.pg{visibility:hidden}
 .pb .pg{position:absolute;overflow:hidden}
-.pbin>.pg{cursor:url(img/cur-hand.png) 1 3,pointer}
+.pbin>.pg{cursor:pointer}
 .pb .leaf{position:absolute;top:0;height:100%;transform-origin:0 50%;transform-style:preserve-3d;visibility:hidden;pointer-events:none;z-index:3}
 .pb .leaf.on{visibility:visible}
 .pb .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
@@ -159,7 +159,7 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .nbk .L .pn{left:9.95cqw}.nbk .R .pn{right:2cqw}
 
 /* ── 相框：關於我 ── */
-.fr{perspective:1600px;cursor:url(img/cur-hand.png) 1 3,pointer}
+.fr{perspective:1600px;cursor:pointer}
 .fr .in{position:relative;width:min(420px,40vw);aspect-ratio:361/499;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.5,.1,.3,1)}
 .fr.flip .in{transform:rotateY(180deg)}
 .fr .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
@@ -174,7 +174,7 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 /* ── 軟木板：經歷 ── */
 .cw{width:min(1180px,95vw);overflow:hidden;aspect-ratio:1101/428}
 .cork{transform-origin:0 0;transition:transform .9s cubic-bezier(.65,.02,.2,1)}
-.cork .card{position:absolute;cursor:url(img/cur-hand.png) 1 3,pointer;font-family:'LXGW WenKai TC',serif;color:#2a2622;padding:2.2% 1.3% 0;overflow:hidden}
+.cork .card{position:absolute;cursor:pointer;font-family:'LXGW WenKai TC',serif;color:#2a2622;padding:2.2% 1.3% 0;overflow:hidden}
 .cork .card small{display:block;font-size:.74vw;color:var(--muted)}
 .cork .card b{display:block;font-size:1.04vw;line-height:1.3;margin:.25em 0}
 .cork .card .co{display:block;font-size:.92vw;color:#6b4a2a}
@@ -324,7 +324,7 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 .pc .pci{position:absolute;inset:0;transform-style:preserve-3d}
 .pc .pcb,.pc .pcf{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .pc .pcf{transform:rotateY(180deg)}
-.ev.s3 .pc{cursor:url(img/cur-hand.png) 1 3,pointer}
+.ev.s3 .pc{cursor:pointer}
 .pc img.bg{width:100%;height:100%;filter:drop-shadow(0 14px 16px rgba(0,0,0,.45))}
 .pc .msg{position:absolute;left:6%;top:9%;width:38%;font:400 clamp(9px,.82vw,12px)/1.7 'LXGW WenKai TC'}
 .pc .msg p{margin:.5em 0 0}.pc .msg .sg{margin-top:1.4em}
@@ -344,8 +344,8 @@ body.lensing,body.lensing #scene,body.lensing #scene *{cursor:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
 
 /* 章節裡的滑鼠：手繪鉛筆；可以點的地方換成老印刷品裡的指示手 ☞ */
-body,body.open,body.busy,#scene,#reader,#pop,.chnav,.ccard{cursor:url(img/cur-pencil.png) 1 1,auto}
-#reader a,#reader button,#pop a,#pop button,.chnav button,#reader .pg,#reader .spn,#reader .card,#reader .fr,#reader .ev.s3 .pc,#reader .npctl button,#reader .qs button{cursor:url(img/cur-hand.png) 1 3,pointer}
+body,body.open,body.busy,#scene,#reader,#pop,.chnav,.ccard{cursor:auto}
+#reader a,#reader button,#pop a,#pop button,.chnav button,#reader .pg,#reader .spn,#reader .card,#reader .fr,#reader .ev.s3 .pc,#reader .npctl button,#reader .qs button{cursor:pointer}
 #reader input,#reader textarea{cursor:text}
 /* 不要讓瀏覽器把圖片當成可以拖曳的東西（點的時候會閃出半透明的圖） */
 img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
@@ -410,6 +410,17 @@ img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 /* 視窗比畫面扁或窄時，四周補上模糊的桌面，不會露出黑邊 */
 body::before{content:"";position:fixed;inset:-40px;z-index:-1;background:url(img/base.webp) center/cover;filter:blur(18px) brightness(.72) saturate(.9)}
 body.lamp::before{background-image:url(img/base-night.webp)}
+
+/* 游標：小圓點＋細圓環。可以點的地方圓環放大，按下時收小；放大鏡模式時藏起來 */
+@media (pointer:fine){html,body,*{cursor:none!important}input,textarea{cursor:text!important}}
+#cur{position:fixed;left:0;top:0;pointer-events:none;z-index:9999;display:none}
+@media (pointer:fine){#cur{display:block}}
+#cur .dot,#cur .ring{position:fixed;left:0;top:0;border-radius:50%;transform:translate(-99px,-99px);will-change:transform}
+#cur .dot{width:6px;height:6px;margin:-3px 0 0 -3px;background:#fbf3e4;box-shadow:0 0 0 1.5px rgba(42,38,34,.7)}
+#cur .ring{width:26px;height:26px;margin:-13px 0 0 -13px;border:1.5px solid rgba(42,38,34,.55);box-shadow:0 0 0 1px rgba(251,243,228,.5);opacity:0;transition:width .18s,height .18s,margin .18s,background .18s,opacity .2s}
+#cur.hot .ring{width:40px;height:40px;margin:-20px 0 0 -20px;opacity:1}
+#cur.down .ring{width:18px;height:18px;margin:-9px 0 0 -9px;background:rgba(42,38,34,.12);opacity:1}
+body.lensing #cur{display:none}
 </style>
 </head>
 <body>
@@ -1030,6 +1041,18 @@ const AFTER={
    r.querySelector('.copy').onclick=async e=>{try{await navigator.clipboard.writeText('gxgemini777@gmail.com');e.target.textContent='已複製'}catch{e.target.textContent='請手動複製'}}},
 };
 AFTER.keys=(e,d)=>{if((current==='openbook'||current==='notebook')&&BOOK){BOOK.turn(d);return true}if(current==='books'){const r=reader;if(r._skb&&r.querySelector('.skbook.on')){r._skb.turn(d);return true}}if(current==='newspaper'){const n=npFocus+d;if(n>=-1&&n<PROJ.length){npSet(reader,n);return true}}return false};
+}
+</script>
+<div id="cur"><div class="ring"></div><div class="dot"></div></div>
+<script>
+{
+  const el=document.getElementById('cur'),dot=el.querySelector('.dot'),ring=el.querySelector('.ring');
+  const HOT='a,button,[role=button],#pop .note,.pbin>.pg,.fr,.cork .card,.ev.s3 .pc,#reader .spn,#reader .card';
+  let x=-99,y=-99,rx=x,ry=y,hot=false;
+  addEventListener('mousemove',e=>{x=e.clientX;y=e.clientY;if(rx<-50){rx=x;ry=y}hot=!!(e.target.closest&&e.target.closest(HOT))||document.body.style.cursor==='pointer'});
+  addEventListener('mousedown',()=>el.classList.add('down'));addEventListener('mouseup',()=>el.classList.remove('down'));
+  document.addEventListener('mouseleave',()=>{x=y=rx=ry=-99});
+  (function loop(){rx+=(x-rx)*.35;ry+=(y-ry)*.35;dot.style.transform=`translate(${x}px,${y}px)`;ring.style.transform=`translate(${rx}px,${ry}px)`;el.classList.toggle('hot',hot);requestAnimationFrame(loop)})();
 }
 </script>
 </body>
