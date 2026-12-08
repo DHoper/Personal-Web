@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Koros Studio 3D</title>
+<meta name="claude:search" content="A first-person 3D walk-through portfolio that also works on phones: a small watercolor-style study room with a desk under a window, a typewriter that types out pre-written answers, a laptop with a pixel desktop, books you pick up one by one, a corkboard of work history, a sleeping tapir and a jazz radio. Move with WASD and the mouse, press E to pick things up, turn them around and read them. Similar to cozy first-person exploration games and 3D room portfolios.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&family=Noto+Sans+TC:wght@400;500;700&family=LXGW+WenKai+TC:wght@400;700&family=Courier+Prime:wght@400;700&display=swap">
+<style>
+/* VOICE cozy, quiet, a real room you walk into; IDEA Koros' watercolor desk, now a first-person game;
+   PICTURE the 3D room fills the screen; COLOUR cream paper, walnut, ink red, lamp amber; TYPE Noto Serif TC + Noto Sans TC, WenKai for handwriting;
+   LAYOUT full-bleed canvas, only in-game key prompts and subtitles over it */
+:root{--paper:#f6efe2;--ink:#2a2622;--muted:#6b6257;--red:#a3362c;--wood:#3a2a1e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#1a1410;color:var(--ink);font:16px/1.6 'Noto Sans TC',sans-serif}
+button{font:inherit}
+@media (pointer:fine){html,body,*{cursor:none!important}#twq{cursor:text!important}}
+kbd{text-shadow:none;display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;margin-inline-end:8px;border-radius:5px;background:var(--paper);color:var(--ink);font:700 13px 'Courier Prime',monospace;box-shadow:0 2px 0 #b9ab92}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-state="title">
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-user-select:none;user-select:none}
+.ov{position:fixed;inset:0;display:none}
+.ov.on{display:grid}
+/* 標題畫面 */
+#title{place-items:center;background:radial-gradient(ellipse at 50% 40%,rgba(40,28,18,.55),rgba(16,11,8,.92));color:var(--paper);z-index:20}
+#title .in{width:min(560px,calc(100vw - 40px));text-align:center}
+#title h1{margin:0;font:900 clamp(30px,min(7vw,calc((100vw - 48px) / 6.6)),64px)/1.05 'Noto Serif TC',serif;letter-spacing:.02em;white-space:nowrap}
+#title .sub span{display:inline-block}
+body.ready #track{opacity:0;transition:opacity .6s .3s}
+#title .sub{margin:14px 0 30px;color:#d8c8ac;font-size:17px}
+#track{height:4px;background:rgba(246,239,226,.18);border-radius:4px;overflow:hidden;margin:0 auto 26px;width:70%}
+#bar{height:100%;width:0;background:var(--paper);transition:width .3s}
+#enter{padding:10px 18px;border:0;background:none;color:var(--paper);font:500 20px 'Noto Serif TC',serif;letter-spacing:.12em;min-height:48px;animation:breathe 2.4s ease-in-out infinite}
+#enter:disabled{opacity:.5;cursor:default;animation:none}
+@keyframes breathe{50%{opacity:.45}}
+#enter:focus-visible{outline:1px dashed var(--paper);outline-offset:4px}
+.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;margin-top:30px;color:#d8c8ac;font-size:14px}
+.keys span{display:flex;align-items:center}
+.keys kbd{background:rgba(246,239,226,.9)}
+.keys.tk{display:none}body.touch .keys.tk{display:flex}body.touch .keys.dk{display:none}
+#err{display:none;position:fixed;left:50%;top:20px;translate:-50% 0;background:#a3362c;color:#fff;padding:10px 18px;border-radius:8px;z-index:50}
+</style>
+<canvas id="c"></canvas>
+<div id="title" class="ov on"><div class="in">
+  <h1>Koros Studio</h1>
+  <div class="sub"><span>林廷一的工作室。</span><span>走進來，桌上的東西都可以拿起來看。</span></div>
+  <div id="track"><div id="bar"></div></div>
+  <button id="enter" disabled>整理房間中…</button>
+  <div class="keys tk"><span><kbd>點地板</kbd>走過去</span><span><kbd>拖曳</kbd>看</span><span><kbd>點東西</kbd>拿起來</span><span><kbd>雙指</kbd>遠近</span></div>
+  <div class="keys dk"><span><kbd>W A S D</kbd>走動</span><span><kbd>滑鼠</kbd>看</span><span><kbd>E</kbd>互動</span><span><kbd>C</kbd>蹲低</span><span><kbd>Esc</kbd>選單</span></div>
+</div></div>
+<div id="err"></div>
+
+<style>
+/* 遊戲中 HUD */
+#hud{pointer-events:none;place-items:center;z-index:5}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,250,240,.85);box-shadow:0 0 0 1.5px rgba(0,0,0,.35);transition:width .15s,height .15s,margin .15s,background .15s}
+#cross.hot{width:14px;height:14px;margin:-7px 0 0 -7px;background:rgba(255,250,240,.25);box-shadow:0 0 0 2px rgba(255,250,240,.9)}
+#prompt{position:fixed;left:50%;top:calc(50% + 34px);translate:-50% 0;display:flex;align-items:center;gap:2px;padding:7px 14px 7px 8px;border-radius:99px;background:rgba(26,18,12,.62);color:var(--paper);font-weight:500;font-size:15px;opacity:0;transition:opacity .15s;white-space:nowrap;backdrop-filter:blur(4px)}
+#prompt.on{opacity:1}
+#prompt span{margin-inline-start:10px;color:#cdbb9c;font-size:13px}
+#sitHint{position:fixed;left:50%;bottom:22px;translate:-50% 0;color:#e9dcc6;font-size:13px;opacity:0;transition:opacity .3s;display:flex;align-items:center;text-shadow:0 1px 3px #000}
+#sitHint.on{opacity:.85}
+#toast{position:fixed;left:50%;top:22px;translate:-50% -10px;padding:8px 18px;border-radius:99px;background:rgba(246,239,226,.94);color:var(--ink);font-weight:500;opacity:0;transition:opacity .3s,translate .3s;pointer-events:none;z-index:30;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+#toast.on{opacity:1;translate:-50% 0}
+#say{position:fixed;left:50%;bottom:64px;translate:-50% 8px;max-width:min(720px,86vw);text-align:center;color:#fbf3e4;font:500 19px/1.6 'Noto Serif TC',serif;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 6px rgba(0,0,0,.35);opacity:0;transition:opacity .5s,translate .5s;pointer-events:none;z-index:8}
+#say.on{opacity:1;translate:-50% 0}
+body[data-state=focus] #say,body[data-state=inspect] #say{bottom:auto;top:24px}
+body.touch #cross,body.touch #prompt,body.touch #sitHint{display:none}
+#say{bottom:calc(64px + env(safe-area-inset-bottom))}
+.mI{position:fixed;top:calc(14px + env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(251,243,228,.7);background:rgba(20,13,8,.28);color:#fbf3e4;font:400 20px/1 'Noto Sans TC';display:none;place-items:center;z-index:12;text-shadow:0 1px 2px #000;backdrop-filter:blur(3px);padding:0}
+#mExit{left:calc(14px + env(safe-area-inset-left))}
+#mMenu{right:calc(14px + env(safe-area-inset-right))}
+body.touch #act{right:calc(14px + env(safe-area-inset-right));bottom:auto;top:calc(70px + env(safe-area-inset-top));flex-direction:column;align-items:flex-end;gap:12px}
+body.touch[data-state=inspect] #mExit,body.touch[data-state=focus] #mExit,body.touch[data-state=card] #mExit,body.touch[data-state=play] #mMenu{display:grid}
+@media (max-width:700px){#say{font-size:16px;max-width:90vw}#hint{gap:14px;font-size:12.5px}#hint kbd{min-width:20px;height:20px;font-size:11px;padding:0 4px;margin-inline-end:5px}#act{right:calc(14px + env(safe-area-inset-right));left:auto;translate:none;bottom:auto;top:calc(70px + env(safe-area-inset-top));flex-direction:column;align-items:flex-end;gap:12px}#title .sub{font-size:15px;line-height:1.7}body.touch .keys.tk{display:grid;grid-template-columns:auto auto;gap:14px 28px;justify-content:center;margin-top:24px}body.touch .keys.tk span{justify-content:flex-start}}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(20,12,6,.38));z-index:2}
+#resume{place-items:end center;padding-bottom:16vh;pointer-events:none;z-index:6}
+#resume button{pointer-events:auto;padding:10px 18px;border:0;background:none;color:#fbf3e4;font:500 18px 'Noto Serif TC',serif;letter-spacing:.1em;text-shadow:0 1px 2px rgba(0,0,0,.8);min-height:44px;animation:breathe 2.4s ease-in-out infinite}
+</style>
+<div id="vig"></div>
+<div id="hud" class="ov"><div id="cross"></div><div id="prompt"></div><div id="sitHint"><kbd>空白鍵</kbd>起身</div></div>
+<div id="resume" class="ov"><button>點一下繼續</button></div>
+<div id="toast"></div>
+<button class="mI" id="mExit" aria-label="離開">✕</button>
+<button class="mI" id="mMenu" aria-label="選單">☰</button>
+<style>
+/* 游標：和準星同一套的小圓點＋細圓環 */
+#cur{position:fixed;left:0;top:0;pointer-events:none;z-index:100;display:none}
+@media (pointer:fine){#cur{display:block}}
+#cur .dot,#cur .ring{position:fixed;left:0;top:0;transform:translate(-99px,-99px);border-radius:50%;will-change:transform}
+#cur .dot{width:6px;height:6px;margin:-3px 0 0 -3px;background:#fbf3e4;box-shadow:0 0 0 1.5px rgba(20,12,6,.55)}
+#cur .ring{width:26px;height:26px;margin:-13px 0 0 -13px;border:1.5px solid rgba(251,243,228,.75);box-shadow:0 0 0 1px rgba(20,12,6,.25),inset 0 0 0 1px rgba(20,12,6,.15);transition:width .18s,height .18s,margin .18s,border-color .18s,background .18s,opacity .2s;opacity:.0}
+#cur.hot .ring{width:40px;height:40px;margin:-20px 0 0 -20px;border-color:#fbf3e4;opacity:1}
+#cur.down .ring{width:18px;height:18px;margin:-9px 0 0 -9px;background:rgba(251,243,228,.18);opacity:1}
+#cur.hide{display:none}
+</style>
+<div id="cur"><div class="ring"></div><div class="dot"></div></div>
+<div id="say" aria-live="polite"></div>
+
+<style>
+/* 遊戲式按鍵提示：沒有底色的文字＋鍵帽 */
+.k{display:inline-flex;align-items:center;gap:0;color:#fbf3e4;text-decoration:none;font:500 15px 'Noto Sans TC';text-shadow:0 1px 2px rgba(0,0,0,.8);;opacity:.86;transition:opacity .15s}
+.k:hover,.k:focus-visible{opacity:1;outline:none}
+.k:hover kbd,.k:focus-visible kbd{background:#fff}
+#act{position:fixed;right:calc(28px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));display:flex;gap:22px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:9}
+#act.on{opacity:1;pointer-events:auto}
+#hint{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;gap:22px;color:#efe4d2;font-size:14px;text-shadow:0 1px 3px #000;opacity:0;transition:opacity .6s;pointer-events:none;z-index:7;white-space:nowrap}
+#hint.on{opacity:.9}
+#hint span{display:flex;align-items:center}
+body[data-state=play] #hint{bottom:28px}
+body.touch[data-state=focus] #say,body.touch[data-state=inspect] #say{top:calc(20px + env(safe-area-inset-top));max-width:calc(100vw - 132px);font:500 15px/1.6 "Noto Sans TC",sans-serif}
+#say{text-wrap:balance}
+</style>
+<div id="act"></div>
+<div id="hint"></div>
+
+<style>
+/* 打字機問答：像一張放在打字機旁的問題清單 */
+#tw{position:fixed;left:0;right:0;bottom:0;display:none;z-index:10;padding:56px 0 calc(18px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(14,10,7,.95),rgba(14,10,7,.9) calc(100% - 56px),rgba(14,10,7,0));color:#f3e8d6}
+#tw.on{display:block}
+#tw .wrap{width:min(860px,calc(100vw - 40px));margin:0 auto}
+#twlist{display:flex;flex-wrap:wrap;gap:4px 26px;justify-content:center;max-height:24vh;overflow:auto;counter-reset:q}
+#twlist .q{counter-increment:q;font:400 15px/2 'Noto Sans TC',sans-serif;color:#e6d8c0;opacity:.82;white-space:nowrap;cursor:pointer}
+#twlist .q::before{content:counter(q,decimal-leading-zero);font:700 11px 'Courier Prime',monospace;color:#b59e7c;margin-inline-end:8px;letter-spacing:.04em}
+#twlist .q.done{opacity:.45}
+#twlist .q:hover,#twlist .q:focus-visible,#twlist .q.on{opacity:1;color:#fff;outline:none}
+#twlist .q.on::before{color:#e8c48a}
+#twform{display:flex;align-items:center;gap:16px;margin:14px auto 0;width:min(520px,100%);border-top:1px solid rgba(243,232,214,.14);padding-top:12px}
+#twq{flex:1;min-width:0;padding:6px 0;border:0;background:transparent;color:#fbf3e4;font:16px 'Noto Sans TC',sans-serif}
+#twq::placeholder{color:rgba(243,232,214,.45)}
+#twq:focus{outline:none}
+#twform .k{font-size:14px;text-shadow:none;cursor:pointer}
+#twa{display:none}
+@media (max-width:700px){#tw .wrap{width:calc(100vw - 32px)}#tw{padding-top:40px}#twlist{display:block;max-height:30vh;-webkit-mask:linear-gradient(to bottom,#000 85%,transparent);mask:linear-gradient(to bottom,#000 85%,transparent)}#twlist .q{display:block;line-height:1.4;padding:9px 0;white-space:normal;border-bottom:1px solid rgba(243,232,214,.08)}#twform{width:100%;margin-top:6px}}
+body.touch #twform .k:last-child{display:none}
+body.touch #twgo kbd{display:none}
+body.touch #twgo::after{content:' ›'}
+@media (max-height:500px){#tw{padding-top:24px}#twlist{max-height:30vh}#say{font-size:15px}}
+</style>
+<div id="tw"><div class="wrap"><div id="twlist"></div><form id="twform"><input id="twq" placeholder="或自己打一個問題…" autocomplete="off" maxlength="60" enterkeyhint="send"><span class="k" id="twgo"><kbd>Enter</kbd>問</span><span class="k"><kbd>Esc</kbd>起身</span></form></div><div id="twa"></div></div>
+
+<style>
+/* 暫停選單：遊戲式文字選單 */
+#pause{place-items:center start;background:linear-gradient(90deg,rgba(14,9,6,.9),rgba(14,9,6,.55) 60%,rgba(14,9,6,.25));z-index:20;padding-left:clamp(28px,8vw,120px);color:#f3e8d6}
+#pause .in{width:min(760px,88vw);max-height:92vh;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 48px}
+#pause h2{grid-column:1/-1;margin:0;font:900 44px 'Noto Serif TC',serif;letter-spacing:.04em}
+#pause h3{margin:0 0 10px;font:600 13px 'Noto Sans TC';color:#bfae92;letter-spacing:.12em}
+#pResume{grid-column:1/-1;justify-self:start;padding:6px 0;border:0;background:none;color:#fff;font:700 22px 'Noto Serif TC',serif;}
+#pResume::before,#quick button::before{content:"▸ ";opacity:0;transition:opacity .15s}
+#pResume:hover::before,#quick button:hover::before,#pResume:focus-visible::before,#quick button:focus-visible::before{opacity:1}
+#quick{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+#quick button{padding:3px 0;border:0;background:none;color:#f3e8d6;font:500 17px 'Noto Serif TC',serif;;opacity:.82}
+#quick button:hover,#quick button:focus-visible{opacity:1;outline:none}
+#pResume:focus-visible{outline:none}
+.set label{display:grid;grid-template-columns:6em 1fr;align-items:center;gap:12px;font-size:14px;margin:8px 0}
+.set label.chk{grid-template-columns:auto 1fr}
+.set input[type=range]{width:100%;accent-color:#d8b27a}
+.set input[type=checkbox]{width:18px;height:18px;accent-color:#d8b27a}
+.links{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:26px;font-size:14px}
+.links a{color:#f3e8d6;text-decoration:none;border-bottom:1px solid rgba(243,232,214,.4)}
+.links a:hover{border-bottom-color:#fff}
+.ctl{font-size:14px;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
+@media(max-width:640px){#pause{padding:calc(20px + env(safe-area-inset-top)) 22px calc(20px + env(safe-area-inset-bottom));place-items:start}#pause .in{grid-template-columns:1fr;gap:20px;max-height:none}#pause h2{font-size:34px}}
+#pause{overflow:auto}
+body.touch .ctlBox{display:none}
+</style>
+<div id="pause" class="ov"><div class="in">
+  <h2>暫停</h2>
+  <button id="pResume">回到房間</button>
+  <div><h3>直接去看</h3><div id="quick"></div></div>
+  <div class="ctlBox"><h3>操作</h3><div class="ctl"><kbd>WASD</kbd><span>走動，C 蹲低</span><kbd>E</kbd><span>互動、放回去，左鍵也可以</span><kbd>拖曳</kbd><span>拿起來時轉動物品</span><kbd>點一下</kbd><span>翻頁、翻面</span><kbd>Esc</kbd><span>離開或打開這個選單</span></div></div>
+  <div class="set"><h3>設定</h3>
+    <label>滑鼠靈敏度<input id="sSens" type="range" min=".3" max="2.5" step=".05"></label>
+    <label>視野<input id="sFov" type="range" min="55" max="90" step="1"></label>
+    <label class="chk"><input id="sInv" type="checkbox">反轉上下視角</label>
+    <label class="chk"><input id="sShadow" type="checkbox">高品質陰影</label>
+  </div>
+  <div class="set"><h3>聲音</h3>
+    <label>主音量<input id="sMaster" type="range" min="0" max="1" step=".05"></label>
+    <label>收音機<input id="sMusic" type="range" min="0" max="1" step=".05"></label>
+    <label>音效<input id="sSfx" type="range" min="0" max="1" step=".05"></label>
+  </div>
+  <div class="links"><a href="https://dhoper.github.io/Personal-Web/" target="_blank" rel="noopener">像素版網站 ↗</a><a href="https://dhoper.github.io/Personal-Web/desk/" target="_blank" rel="noopener">手繪 2D 工作桌 ↗</a><a href="https://github.com/DHoper" target="_blank" rel="noopener">GitHub ↗</a></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="data.js"></script>
+<script src="audio.js"></script>
+<script src="core.js"></script>
+<script src="story.js"></script>
+<script src="book.js"></script>
+<script src="world.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
