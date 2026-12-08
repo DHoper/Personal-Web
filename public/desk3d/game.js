@@ -225,7 +225,7 @@
       if ((e.code === 'ArrowRight' || e.code === 'ArrowLeft') && insp.def.pages) turnPage(e.code === 'ArrowRight' ? 1 : -1);
     } else if (state === 'focus' || state === 'card') {
       if (e.code === 'KeyE' || e.code === 'Escape') leave(e.code === 'KeyE');
-    } else if (state === 'pause' && e.code === 'Escape') { /* 瀏覽器處理 */ }
+    } else if (state === 'pause' && e.code === 'Escape' && performance.now() - pausedAt > 350) { AU.play('ui'); setState('play'); if (!noLock && !TOUCH) ui.resume.classList.add('on'); }
     if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   });
   addEventListener('keyup', e => keys.delete(e.code));
@@ -449,12 +449,13 @@
     if (s !== state) stateAt = performance.now();
     state = s; document.body.dataset.state = s; ui.hint.innerHTML = (TOUCH ? HINTS_T : HINTS)[s] || '';
     ui.hud.classList.toggle('on', s === 'play');
-    ui.pause.classList.toggle('on', s === 'pause');
+    ui.pause.classList.toggle('on', s === 'pause'); if (s === 'pause') pausedAt = performance.now();
     ui.title.classList.toggle('on', s === 'title');
     if (s !== 'play') { ui.prompt.classList.remove('on'); }
     if (s === 'inspect' || s === 'focus' || s === 'card') { if (document.pointerLockElement) document.exitPointerLock(); }
     if (s === 'play') ui.resume.classList.remove('on');
   }
+  let pausedAt = 0;
   function pause() { setState('pause'); }
   let entered = false;
   ui.enter.addEventListener('click', () => { if (TOUCH) noLock = true; AU.init(); AU.setEnv({ night: W.night, windowOpen: false, rain: W.weather === 'rain', windy: W.weather === 'windy' }); if (!entered) { entered = true; setTimeout(() => G.say('enter'), 1400); } if (W.snorePos) AU.startSnore(W.snorePos); AU.play('ui'); lock(); if (noLock) setState('play'); });
