@@ -120,7 +120,7 @@
   let drag = null;
   function onMove(e) {
     if (state === 'play' && (locked || (noLock && drag))) {
-      const k = .0022 * SET.sens; P.yaw -= e.movementX * k; P.pitch -= e.movementY * k * (SET.invert ? -1 : 1);
+      const k = .0022 * SET.sens / (G.viewZoom ? G.viewZoom() : 1); P.yaw -= e.movementX * k; P.pitch -= e.movementY * k * (SET.invert ? -1 : 1);
       P.pitch = Math.max(-1.45, Math.min(1.35, P.pitch));
       if (P.sit) P.yaw = Math.max(SIT.yaw - 1.3, Math.min(SIT.yaw + 1.3, P.yaw));
       if (drag) drag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
@@ -195,7 +195,7 @@
   }, { passive: false });
   cv.addEventListener('touchmove', e => {
     e.preventDefault(); if (!tch) return;
-    if (e.touches.length === 2) { const d = tdist(e.touches); if (tch.pinch && state === 'inspect' && insp) insp.zoom = Math.max(.55, Math.min(1.9, insp.zoom * tch.pinch / d)); tch.pinch = d; tch.moved = 99; return; }
+    if (e.touches.length === 2) { const d = tdist(e.touches); if (tch.pinch) zoomBy((tch.pinch / d - 1) * .9); tch.pinch = d; tch.moved = 99; return; }
     const t = e.touches[0], dx = t.clientX - tch.lx, dy = t.clientY - tch.ly; tch.lx = t.clientX; tch.ly = t.clientY;
     tch.moved += Math.abs(dx) + Math.abs(dy);
     const k = state === 'play' ? 2.2 : 1;
@@ -211,17 +211,19 @@
   $('mExit').addEventListener('click', () => { AU.play('ui'); if (state === 'inspect') putBack(false); else leave(false); });
   $('mMenu').addEventListener('click', () => { AU.play('ui'); setState('pause'); });
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  cv.addEventListener('wheel', e => { e.preventDefault(); if (state === 'inspect' && insp) insp.zoom = Math.max(.55, Math.min(1.7, insp.zoom + e.deltaY * .0012)); }, { passive: false });
-  addEventListener('keydown', e => {
+  // 滾輪：拿在手上時調遠近；走動時拉近視角（望遠）；近看時靠近／退後
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoomBy(e.deltaY * .0012); }, { passive: false });  addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') { if (e.code === 'Escape') { e.target.blur(); leave(false); } return; }
     keys.add(e.code);
     if (state === 'play') {
       if (e.code === 'KeyE') interact();
+      if (e.code === 'KeyF' && hover && hover.userData.def.second) hover.userData.def.second.run();
       if (e.code === 'Space' && P.sit) G.toggleSit();
       if (e.code === 'Tab') { e.preventDefault(); }
     } else if (state === 'inspect') {
       if (e.code === 'KeyE' || e.code === 'Escape') putBack(e.code === 'KeyE');
-      if (e.code === 'KeyF' && insp.def.alt) { insp.def.alt.run(); }
+      if (e.code === 'KeyF' && insp.def.second) runSecond();
+      else if (e.code === 'KeyF' && insp.def.alt) { insp.def.alt.run(); }
       if ((e.code === 'ArrowRight' || e.code === 'ArrowLeft') && insp.def.pages) turnPage(e.code === 'ArrowRight' ? 1 : -1);
     } else if (state === 'focus' || state === 'card') {
       if (e.code === 'KeyE' || e.code === 'Escape') leave(e.code === 'KeyE');
@@ -265,6 +267,14 @@
     setState('inspect'); showActions(d);
     if (d.book) ui.hint.innerHTML = TOUCH ? '<span><kbd>拖書頁</kbd>翻頁</span><span><kbd>雙指</kbd>遠近</span><span><kbd>點旁邊</kbd>放回去</span>' : '<span><kbd>拖曳書頁</kbd>翻頁</span><span><kbd>拖曳書外</kbd>轉動</span><span><kbd>滾輪</kbd>遠近</span><span><kbd>E</kbd>放回去</span>';
   }
+  // 物品的第二個動作（例：打字機拿在手上時，按 F 直接坐下來問答）
+  function runSecond() {
+    if (!insp || !insp.def.second) return;
+    const s = insp.def.second, fromFocus = insp.fromFocus;
+    putBack(false);
+    if (!fromFocus) s.run();
+  }
+  G.focusOn = name => focus(name);
   function putBack(relock) {
     if (!insp) return; const i = insp; i.back = true; if (i.def.onPut) i.def.onPut();
     returning.push(i); insp = null; hideActions();
@@ -279,7 +289,7 @@
       const off = innerWidth > 900 ? -.13 : 0, dist = Math.max(o.d || .5, fitDist(insp.fit || .3, 1.12, insp.fitH || 0));
       tmpV.set(off * dist, 0, -dist * insp.zoom).applyQuaternion(cam.quaternion).add(cam.position);
       obj.position.lerp(tmpV, k);
-      if (!drag && (Math.abs(insp.vx) + Math.abs(insp.vy)) > .02) { rotQ(insp.vx * dt * 60, insp.vy * dt * 60); const f = Math.pow(.88, dt * 60); insp.vx *= f; insp.vy *= f; }
+      if (!drag && (Math.abs(insp.vx) + Math.abs(insp.vy)) > .3) { rotQ(insp.vx * dt * 60, insp.vy * dt * 60); const f = Math.pow(.8, dt * 60); insp.vx *= f; insp.vy *= f; }
       const rx = o.face ? Math.PI / 2 - .32 : (o.rx || 0);
       e3.set(rx, o.ry || 0, o.rz || 0);
       tmpQ.setFromEuler(e3).premultiply(insp.q).premultiply(cam.quaternion); obj.quaternion.slerp(tmpQ, Math.max(k, drag ? .6 : k));
@@ -302,8 +312,15 @@
   function pageDir(obj) { const w = (obj.userData.size || { w: .2 }).w, a = obj.localToWorld(new T.Vector3(0, 0, 0)).project(cam), b = obj.localToWorld(new T.Vector3(w, 0, 0)).project(cam); const dx = (b.x - a.x) * innerWidth / 2, dy = -(b.y - a.y) * innerHeight / 2, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; }
   // 軌跡球式轉動：在鏡頭座標裡轉，往哪拖、正面就往哪轉
   const qA = new T.Quaternion(), qB = new T.Quaternion(), AX = new T.Vector3(1, 0, 0), AY = new T.Vector3(0, 1, 0);
-  function rotQ(px, py) { const k = .0085; qA.setFromAxisAngle(AY, px * k); qB.setFromAxisAngle(AX, py * k); insp.q.premultiply(qB).premultiply(qA).normalize(); }
-  function spin(mx, my) { if (!insp) return; rotQ(mx, my); insp.vx = insp.vx * .5 + mx * .5; insp.vy = insp.vy * .5 + my * .5; insp.lastMove = performance.now(); }
+  // 轉盤式：左右拖＝繞物品自己的直立軸轉，上下拖＝前後傾（最多約 75°），不會越轉越歪
+  function rotQ(px, py) {
+    const k = .0045;
+    insp.yaw = (insp.yaw || 0) + px * k;
+    insp.pitch = Math.max(-1.3, Math.min(1.3, (insp.pitch || 0) + py * k));
+    qB.setFromAxisAngle(AX, insp.pitch); qA.setFromAxisAngle(AY, insp.yaw);
+    insp.q.copy(qB).multiply(qA);
+  }
+  function spin(mx, my) { if (!insp) return; rotQ(mx, my); insp.vx = insp.vx * .6 + mx * .4; insp.vy = 0; insp.lastMove = performance.now(); }
   function pagePx(obj) {
     const w = (obj.userData.size || { w: .2 }).w, a = new T.Vector3(0, 0, 0), b = new T.Vector3(w, 0, 0);
     obj.localToWorld(a).project(cam); obj.localToWorld(b).project(cam);
@@ -318,8 +335,10 @@
     const c = d && d.card ? d.card() : null;
     const links = []; if (c && c.body) c.body.replace(/<a href="(https?:[^"]+)"[^>]*>([^<]+)<\/a>/g, (m, h, t) => links.push([t.replace(/\s*↗\s*/, ''), h]));
     (d && d.links || []).forEach(k => links.push(LINKS[k]));
-    ui.act.innerHTML = links.map(([t, h]) => `<a class="k" href="${esc(h)}" target="_blank" rel="noopener"><kbd>↗</kbd>${esc(t)}</a>`).join('');
-    ui.act.classList.toggle('on', links.length > 0);
+    const sec = kind !== 'leave' && d && d.second && !(insp && insp.fromFocus) ? `<a class="k" href="#" id="actSecond"><kbd>F</kbd>${esc(d.second.label)}</a>` : '';
+    ui.act.innerHTML = sec + links.map(([t, h]) => `<a class="k" href="${esc(h)}" target="_blank" rel="noopener"><kbd>↗</kbd>${esc(t)}</a>`).join('');
+    ui.act.classList.toggle('on', links.length > 0 || !!sec);
+    if (sec) $('actSecond').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); runSecond(); });
     // 原本卡片上的短說明，改成旁白
     if (c && !d.book && kind !== 'leave') { const tx = G.strip(c.body || '').replace(/\n/g, ' ').trim(); if (tx && tx.length <= 46 && !/@|http/.test(tx)) G.sayText(tx); }
   }
@@ -364,6 +383,10 @@
   qList.addEventListener('click', e => { const b = e.target.closest('.q'); if (b) { qList.querySelectorAll('.q.on').forEach(x => x.classList.remove('on')); b.classList.add('on', 'done'); ask(b.textContent); } });
   qList.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.q')) e.target.click(); });
   $('twgo').addEventListener('click', () => $('twform').requestSubmit());
+  // 近看打字機時也可以拿起來轉著看；放回去後回到問答
+  const twLook = () => { if (state !== 'focus' || !foc || foc.name !== 'typewriter') return; stopTyping(); ui.tw.classList.remove('on'); $('twq').blur(); inspect(W.tw.root, true); };
+  $('twlook').addEventListener('click', twLook);
+  $('twlook').addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); twLook(); } });
   $('twform').addEventListener('submit', e => { e.preventDefault(); const v = qIn.value.trim(); if (v) { ask(v); qIn.value = ''; } });
   function match(q) {
     const n = q.toLowerCase().replace(/[？?！!。，,\s]/g, '');
@@ -443,8 +466,8 @@
   /* ---------- 狀態 ---------- */
   let lastInput = performance.now(), stateAt = performance.now(), firstPlay = true;
   ['keydown', 'mousemove', 'mousedown', 'wheel'].forEach(ev => addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true }));
-  const HINTS_T = { play: '<span><kbd>點地板</kbd>走過去</span><span><kbd>拖曳</kbd>看</span><span><kbd>點東西</kbd>互動</span>', inspect: '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span><span><kbd>點旁邊</kbd>放回去</span>', focus: '<span><kbd>點</kbd>選擇</span><span><kbd>✕</kbd>離開</span>', card: '<span><kbd>✕</kbd>離開</span>' };
-  const HINTS = { play: '<span><kbd>W A S D</kbd>走動</span><span><kbd>滑鼠</kbd>看</span><span><kbd>E</kbd>互動</span><span><kbd>C</kbd>蹲低</span><span><kbd>Esc</kbd>選單</span>', inspect: '<span><kbd>拖曳</kbd>轉動</span><span><kbd>滾輪</kbd>遠近</span><span><kbd>點一下</kbd>翻頁・翻面</span><span><kbd>E</kbd>放回去</span>', focus: '<span><kbd>滑鼠</kbd>點選</span><span><kbd>E</kbd>離開</span>', card: '<span><kbd>E</kbd>離開</span>' };
+  const HINTS_T = { play: '<span><kbd>點地板</kbd>走過去</span><span><kbd>拖曳</kbd>看</span><span><kbd>雙指</kbd>拉近</span><span><kbd>點東西</kbd>互動</span>', inspect: '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span><span><kbd>點旁邊</kbd>放回去</span>', focus: '<span><kbd>點</kbd>選擇</span><span><kbd>雙指</kbd>遠近</span><span><kbd>✕</kbd>離開</span>', card: '<span><kbd>✕</kbd>離開</span>' };
+  const HINTS = { play: '<span><kbd>W A S D</kbd>走動</span><span><kbd>滑鼠</kbd>看</span><span><kbd>E</kbd>互動</span><span><kbd>滾輪</kbd>拉近</span><span><kbd>C</kbd>蹲低</span><span><kbd>Esc</kbd>選單</span>', inspect: '<span><kbd>拖曳</kbd>轉動</span><span><kbd>滾輪</kbd>遠近</span><span><kbd>點一下</kbd>翻頁・翻面</span><span><kbd>E</kbd>放回去</span>', focus: '<span><kbd>滑鼠</kbd>點選</span><span><kbd>滾輪</kbd>遠近</span><span><kbd>E</kbd>離開</span>', card: '<span><kbd>E</kbd>離開</span>' };
   function setState(s) {
     if (s !== state) stateAt = performance.now();
     state = s; document.body.dataset.state = s; ui.hint.innerHTML = (TOUCH ? HINTS_T : HINTS)[s] || '';
@@ -480,11 +503,27 @@
   applyShadows();
 
   /* ---------- 相機 ---------- */
-  const fwd = new T.Vector3(), up = new T.Vector3();
+  const fwd = new T.Vector3(), up = new T.Vector3(), focTgt = new T.Vector3();
+  // 縮放：走動時是望遠倍率（1～2.6 倍），近看時是鏡頭距離倍率（0.55～1.6）
+  let viewZoom = 1, viewZoomT = 1;
+  function zoomBy(d) {
+    if (state === 'inspect' && insp) insp.zoom = Math.max(.55, Math.min(1.8, insp.zoom + d));
+    else if (state === 'focus' && foc) foc.zoom = Math.max(.55, Math.min(1.6, (foc.zoom || 1) + d));
+    else if (state === 'play') viewZoomT = Math.max(1, Math.min(2.6, viewZoomT * (1 - d * 1.4)));
+  }
+  function baseFov() { return cam.aspect < 1 ? Math.min(82, SET.fov * 1.15) : SET.fov; }
+  function updateZoom(dt) {
+    if (state !== 'play' && state !== 'pause') viewZoomT = 1;
+    const nz = viewZoom + (viewZoomT - viewZoom) * (1 - Math.pow(.0005, dt));
+    if (Math.abs(nz - viewZoom) > 1e-4 || Math.abs(cam.fov - baseFov() / nz) > 1e-3) { viewZoom = nz; cam.fov = baseFov() / viewZoom; cam.updateProjectionMatrix(); }
+  }
+  G.viewZoom = () => viewZoom;
   function updateCamera(dt) {
     const k = 1 - Math.pow(.002, dt);
+    updateZoom(dt);
     if (state === 'focus' && foc) {
-      cam.position.lerp(foc.pos, k); camLook.lerp(foc.look, k); cam.lookAt(camLook);
+      focTgt.copy(foc.pos).sub(foc.look).multiplyScalar(foc.zoom || 1).add(foc.look);
+      cam.position.lerp(focTgt, k); camLook.lerp(foc.look, k); cam.lookAt(camLook);
     } else if (state === 'inspect' && insp && insp.fromFocus && foc) {
       cam.position.lerp(foc.pos, k); camLook.lerp(foc.look, k); cam.lookAt(camLook);
     } else {
@@ -502,7 +541,7 @@
     AU.setListener(cam.position, fwd, up);
   }
 
-  function resize() { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? Math.min(82, SET.fov * 1.15) : SET.fov;
+  function resize() { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = baseFov() / viewZoom;
     if (foc && FOCUS[foc.name]) Object.assign(foc, FOCUS[foc.name]()); cam.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 
@@ -514,12 +553,14 @@
     updatePlayer(dt); updateCamera(dt); updateInspect(dt); updateTyping(dt);
     W.anim.forEach(f => f(dt, t));
     // 日夜與燈光
+    const ENV_K = .42;
     nightK += (nightT - nightK) * Math.min(1, dt * 1.6);
     const cur = W.curtains[0].open, L = W.lights;
     const wf = G.WEATHER_FX[W.weather];
     L.sun.intensity = sunBase * wf.sun * (1 - nightK) * (.25 + .75 * cur); L.sun.color.setHSL(.1, .55, .82 - nightK * .2);
     L.hemi.intensity = (.62 - .5 * nightK) * wf.hemi + (1 - wf.sun) * .12 * (1 - nightK); L.hemi.color.setHSL(.09 - nightK * .5, .35, .9 - nightK * .35);
     L.fill.intensity = .32 * (1 - nightK) + .03;
+    W.envT = (W.envT || 0) - dt; if (W.envT <= 0) { W.envT = .4; const ek = (1 - .85 * nightK) * (.35 + .65 * wf.hemi) * ENV_K; S.traverse(o => { if (o.isMesh) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m && m.isMeshStandardMaterial) m.envMapIntensity = ek; } }); }
     W.lamp.light.intensity = nightK * 2.9; W.lamp.bulb.color.setHSL(.11, .6, .3 + nightK * .55);
     const pd = W.pendant; pd.k += ((pd.on ? 1 : 0) - pd.k) * Math.min(1, dt * 8); pd.light.intensity = pd.k * 1.15; pd.bulb.color.setHSL(.11, .6, .3 + pd.k * .6);
     const o = W.outside, n = nightK > .5; if (o.skyM.map !== (n ? o.skyNight : o.skyDay)) { o.skyM.map = n ? o.skyNight : o.skyDay; o.outM.map = n ? o.outNight : o.outDay; o.skyM.needsUpdate = o.outM.needsUpdate = true; }
@@ -529,7 +570,7 @@
     // 準星目標
     if (state === 'play') {
       const h = pickCenter(); hover = h;
-      if (h) { const d = h.userData.def; ui.prompt.innerHTML = `<kbd>E</kbd>${verbOf(d)}<span>${d.name}</span>`; ui.prompt.classList.add('on'); ui.cross.classList.add('hot'); }
+      if (h) { const d = h.userData.def; ui.prompt.innerHTML = `<kbd>E</kbd>${verbOf(d)}${d.second ? `<kbd style="margin-inline-start:12px">F</kbd>${d.second.label}` : ''}<span>${d.name}</span>`; ui.prompt.classList.add('on'); ui.cross.classList.add('hot'); }
       else { ui.prompt.classList.remove('on'); ui.cross.classList.remove('hot'); }
       $('sitHint').classList.toggle('on', P.sit);
     }
@@ -555,8 +596,7 @@
       const showH = h && ((state === 'play' && firstPlay && sinceState < 9000) || (state !== 'play' && sinceState < (insp && insp.def.book ? 7500 : 4500)));
       if (state === 'play' && sinceState > 9000) firstPlay = false;
       ui.hint.classList.toggle('on', !!showH && !(state === 'focus' && foc && foc.name === 'typewriter')); }
-    R.shadowMap.needsUpdate = true; cam.layers.set(0); R.clear(); R.render(S, cam);
-    if (held) { R.clearDepth(); cam.layers.set(1); R.render(S, cam); cam.layers.set(0); }
+    R.shadowMap.needsUpdate = true; G.post.night(nightK); G.post.render(S, cam, !!held);
     requestAnimationFrame(frame);
   }
   updateCamera(1);

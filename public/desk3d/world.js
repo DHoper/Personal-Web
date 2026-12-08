@@ -107,11 +107,17 @@ G.buildWorld = () => {
   });
 
   /* ================= 燈光 ================= */
-  const hemi = new T.HemisphereLight(0xfff3df, 0x5a4330, .62); S.add(hemi);
+  const hemi = new T.HemisphereLight(0xfff3df, 0x8a7662, .62); S.add(hemi);
   const sun = new T.DirectionalLight(0xffefd2, 2.1); sun.position.set(-1.4, 4.6, -6.5); sun.target.position.set(.15, .7, -1.2); S.add(sun.target);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -3.2, right: 3.2, top: 3.2, bottom: -3.2, near: 2, far: 14 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; S.add(sun);
   const fill = new T.PointLight(0xffe4c0, .32, 7); fill.position.set(0, 2.2, 1.2); S.add(fill);
   W.lights = { hemi, sun, fill };
+  /* 環境反射：用一個簡化的房間（亮窗、暖牆、暗地板）算出反射與環境光 */
+  { const envS = new T.Scene(), eb = (w, h, c, k, x, y, z, rx, ry) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0); envS.add(m); };
+    eb(4.2, 2.7, 0xd8cfbf, .55, 0, 0, -2, 0, 0); eb(4.2, 2.7, 0xd8cfbf, .45, 0, 0, 2, 0, 0); eb(4, 2.7, 0xd8cfbf, .5, -2.1, 0, 0, 0, Math.PI / 2); eb(4, 2.7, 0xd8cfbf, .5, 2.1, 0, 0, 0, Math.PI / 2);
+    eb(4.2, 4, 0xeee8dc, .6, 0, 1.35, 0, Math.PI / 2, 0); eb(4.2, 4, 0x6a4a34, .35, 0, -1.35, 0, Math.PI / 2, 0);
+    eb(1.3, 1.1, 0xeaf2ff, 9, 0, .22, -1.98, 0, 0);
+    const pm = new T.PMREMGenerator(G.R); S.environment = pm.fromScene(envS, .03).texture; pm.dispose(); }
 
   /* ================= 吊燈與開關 ================= */
   const pend = group(S, 0, RH, .2);
@@ -245,7 +251,11 @@ G.buildWorld = () => {
     paperTex.needsUpdate = true;
   };
   G.drawPaper();
-  reg(tw, { name: '打字機・問答', verb: '坐下來問問題', kind: 'focus', focus: 'typewriter' });
+  // 預設是拿起來看；另外按 F（或畫面上的按鈕）才坐下來問答
+  reg(tw, { name: '打字機・問答', verb: '拿起來看', kind: 'inspect', inspect: { d: .62, s: 1 },
+    second: { label: '坐下來問問題', run: () => G.focusOn('typewriter') },
+    card: () => ({ t: '打字機', sub: '問答', body: '<p>坐下來就能問問題，答案都是事先寫好的。</p>' }) });
+  G.recenter(tw);
 
   // ---- 筆電（像素版） ----
   const lp = onDesk(-.24, -1.77, .2);
@@ -458,11 +468,11 @@ G.buildWorld = () => {
     G.toast(r.i < 0 ? '收音機關了。' : '♪ ' + AU.STATIONS[r.i].name); } });
 
   // ---- 馬來貘 ----
-  const tp = G.node(group(S, 1.2, 0, -1.02, -2.3), 'tapir'); tp.scale.setScalar(1.7);
+  const tp = G.node(group(S, -1.45, 0, -1.55, -.9), 'tapir'); tp.scale.setScalar(1.7); // 書桌左邊的角落（原本在書架前會擋路）
   const cushM = M(0xc96f52, { roughness: 1 });
   const cush = cyl(.15, .16, .028, M(0xe8d3a8, { roughness: 1 }), tp, 0, .014, 0, 36); cush.scale.set(1.25, 1, 1);
   const rim = new T.Mesh(new T.TorusGeometry(.15, .032, 14, 40), cushM); rim.rotation.x = Math.PI / 2; rim.scale.set(1.25, 1, 1); rim.position.y = .03; rim.castShadow = rim.receiveShadow = true; tp.add(rim);
-  G.col(.9, -1.32, 1.5, -.72);
+  G.col(-1.8, -1.88, -1.1, -1.22);
   const tBlack = M(0x29282a, { roughness: .9 }), tWhite = M(0xf1ede4, { roughness: .9 });
   const body = group(tp, 0, .03, 0);
   ball(.058, tBlack, body, -.055, .045, 0, 1.15, .78, 1);
@@ -570,7 +580,7 @@ G.buildWorld = () => {
       W.skillBooks.push(bk);
     });
     // 每層最後斜靠的書擋
-    const be = group(sh, x + .03, y0, 0); box(.006, .12, .1, brass, be, 0, .06, 0); box(.05, .006, .1, brass, be, .022, .003, 0);
+    const be = group(sh, x + .03, y0, 0); be.userData.keep = true; box(.006, .12, .1, brass, be, 0, .06, 0); box(.05, .006, .1, brass, be, .022, .003, 0);
   });
   // 書架上的小東西
   const decoX = shW / 2 - .16;

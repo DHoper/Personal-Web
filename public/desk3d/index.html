@@ -50,7 +50,7 @@ body.ready #track{opacity:0;transition:opacity .6s .3s}
   <div id="track"><div id="bar"></div></div>
   <button id="enter" disabled>整理房間中…</button>
   <div class="keys tk"><span><kbd>點地板</kbd>走過去</span><span><kbd>拖曳</kbd>看</span><span><kbd>點東西</kbd>拿起來</span><span><kbd>雙指</kbd>遠近</span></div>
-  <div class="keys dk"><span><kbd>W A S D</kbd>走動</span><span><kbd>滑鼠</kbd>看</span><span><kbd>E</kbd>互動</span><span><kbd>C</kbd>蹲低</span><span><kbd>Esc</kbd>選單</span></div>
+  <div class="keys dk"><span><kbd>W A S D</kbd>走動</span><span><kbd>滑鼠</kbd>看</span><span><kbd>E</kbd>互動</span><span><kbd>滾輪</kbd>拉近</span><span><kbd>C</kbd>蹲低</span><span><kbd>Esc</kbd>選單</span></div>
 </div></div>
 <div id="err"></div>
 
@@ -141,7 +141,7 @@ body.touch #twgo kbd{display:none}
 body.touch #twgo::after{content:' ›'}
 @media (max-height:500px){#tw{padding-top:24px}#twlist{max-height:30vh}#say{font-size:15px}}
 </style>
-<div id="tw"><div class="wrap"><div id="twlist"></div><form id="twform"><input id="twq" placeholder="或自己打一個問題…" autocomplete="off" maxlength="60" enterkeyhint="send"><span class="k" id="twgo"><kbd>Enter</kbd>問</span><span class="k"><kbd>Esc</kbd>起身</span></form></div><div id="twa"></div></div>
+<div id="tw"><div class="wrap"><div id="twlist"></div><form id="twform"><input id="twq" placeholder="或自己打一個問題…" autocomplete="off" maxlength="60" enterkeyhint="send"><span class="k" id="twgo"><kbd>Enter</kbd>問</span><span class="k" id="twlook" role="button" tabindex="0"><kbd>⟲</kbd>拿起來看</span><span class="k"><kbd>Esc</kbd>起身</span></form></div><div id="twa"></div></div>
 
 <style>
 /* 暫停選單：遊戲式文字選單 */
@@ -193,6 +193,7 @@ body.touch .ctlBox{display:none}
 <script src="data.js"></script>
 <script src="audio.js"></script>
 <script src="core.js"></script>
+<script src="post.js"></script>
 <script src="story.js"></script>
 <script src="book.js"></script>
 <script src="world.js"></script>

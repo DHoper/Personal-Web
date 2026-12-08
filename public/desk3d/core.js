@@ -19,9 +19,15 @@ const G = {};
   G.loadImages = (list, onProg) => {
     let done = 0;
     return Promise.all(list.map(n => new Promise(res => {
-      const im = new Image(); im.decoding = 'async';
-      im.onload = im.onerror = () => { done++; onProg(done / list.length); IMG[n] = im; res(); };
-      im.src = 'a/' + n;
+      // 載入失敗重試一次；還是失敗就換成 1×1 的透明圖，不讓整個房間因為一張圖建不起來
+      const fin = im => { done++; onProg(done / list.length); IMG[n] = im; res(); };
+      const load = (tries) => {
+        const im = new Image(); im.decoding = 'async';
+        im.onload = () => fin(im);
+        im.onerror = () => { if (tries > 0) return load(tries - 1); console.warn('圖片載入失敗', n); const c = document.createElement('canvas'); c.width = c.height = 1; fin(c); };
+        im.src = 'a/' + n + (tries < 1 ? '?r=' + Date.now() : '');
+      };
+      load(1);
     })));
   };
   G.texFrom = (src, o = {}) => {
@@ -97,6 +103,8 @@ const G = {};
   G.recenter = root => { // 讓拿起來旋轉時繞中心
     root.updateMatrixWorld(true); const c = new T.Box3().setFromObject(root).getCenter(new T.Vector3());
     const lc = root.worldToLocal(c.clone()); root.children.forEach(ch => ch.position.sub(lc));
+    // 記下位移，之後換成 glb 時同樣往回推，模型才不會浮起來或偏掉
+    root.userData.rc = (root.userData.rc || new T.Vector3()).add(lc);
     root.parent.worldToLocal(c); root.position.copy(c);
   };
 
@@ -116,6 +124,7 @@ const G = {};
     if (cfg.scale) scn.scale.setScalar(cfg.scale);
     if (cfg.rotY) scn.rotation.y = cfg.rotY;
     if (cfg.offset) scn.position.fromArray(cfg.offset);
+    if (root.userData.rc) scn.position.sub(root.userData.rc);
     root.add(scn);
     const named = {};
     scn.traverse(o => {
