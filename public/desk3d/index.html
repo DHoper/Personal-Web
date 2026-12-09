@@ -113,6 +113,8 @@ body.touch #cross{display:none}
 #mExit{left:calc(14px + env(safe-area-inset-left))}
 #mMenu{right:calc(14px + env(safe-area-inset-right))}
 body.touch #act{right:calc(14px + env(safe-area-inset-right));bottom:auto;top:calc(70px + env(safe-area-inset-top));flex-direction:column;align-items:flex-end;gap:12px}
+/* 12-10 手機：動作鈕原本是白字直接壓在畫面上，背景亮（窗戶、白牆）就看不清 → 每顆加深色半透明底、做成好按的大小 */
+body.touch #act .k{min-height:40px;padding:0 16px;border-radius:20px;background:rgba(22,15,10,.72);border:1px solid rgba(251,243,228,.35);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);text-shadow:none;opacity:1;font-size:15px}
 body.touch[data-state=inspect] #mExit,body.touch[data-state=focus] #mExit,body.touch[data-state=card] #mExit,body.touch[data-state=view] #mExit,body.touch[data-state=play] #mMenu{display:grid}
 body.touch[data-state=view] #mExit{z-index:45}
 /* 12-09 晚 使用者：只用滑鼠結果還要鍵盤 → 滑鼠模式也有右上選單鈕、左上離開鈕、拿在手上的動作鈕 */
@@ -154,6 +156,8 @@ body.mouse .mI{cursor:pointer}
 #hint{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;gap:22px;color:#efe4d2;font-size:14px;text-shadow:0 1px 3px #000;opacity:0;transition:opacity .6s;pointer-events:none;z-index:7;white-space:nowrap}
 #hint.on{opacity:.9}
 #hint span{display:flex;align-items:center}
+body.touch #hint{flex-wrap:wrap;justify-content:center;white-space:normal;width:calc(100vw - 24px);gap:8px 16px;font-size:13px}
+body.touch #hint kbd{height:22px;min-width:0;padding:0 6px;font-size:11.5px;margin-inline-end:6px}
 body[data-state=play] #hint{bottom:28px}
 body.touch[data-state=focus] #say,body.touch[data-state=inspect] #say{top:calc(20px + env(safe-area-inset-top));max-width:calc(100vw - 132px);font:500 15px/1.6 "Noto Sans TC",sans-serif}
 #say{text-wrap:balance}
@@ -185,15 +189,16 @@ body[data-state=play] #hint:not(.on){opacity:0}
 button.copy{margin-inline-start:10px;padding:2px 10px;min-height:28px;border:1px solid currentColor;border-radius:6px;background:none;color:inherit;font:500 12.5px 'Noto Sans TC';opacity:.75}
 button.copy:hover{opacity:1}
 @media (max-width:700px){
-  #read{top:auto;left:0;width:auto;height:62vh;box-shadow:0 -10px 30px rgba(0,0,0,.35);border-radius:14px 14px 0 0}
+  #read{top:auto;left:0;width:auto;height:auto;max-height:52vh;box-shadow:0 -10px 30px rgba(0,0,0,.35);border-radius:14px 14px 0 0}
   #read.off{translate:0 calc(100% - 44px)}
   #read .rtog{left:0;right:0;bottom:auto;width:auto;height:44px;writing-mode:horizontal-tb;background:none;letter-spacing:.1em}
-  #read .rin{inset:44px 0 0 0;padding:6px 22px calc(20px + env(safe-area-inset-bottom))}
+  #read .rin{position:relative;inset:auto;max-height:calc(52vh - 44px);margin-top:44px;padding:6px 22px calc(20px + env(safe-area-inset-bottom))}
+  #read .rtog{color:#8a7f70;font-size:13px}
 }
 </style>
 <div id="act"></div>
 <div id="hint"></div>
-<aside id="read" aria-live="polite" aria-hidden="true"><button class="rtog" type="button" aria-label="收起或打開讀文字（T）">讀文字</button><div class="rin"></div></aside>
+<aside id="read" aria-live="polite" aria-hidden="true"><button class="rtog" type="button" aria-label="收起或展開文字（T）">收起</button><div class="rin"></div></aside>
 
 <style>
 /* 打字機問答：像一張放在打字機旁的問題清單 */

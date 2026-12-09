@@ -53,7 +53,7 @@ window.VIEWTEXT = {
   phone: '轉盤電話。每撥一個數字，都得等它自己轉回來，急不得。撥號盤中央的小卡是鋼筆寫的。',
   floorlamp: '黃銅落地燈，緊挨著扶手椅。它只照一個座位，那個座位只做一件事。',
   floorplant: '馬拉巴栗。幾根樹幹編成一條辮子，是苗還軟的時候編的。市場上叫它發財樹，沒有人追究過靈不靈。',
-  herbarium: '蕨葉、勿忘草、毛茛，用紙條固定在台紙上。標籤是打字的：一九三三年八月採。採的人多半不在了，勿忘草還藍著。',   // 對過 a/herbarium-2.webp：標籤是打字、有日期
+  herbarium: '王紫萁，一八九一年在佛蒙特採的，標籤上打著「開花蕨科」。蕨不開花；頂端那串褐色的是孢子囊，長得像花，就這樣被叫了一百多年。',   // 對過 a/herbarium-3.webp：Flora of Woodstock, Vermont／Flowering Fern Family／Osmunda regalis L.／Collected 1891 E. Billings
 
   // ---- 書架 ----
   bookshelf: '書沒有照高矮排，也沒有照顏色排。照的是只有主人自己知道的順序。',
@@ -73,10 +73,11 @@ window.VIEWTEXT = {
   radiolist: '三個頻率，最常聽的那一個打了勾。用紙膠帶貼的，隨時準備撕下來重寫。',
   vase: '白水仙，花心一圈紅邊。納西瑟斯在水邊看自己，看到死；他倒下的地方長出這種花。每一朵都還低著頭。',
   credenza: '矮櫃。擺在櫃面上的是給人看的，收在櫃門裡的不是。',
-  landscape: '河在霧裡拐了兩個彎。太陽剛出來，或者正要下去。沒有署名，畫裡也沒有一個人。',   // 對過 a/art-landscape.webp
-  'art.celestial': '塞拉里烏斯《和諧大宇宙》裡的哥白尼體系，一六六〇年。太陽居中，地球排在第三圈；木星旁邊那四個小點，是伽利略看見的衛星。',   // 對過 a/art-celestial.webp：PLANISPHAERIUM COPERNICANUM
+  'art.starry': '梵谷《星夜》的複製畫。一八八九年六月他住在聖雷米的療養院，畫的是病房窗外天亮前的景色；窗外其實看不到那座村子，是他自己添上去的。',   // 對過 a/art-starrynight.webp（MoMA 藏，1889）
+  'art.melencolia': '杜勒《憂鬱 I》，一五一四年的銅版畫。牆上那格魔方陣，橫、直、兩條對角線加起來都是三十四；最下面一排中間的 15、14，就是年份。',   // 對過 a/art-melencolia.webp：16 3 2 13／5 10 11 8／9 6 7 12／4 15 14 1
+  bust: '大理石胸像，底座上沒有刻名字。老圖書館習慣在書櫃頂上擺作者的頭像；這一尊寫過什麼沒人知道，只好由下面那幾層書替他作證。',
   koros: 'ΚΟΡΟΣ，飽足。梭倫說飽足生出傲慢；品達倒過來，說傲慢才是他的母親。他聽了也沒坐直，杯子照樣斟到滿出來。主人拿這個名字自稱，想必讀過這兩句。',   // 出處：Solon fr. 6 West；Pindar, Olympian 13.10；另見 Herodotus 8.77
-  'art.formosa': '荷蘭人一六四〇年前後畫的福爾摩沙。島橫躺著，東邊朝上，是從海峽這一側望過去的樣子。底下的澎湖寫作 Piscadores，漁人之島。',   // 對過 a/art-formosa.webp：澎湖在島的下方＝西在下、東在上
+  'art.formosa': '法國海軍製圖師貝林畫的福爾摩沙，北在上。西岸的地名一個挨一個，東岸只寫了一句 toute cette côte est très peu connue：這一整段海岸，所知甚少。',   // 對過 a/art-formosa-bellin.webp：東岸寫著 toute cette Côte est très peu connue
   calendar: () => {
     const c = window.CONTENT && CONTENT.calendar;
     return c && c.note && !/^【/.test(c.note) ? `有一天用鉛筆輕輕圈了起來，旁邊寫著「${c.note}」。不是節日，是約定。` : '有一天用鉛筆輕輕圈了起來。那一天不是節日。';

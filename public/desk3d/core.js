@@ -16,11 +16,16 @@ const G = {};
 
   /* ---------- 圖片載入（含進度） ---------- */
   const IMG = {}; G.IMG = IMG;
+  const TOUCH_IMG = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
   G.loadImages = (list, onProg) => {
     let done = 0;
     return Promise.all(list.map(n => new Promise(res => {
       // 載入失敗重試一次；還是失敗就換成 1×1 的透明圖，不讓整個房間因為一張圖建不起來
-      const fin = im => { done++; onProg(done / list.length); IMG[n] = im; res(); };
+      // 12-10 手機：a/ 裡長邊超過 1024 的圖（地毯、窗簾、星圖…）先縮成 1024 的畫布再用，iPhone 才吃得下（比例不變，用到原圖尺寸的地方都是算比例）
+      const fin = im => { done++; onProg(done / list.length);
+        const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+        if (TOUCH_IMG && Math.max(iw, ih) > 1024) { try { const k = 1024 / Math.max(iw, ih), c = document.createElement('canvas'); c.width = Math.round(iw * k); c.height = Math.round(ih * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); im = c; } catch (e) { } }
+        IMG[n] = im; res(); };
       const load = (tries) => {
         const im = new Image(); im.decoding = 'async';
         im.onload = () => (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => fin(im));   // 12-09 載入優化：先在背景執行緒解碼好，之後畫進畫布、傳上 GPU 時不用在主執行緒同步解碼
@@ -146,7 +151,7 @@ const G = {};
     const e = G.NODES[id]; if (!e) { console.warn('沒有這個模型 id：', id); return; }
     const root = e.root, keep = c => c.userData.isItem || c.userData.isNode || c.userData.keep || c.userData.glb || c.isLight;
     const hidden = root.children.filter(c => !keep(c));
-    const hideSet = new Set(); hidden.forEach(c => { c.visible = false; c.traverse(o => hideSet.add(o)); });
+    const hideSet = new Set(); hidden.forEach(c => { c.visible = false; c.userData.swappedOut = true; c.traverse(o => hideSet.add(o)); });
     for (let i = G.hitList.length - 1; i >= 0; i--) if (hideSet.has(G.hitList[i])) G.hitList.splice(i, 1);
     const scn = gltf.scene; scn.userData.glb = true;
     const AN = G.R.capabilities.getMaxAnisotropy();
@@ -166,9 +171,10 @@ const G = {};
         if (r) { o.userData.root = r; G.hitList.push(o); }
       }
     });
-    // 12-09 渲染優化：手機（觸控，畫素比上限 1.25）上 2048 的模型貼圖跟 1024 看不出差別，卻吃 4 倍顯示記憶體、容易讓手機的 WebGL 崩掉
-    // → 只在觸控裝置把長邊 > 1024 的模型貼圖縮成 1024（非同步，game.js 進房間前會等 G.texJobs 做完）；桌機完全不動
-    if (TOUCH_DEV && typeof createImageBitmap === 'function') {
+    // 手機（觸控）縮模型貼圖。12-10 使用者：「iOS 手機是否無法載入？」→ 全部貼圖解壓後約 1.8 GB，iPhone Safari 分頁吃不下就崩潰重載；
+    // 原本用 createImageBitmap 的 resizeWidth 縮，但 Safari 不支援這個參數，回傳原尺寸 → 判定失敗、維持原圖，等於 iPhone 上完全沒縮。
+    // 改用畫布縮（每個瀏覽器都能用）：顏色圖長邊上限 1024，法線、粗糙度、AO 這些上限 512；縮好轉成 ImageBitmap 後把畫布清掉（iOS 畫布總量另有上限）。桌機完全不動
+    if (TOUCH_DEV) {
       const byImg = new Map();
       scn.traverse(o => {
         if (!o.isMesh) return;
@@ -176,24 +182,40 @@ const G = {};
           if (!m) return;
           for (const k in m) {
             const t = m[k];
-            if (!t || !t.isTexture || t.isCubeTexture || t.isDataTexture || t.isVideoTexture || t.flipY !== false) continue;
-            const im = t.image; if (!im || !(Math.max(im.width || 0, im.height || 0) > 1024)) continue;
-            if (!byImg.has(im)) byImg.set(im, new Set()); byImg.get(im).add(t);
+            if (!t || !t.isTexture || t.isCubeTexture || t.isDataTexture || t.isVideoTexture) continue;   // r128 的 GLTFLoader 用 ImageBitmap 載圖時包成 CanvasTexture，不能拿 isCanvasTexture 排除
+            const im = t.image; if (!im || !(im.width > 0)) continue;
+            const cap = (k === 'map' || k === 'emissiveMap') ? 1024 : 512;
+            const e = byImg.get(im) || { ts: new Set(), cap: 0 }; e.ts.add(t); e.cap = Math.max(e.cap, cap); byImg.set(im, e);
           }
         });
       });
-      byImg.forEach((ts, im) => {
-        const s = 1024 / Math.max(im.width, im.height), w = Math.max(1, Math.round(im.width * s)), h = Math.max(1, Math.round(im.height * s));
-        G.texJobs.push(createImageBitmap(im, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high', premultiplyAlpha: 'none' }).then(bm => {
-          if (bm.width !== w || bm.height !== h) { if (bm.close) bm.close(); return; }   // 瀏覽器不支援縮放參數 → 維持原圖
-          ts.forEach(t => { t.image = bm; t.needsUpdate = true; });
-          if (im.close) im.close();                                                        // 原本的 ImageBitmap 釋放掉
-        }).catch(() => { }));
+      byImg.forEach(({ ts, cap }, im) => {
+        const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height; if (Math.max(iw, ih) <= cap) return;
+        const s = cap / Math.max(iw, ih), w = Math.max(1, Math.round(iw * s)), h = Math.max(1, Math.round(ih * s));
+        try {
+          const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+          const g = cv.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h);
+          ts.forEach(t => { t.image = cv; t.needsUpdate = true; });
+          if (im.close) im.close(); else if (im.src) im.src = '';   // 放掉原圖
+          if (typeof createImageBitmap === 'function') G.texJobs.push(createImageBitmap(cv).then(bm => { if (bm.width !== w) return; ts.forEach(t => { t.image = bm; t.needsUpdate = true; }); cv.width = cv.height = 1; }).catch(() => { }));
+        } catch (err) { console.warn('縮貼圖失敗', err); }
       });
     }
     root.userData.swapped = true;
     if (e.bind) try { e.bind(named, scn); } catch (err) { console.warn('bind', id, err); }
     return named;
+  };
+
+  // 12-10 手機：模型全部換好後呼叫。被 glb 取代、藏起來的程式模型還留著自己的畫布貼圖（約 280 MB），沒有其他看得到的東西用到的就清掉
+  G.releaseSwappedOut = () => {
+    if (!TOUCH_DEV) return 0;
+    const out = new Set(), used = new Set();
+    G.S.traverse(o => { if (o.userData.swappedOut) o.traverse(x => out.add(x)); });
+    const texOf = (o, f) => { if (o.isMesh) [].concat(o.material).forEach(m => { if (m) for (const k in m) { const t = m[k]; if (t && t.isTexture) f(t, m); } }); };
+    G.S.traverse(o => { if (!out.has(o)) texOf(o, t => used.add(t.image)); });
+    let n = 0; const done = new Set();
+    out.forEach(o => texOf(o, t => { const im = t.image; if (!im || used.has(im) || done.has(t)) return; done.add(t); t.dispose(); if (im instanceof HTMLCanvasElement) { im.width = im.height = 1; n++; } }));
+    return n;
   };
 
   /* ---------- 碰撞 ---------- */

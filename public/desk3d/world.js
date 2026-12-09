@@ -886,6 +886,8 @@ G.buildWorld = () => {
   ball(.03, M(0x6a9a5a, { roughness: .8 }), cac, 0, .09, 0, 1, 1.5, 1); ball(.015, M(0x6a9a5a), cac, .028, .1, 0, 1, 1.4, 1);
   ball(.006, M(0xe86a8a), cac, 0, .135, 0);
   reg(cac, { id: 'cactus', zone: 'shelf', name: '十二卷', verb: '摸一下', kind: 'use', use() { AU.play('rustle', G.wp(cac)); G.sayText('葉尖不刺手，硬得像指甲。'); } });
+  // 12-10 使用者：「繼續優化和製作模型／布局也設計一下」→ 書架頂上一尊大理石胸像（Poly Haven marble_bust_01，CC0；blender/assets/marble_bust.py），不佔地板、右牆不再只有一座矮書架
+  reg(G.node(group(S, RX - .20, 1.96, -.55, -Math.PI / 2), 'marble_bust'), { id: 'bust', zone: 'shelf', name: '大理石胸像', verb: '檢視', kind: 'view' });
 
   // 12-09 使用者：房間太空 → 補家具與擺設（Tripo 生成的模型，models.json 有檔才會出現；沒有就是空的群組，不影響）
   // 左牆：扶手椅＋落地燈＋小圓桌（放電話，東西不要都擠在書桌）；前牆（門那面）左段：矮櫃（上面 Koros 像、水仙花瓶）、角落大盆栽；門右邊：衣帽架
@@ -903,15 +905,17 @@ G.buildWorld = () => {
     koros_statue: () => ({ id: 'koros', zone: 'credenza', name: 'Koros 像', verb: '檢視', kind: 'view' }),   // 12-09 晚：飽足之神 Koros，半躺舉杯（矮櫃上原本收音機的位置）
     vase: () => ({ id: 'vase', zone: 'credenza', name: '白水仙', verb: '拿起', kind: 'inspect', inspect: { d: .6, s: 1 } }),
     coat_rack: () => ({ id: 'coatrack', zone: 'door', name: '衣帽架', verb: '檢視', kind: 'view' }),
-    floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '馬拉巴栗', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.82, 1, 1.7]); G.sayText('葉面涼而光滑，背面的葉脈摸得出來。'); } }),
+    floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '馬拉巴栗', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.72, 1, 1.6]); G.sayText('葉面涼而光滑，背面的葉脈摸得出來。'); } }),
     reading_table: () => ({ id: 'readingtable', zone: 'reading', name: '小圓桌', verb: '檢視', kind: 'view' }),
     phone: g => ({ id: 'phone', zone: 'reading', name: '轉盤電話', verb: '拿起話筒', kind: 'card',
       card: () => ({ t: '撥號盤中間的小卡', sub: '', body: `<p>${esc(OWNER.name)}　${esc(OWNER.nick)}</p>` + G.phoneHtml() }),
       use() { AU.play('click', G.wp(g)); G.sayText('話筒裡是一聲長長的撥號音。線路是通的。'); }, onLeave() { AU.play('click', G.wp(g)); } }),
   };                                                       // 矮櫃頂面高度（模型量出來再對）
-  [['armchair', -1.55, 0, .60, 1.82, [-1.95, .18, -1.12, 1.02]], ['floor_lamp', -1.86, 0, 1.15, 0, [-2.05, 1.0, -1.7, 1.3]],
-   ['credenza', -.90, 0, 1.76, Math.PI, [-1.40, 1.50, -.40, 2.0]], ['reading_table', -1.78, 0, -.12, 0, [-2.02, -.36, -1.54, .12]], ['phone', -1.78, .55, -.12, 1.57], ['vase', -.62, CRED_TOP, 1.82, Math.PI], ['koros_statue', -1.16, CRED_TOP, 1.78, Math.PI],
-   ['coat_rack', 1.80, 0, .45, -.2, [1.54, .12, 2.08, .78]], ['floor_plant', -1.82, 0, 1.70, .6, [-2.08, 1.45, -1.58, 2.0]]].forEach(([id, x, y, z, ry, c]) => {
+  // 12-10 使用者：「布局位置也請設計一下室內設計擺放」→ 量過每件的外框再排：閱讀角（小圓桌、扶手椅、落地燈）整組往窗那邊挪 30 公分，
+  // 讓出前牆左角給馬拉巴栗（原本樹冠穿進兩面牆、壓到落地燈）；扶手椅上方兩幅畫跟著挪；衣帽架離書架原本只有 6 公分 → 往門那邊 17 公分，標本盒再讓開
+  [['armchair', -1.55, 0, .30, 1.82, [-1.95, -.12, -1.12, .72]], ['floor_lamp', -1.86, 0, .85, 0, [-2.05, .70, -1.7, 1.0]],
+   ['credenza', -.90, 0, 1.76, Math.PI, [-1.40, 1.50, -.40, 2.0]], ['reading_table', -1.78, 0, -.42, 0, [-2.02, -.66, -1.54, -.18]], ['phone', -1.78, .55, -.42, 1.57], ['vase', -.62, CRED_TOP, 1.82, Math.PI], ['koros_statue', -1.16, CRED_TOP, 1.78, Math.PI],
+   ['coat_rack', 1.78, 0, .62, 2.94, [1.54, .29, 2.08, .95]], ['floor_plant', -1.72, 0, 1.60, .6, [-1.98, 1.35, -1.48, 1.9]]].forEach(([id, x, y, z, ry, c]) => {
     const g = G.node(group(S, x, y, z, ry), id); if (c) { G.col(c[0], c[1], c[2], c[3]); if (id === 'armchair') W.armCol = G.cols[G.cols.length - 1]; }
     const D = DECOR[id]; if (D) reg(g, D(g));
   });
@@ -946,12 +950,15 @@ G.buildWorld = () => {
   };
   // 12-09：掛在牆上的畫拿不下來 → 只能檢視（說明在 viewtext.js）
   const regArt = (g, id, name, zone) => g && reg(g, { id, zone, name, verb: '檢視', kind: 'view' });
-  if (G.hasImg('art-landscape.webp')) regArt(hangArt(S, -.9, 1.62, RZ - .012, Math.PI, 'art-landscape.webp', 1.0, 1.0 * 768 / 1344, { fw: .05, fd: .04, frame: 0x5a3e26, oil: 1 }), 'landscape', '風景油畫', 'credenza');
+  // 12-10 使用者：「畫改為梵谷的星空或其他名畫」→ 矮櫃上方那幅換成梵谷《星夜》（1889，MoMA，公有領域）；art-landscape.webp 還留著給書桌相框當預設照片
+  if (G.hasImg('art-starrynight.webp')) regArt(hangArt(S, -.9, 1.64, RZ - .012, Math.PI, 'art-starrynight.webp', .9, .9 * 971 / 1223, { fw: .05, fd: .04, frame: 0x5a3e26, oil: 1 }), 'art.starry', '梵谷《星夜》', 'credenza');
   // 12-09 晚 使用者：矮櫃上的甲蟲玻璃罩跟牆上標本盒重複、兩張蕨類壓花也重複 → 玻璃罩拿掉、壓花只留一張置中在扶手椅上方
   // 12-09 使用者：要有昆蟲、植物標本 → 左牆兩張改成真的壓花標本台紙（扶手椅上方），右牆（書架與門之間）掛一盒昆蟲標本（深木盒、有玻璃）
   // 12-09 晚 使用者：留正向（橫放）那張壓花、空著的地方補東西 → 扶手椅上方上下兩幅：上面壓花，下面一張 1640 年代荷蘭人畫的福爾摩沙手繪地圖（Nationaal Archief，公有領域）
-  if (G.hasImg('herbarium-2.webp')) regArt(hangArt(S, -RX + .012, 1.80, .58, Math.PI / 2, 'herbarium-2.webp', .42, .42 * 591 / 1024, { mat: .035, fw: .025, fd: .025, frame: 0x2b2019 }), 'herbarium', '壓花標本', 'reading');
-  if (G.hasImg('art-formosa.webp')) regArt(hangArt(S, -RX + .012, 1.38, .58, Math.PI / 2, 'art-formosa.webp', .46, .46 * 706 / 1024, { mat: .035, fw: .025, fd: .025, frame: 0x2b2019 }), 'art.formosa', '福爾摩沙古地圖', 'reading');
+  // 12-10 使用者：「壓花和寶島圖為啥都是顛倒橫放？」→ 舊壓花是橫幅、舊地圖是東邊朝上（台灣橫躺）。換成直幅：1891 年王紫萁壓花台紙（Billings 標本館，公有領域）、
+  // 北在上的貝林《福爾摩沙島與中國沿岸圖》（18 世紀中，公有領域）；兩張直幅改成扶手椅上方左右並排
+  if (G.hasImg('herbarium-3.webp')) regArt(hangArt(S, -RX + .012, 1.62, .06, Math.PI / 2, 'herbarium-3.webp', .32, .32 * 1188 / 854, { mat: .03, fw: .025, fd: .025, frame: 0x2b2019 }), 'herbarium', '壓花標本', 'reading');
+  if (G.hasImg('art-formosa-bellin.webp')) regArt(hangArt(S, -RX + .012, 1.62, .52, Math.PI / 2, 'art-formosa-bellin.webp', .32, .32 * 955 / 736, { mat: .03, fw: .025, fd: .025, frame: 0x2b2019 }), 'art.formosa', '福爾摩沙古地圖', 'reading');
   // 12-09 晚 使用者：「轉個角度直接變平面」→ 標本照片拆開（tools/_insect_split.py）：底紙＋標籤留平面，每隻昆蟲各自一片、
   // 用高度圖隆起（甲蟲背殼圓、腳薄、蝴蝶翅膀平），插在針上離底紙 1～2 公分，真的光會在底紙上投影；蜻蜓翅膀半透明
   const SPEC3D = G.hasImg('specimen-board.webp') && G.hasImg('specimen-atlas.webp') && G.hasImg('specimen-height.webp');
@@ -959,7 +966,7 @@ G.buildWorld = () => {
     // 照片裡紙的範圍（去掉照片自己拍進去的木框）：x 28～1185、y 18～640（原圖 1223×653）
     const PX0 = 28, PY0 = 18, PX1 = 1185, PY1 = 640, BW = .7, MPP = BW / (PX1 - PX0), BH = (PY1 - PY0) * MPP;
     // 12-09 深夜 使用者：「衣架根本直接擋到門入口」→ 門框到牆角只有 31 公分，衣帽架放那個角落一定擋門。跟標本盒對調：衣帽架移到書架旁（z .45，離門 1.5 公尺），標本盒往門那邊移（z .72 → 1.17）
-    const ib = hangArt(S, RX - .012, 1.52, 1.17, -Math.PI / 2, SPEC3D ? 'specimen-board.webp' : 'specimen-insects.webp', BW, BH, { fw: .04, fd: .075, frame: 0x3a2618, inner: 0x5a3e28 });
+    const ib = hangArt(S, RX - .012, 1.52, 1.36, -Math.PI / 2, SPEC3D ? 'specimen-board.webp' : 'specimen-insects.webp', BW, BH, { fw: .04, fd: .075, frame: 0x3a2618, inner: 0x5a3e28 });
     ib.traverse(o => { const m = o.material && o.material.map; if (o.isMesh && m && m.image === G.IMG[SPEC3D ? 'specimen-board.webp' : 'specimen-insects.webp']) { m.repeat.set((PX1 - PX0) / 1223, (PY1 - PY0) / 653); m.offset.set(PX0 / 1223, 1 - PY1 / 653); } });
     if (SPEC3D) {
       // [原圖 x, y, w, h, 圖集 x, y, 最大內距 px]；種類：b＝甲蟲（背殼高）、f＝蝴蝶（翅膀平）、d＝蜻蜓
@@ -1008,8 +1015,9 @@ G.buildWorld = () => {
   }
 
   // 前牆：畫框與月曆。12-09 晚 使用者：馬來貘那幅換掉 → 1660 年 Cellarius《和諧大宇宙》的哥白尼星圖（公有領域，手工上色銅版畫）
-  const art = G.hasImg('art-celestial.webp') ? hangArt(S, .05, 1.57, RZ - .012, Math.PI, 'art-celestial.webp', .44, .44 * 884 / 1024, { mat: .035, fw: .03, fd: .028, frame: 0x3d2317 }) : group(S, .05, 1.55, RZ - .01, Math.PI);
-  reg(art, { id: 'art.celestial', zone: 'tapir', name: '哥白尼星圖', verb: '檢視', kind: 'view' });
+  // 12-10 使用者：「星圖不要 換別的」→ 杜勒《憂鬱 I》（1514 銅版畫，NGA，CC0）：書房、工具、沙漏、魔方陣，跟這間房的解謎氣氛合
+  const art = G.hasImg('art-melencolia.webp') ? hangArt(S, .05, 1.6, RZ - .012, Math.PI, 'art-melencolia.webp', .34, .34 * 1152 / 900, { mat: .035, fw: .03, fd: .028, frame: 0x3d2317 }) : group(S, .05, 1.55, RZ - .01, Math.PI);
+  reg(art, { id: 'art.melencolia', zone: 'tapir', name: '杜勒《憂鬱 I》', verb: '檢視', kind: 'view' });
   // 月曆：今天紅圈；CONTENT.calendar.day 那一號每個月都有一個淡淡的鉛筆圈，旁邊一行小字（相框背面的日子對得上）
   const calDay = +(C.calendar && C.calendar.day) || 0, calNote = C.calendar && filled(C.calendar.note) ? C.calendar.note : '';
   const calC = canvas(300, 400, (g, w, h) => { const d = G.now(); G.paperFill(g, w, h); g.fillStyle = '#a3362c'; g.fillRect(0, 0, w, 80); g.fillStyle = '#fff'; g.font = `900 44px ${FONT.serif}`; g.textAlign = 'center'; g.fillText(`${d.getMonth() + 1} 月`, w / 2, 56); g.fillStyle = '#2a2622'; g.font = `20px ${FONT.serif}`; const first = new Date(d.getFullYear(), d.getMonth(), 1).getDay(), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();

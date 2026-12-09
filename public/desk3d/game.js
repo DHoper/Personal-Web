@@ -14,7 +14,7 @@
 
   /* ---------- 載入 ---------- */
   // 12-09 載入優化：拿掉程式已經沒在用的圖（舊 2D 書封／書頁 bk-*、nb-*、pf-*，舊軟木板 cork-board，ui-indexcard，herbarium-2）
-  const imgs = ['np-page.webp', 'specimen-board.webp', 'specimen-atlas.webp', 'specimen-height.webp', 'frame-wood.webp', 'frame-wood-n.webp', 'book-cloth.webp', 'book-cloth-n.webp', 'book-leather.webp', 'book-leather-n.webp', 'book-buckram.webp', 'book-buckram-n.webp', 'book-linen.webp', 'book-linen-n.webp', 'book-rib.webp', 'book-rib-n.webp', 'book-board.webp', 'book-board-n.webp', 'book-calf.webp', 'book-calf-n.webp', 'book-morocco.webp', 'book-morocco-n.webp', 'book-aged.webp', 'book-aged-n.webp', 'book-pages.webp', 'book-pages-n.webp','postcard-front.webp', 'postcard-back.webp', 'fr-back.webp', 'stamp-album.webp', 'cork-real.webp', 'rug.webp', 'rug-n.webp', 'paper.webp', 'art-landscape.webp', 'art-celestial.webp', 'art-formosa.webp', 'herbarium-2.webp', 'specimen-insects.webp', 'stamp-tapir.webp', 'ui-pinnote.webp', 'ui-sticky.webp', 'fx-zzz.webp', 'fx-steam.webp', 'out-day.webp', 'out-night.webp', 'view-day.webp', 'view-night.webp'];
+  const imgs = ['np-page.webp', 'specimen-board.webp', 'specimen-atlas.webp', 'specimen-height.webp', 'frame-wood.webp', 'frame-wood-n.webp', 'book-cloth.webp', 'book-cloth-n.webp', 'book-leather.webp', 'book-leather-n.webp', 'book-buckram.webp', 'book-buckram-n.webp', 'book-linen.webp', 'book-linen-n.webp', 'book-rib.webp', 'book-rib-n.webp', 'book-board.webp', 'book-board-n.webp', 'book-calf.webp', 'book-calf-n.webp', 'book-morocco.webp', 'book-morocco-n.webp', 'book-aged.webp', 'book-aged-n.webp', 'book-pages.webp', 'book-pages-n.webp','postcard-front.webp', 'postcard-back.webp', 'fr-back.webp', 'stamp-album.webp', 'cork-real.webp', 'rug.webp', 'rug-n.webp', 'paper.webp', 'art-landscape.webp', 'art-starrynight.webp', 'art-melencolia.webp', 'art-formosa-bellin.webp', 'herbarium-3.webp', 'specimen-insects.webp', 'stamp-tapir.webp', 'ui-pinnote.webp', 'ui-sticky.webp', 'fx-zzz.webp', 'fx-steam.webp', 'out-day.webp', 'out-night.webp', 'view-day.webp', 'view-night.webp'];
   for (let i = 0; i < 41; i++) imgs.push(`sp/${String(i).padStart(2, '0')}.webp`);
   // 12-09：個人照片、作品截圖已拿掉；業主在 data.js 填了檔名（相框照片、小冊截圖、筆電截圖）才載入
   { const fill = s => typeof s === 'string' && /\.(webp|png|jpe?g)$/i.test(s) && !/^【/.test(s);
@@ -36,7 +36,7 @@
     return { list, bufs };
   });
   // 字型只下載用得到的字：房間裡所有內容（data.js、viewtext.js）＋介面固定字
-  const allText = JSON.stringify([OWNER.name, OWNER.nick, OWNER.phone(), CONTENT, typeof VIEWTEXT !== 'undefined' ? VIEWTEXT : null]).replace(/[\x00-\x7f]/g, '') + '書桌日報天氣晴陰雨風夜頻道表搖擺慢藍調午後巴薩讀文字收起放回翻面拿起檢視離開起身坐下走近看複製已鍵盤滑鼠只用進入房間裡窗外設定操作回到書架矮櫃門邊閱讀角電話軟木板打字機筆電待辦完空格鉛筆寫著我不在想問什麼就打紙上答案先留好了午後雲量略增宜曬多入轉無濕氣重張易軟有出攜傘家讀雷尤烈遠行緩晨霧處可見近妨強閉壓';
+  const allText = JSON.stringify([OWNER.name, OWNER.nick, OWNER.phone(), CONTENT, typeof VIEWTEXT !== 'undefined' ? VIEWTEXT : null]).replace(/[\x00-\x7f]/g, '') + '展開' + '書桌日報天氣晴陰雨風夜頻道表搖擺慢藍調午後巴薩讀文字收起放回翻面拿起檢視離開起身坐下走近看複製已鍵盤滑鼠只用進入房間裡窗外設定操作回到書架矮櫃門邊閱讀角電話軟木板打字機筆電待辦完空格鉛筆寫著我不在想問什麼就打紙上答案先留好了午後雲量略增宜曬多入轉無濕氣重張易軟有出攜傘家讀雷尤烈遠行緩晨霧處可見近妨強閉壓';
   const fontJobs = ['900 40px "Noto Serif TC"', '600 40px "Noto Serif TC"', '400 40px "Noto Serif TC"', '400 30px "LXGW WenKai TC"', '700 30px "LXGW WenKai TC"', '400 20px "Courier Prime"', '700 20px "Courier Prime"'];
   const fontsP = Promise.race([Promise.all(fontJobs.map(f => document.fonts.load(f, allText).then(() => { pFont += 1 / fontJobs.length; prog(); }))), new Promise(r => setTimeout(r, 9000))]).catch(() => { });
   await Promise.all([G.loadImages(imgs, p => { pImg = p; prog(); }), fontsP]);
@@ -67,8 +67,9 @@
           done++; MP.put = done; prog();
         }
       };
-      await Promise.all(Array.from({ length: 4 }, worker));
+      await Promise.all(Array.from({ length: TOUCH ? 2 : 4 }, worker));   // 12-10 手機同時只解 2 個：每個 glb 解開時原尺寸貼圖會暫時佔記憶體，iPhone 4 個一起解容易爆
       Object.keys(bufs).forEach(k => delete bufs[k]);   // 下載下來的原始檔不再需要，放掉記憶體
+      try { G.releaseSwappedOut(); } catch (e) { console.warn(e); }
       W.modelsFailed = failed;
       if (failed.length) { const er = $('err'); if (er) { er.style.display = 'block'; er.textContent = '有 ' + failed.length + ' 個模型沒載入成功（' + failed.join('、') + '），重新整理頁面再試一次。'; } }
     }
@@ -84,7 +85,7 @@
   // 座位改成資料（2.5）：P.sit 存座位名稱；起身回到 rise、把那張椅子的碰撞框放回去
   const SEATS = {
     desk: { pos: [0, -.92], eye: 1.13, yaw: 0, turn: 1.3, rise: [0, -.42], col: () => G.chairCol, say: 'sit', before() { W.chair.position.z = -.82; } },
-    armchair: { pos: [-1.45, .6], eye: 1.05, yaw: -.7, turn: 1.3, rise: [-.82, .6], col: () => W.armCol, say: 'sitArm', reach: .95 },
+    armchair: { pos: [-1.45, .3], eye: 1.05, yaw: -.7, turn: 1.3, rise: [-.82, .3], col: () => W.armCol, say: 'sitArm', reach: .95 },
   };
   let sitAt = 0;
   G.toggleSit = seat => {
@@ -231,6 +232,7 @@
     P.target = { x: Math.max(-W.RX + .3, Math.min(W.RX - .3, p.x)), z: Math.max(-W.RZ + .3, Math.min(W.RZ - .3, p.z)) };
     walkRing.position.set(P.target.x, .015, P.target.z); walkRing.material.opacity = .9; walkRing.scale.setScalar(.6);
   }
+  G.tapAt = tapAt;   // 自動測試用（tools/cdp_mobile.mjs）：跟手指點同一條路
   const tdist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   cv.addEventListener('touchstart', e => {
     e.preventDefault();
@@ -399,7 +401,12 @@
     { const o = d.inspect || {}; let w;
       let hh;
       if (d.book && obj.userData.size) { w = obj.userData.size.w * 2 + .03; hh = obj.userData.size.h + .02; }
-      else { const b = new T.Box3().setFromObject(obj), sz = b.getSize(new T.Vector3()); w = Math.max(sz.x, sz.y, sz.z) / Math.max(1e-3, obj.scale.x) * (o.s || 1); hh = w; }
+      else { const b = visBox(obj), sz = b.getSize(new T.Vector3()); w = Math.max(sz.x, sz.y, sz.z) / Math.max(1e-3, obj.scale.x) * (o.s || 1); hh = w;
+        // 12-09 晚 使用者：「檢視常常物品跑出畫面外」→ 模型原點都在底部，原本拿原點去對畫面中央，高的東西上半截就衝出去、轉動也繞著底部甩。
+        // 改成以「看得到的外形中心」置中和轉動：ctr＝外形中心在物品自己座標裡的位置，c＝外形中心現在的世界位置（updateInspect 把它慢慢移到鏡頭前）
+        // 拿起時會變形的（報紙攤開、信封打開、便條翻面：有 onInspect 的）外框拿起那一刻量不準，原點本來就設計在中央 → 維持原本以原點置中
+        if (!d.onInspect) { insp.c = b.getCenter(new T.Vector3()); insp.ctr = obj.worldToLocal(insp.c.clone());
+        insp.depth = Math.min(sz.x, sz.y, sz.z) / Math.max(1e-3, obj.scale.x) * (o.s || 1); } }   // 有厚度的東西（花瓶、筆筒）前半部比中心近、看起來更大 → 距離再退半個厚度，薄的紙卡不受影響
       insp.fit = w; insp.fitH = hh; }
     if (d.onInspect) d.onInspect();
     setState('inspect'); showActions(d); readShow(d);
@@ -409,7 +416,7 @@
     const hasF = !!(d.alt || (d.second && !(insp && insp.fromFocus))), fl = d.alt ? d.alt.label : d.second ? d.second.label : '';
     if (TOUCH) return d.book ? '<span><kbd>拖書頁</kbd>翻頁</span><span><kbd>雙指</kbd>遠近</span>' : '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span>';
     return (d.book ? '<span><kbd>拖曳書頁</kbd>翻頁</span>' : '') + '<span><kbd>拖曳</kbd>轉動・<kbd style="margin-inline-start:8px">滾輪</kbd>遠近</span><span class="sep"></span><span><kbd>E</kbd>放回</span>'
-      + (hasF ? `<span><kbd>F</kbd>${esc(fl)}</span>` : '') + (readHas(d) ? '<span><kbd>T</kbd>讀文字</span>' : '');
+      + (hasF ? `<span><kbd>F</kbd>${esc(fl)}</span>` : '') + (readHas(d) ? '<span><kbd>T</kbd>文字</span>' : '');
   }
   // 物品的第二個動作（例：打字機拿在手上時，按 F 直接坐下來問答）
   function runSecond() {
@@ -430,14 +437,18 @@
     const k = 1 - Math.pow(.0005, dt);
     if (insp) {
       const o = insp.def.inspect || {}, obj = insp.obj;
-      const off = innerWidth > 900 ? -.13 : 0, dist = Math.max(o.d || .5, fitDist(insp.fit || .3, 1.12, insp.fitH || 0));
-      tmpV.set(off * dist, 0, -dist * insp.zoom).applyQuaternion(cam.quaternion).add(cam.position);
-      obj.position.lerp(tmpV, k);
+      const off = innerWidth > 900 ? -.13 : 0, dist = Math.max(o.d || .5, fitDist(insp.fit || .3, 1.12, insp.fitH || 0) + (insp.depth || 0) / 2);
+      // 12-10 手機：文字面板從下面蓋住約一半畫面 → 拿在手上的東西移到上面露出來的那塊中間，距離也拉遠一點讓它放得下
+      const pf = innerWidth <= 700 && rd.el && rd.el.classList.contains('on') ? (rd.el.classList.contains('off') ? 44 : rd.el.offsetHeight) / innerHeight : 0;
+      const dd = dist / Math.max(.5, 1 - pf), up = pf * dd * Math.tan(cam.fov * Math.PI / 360);
+      tmpV.set(off * dd, up, -dd * insp.zoom).applyQuaternion(cam.quaternion).add(cam.position);
+      if (insp.ctr) insp.c.lerp(tmpV, k); else obj.position.lerp(tmpV, k);
       if (!drag && (Math.abs(insp.vx) + Math.abs(insp.vy)) > .3) { rotQ(insp.vx * dt * 60, insp.vy * dt * 60); const f = Math.pow(.8, dt * 60); insp.vx *= f; insp.vy *= f; }
       const rx = o.face ? Math.PI / 2 - .32 : (o.rx || 0);
       e3.set(rx, o.ry || 0, o.rz || 0);
       tmpQ.setFromEuler(e3).premultiply(insp.q).premultiply(cam.quaternion); obj.quaternion.slerp(tmpQ, Math.max(k, drag ? .6 : k));
       tmpV.setScalar(o.s || 1); obj.scale.lerp(tmpV, k);
+      if (insp.ctr) obj.position.copy(insp.ctr).multiply(obj.scale).applyQuaternion(obj.quaternion).negate().add(insp.c);   // 外形中心釘在 c：怎麼轉、怎麼縮放都留在畫面中央
     }
     for (let j = returning.length - 1; j >= 0; j--) {
       const i = returning[j], obj = i.obj;
@@ -449,6 +460,12 @@
     }
   }
   // 物品寬度 w（公尺）要完整放進畫面時，鏡頭至少要多遠
+  // 只算看得到的網格的外框（換上模型後，被藏起來的簡化替代零件還留在節點底下，Box3.setFromObject 會把它們也算進去）
+  function visBox(obj) {
+    const b = new T.Box3(), tb = new T.Box3(); obj.updateMatrixWorld(true);
+    (function walk(o) { if (!o.visible) return; if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.union(tb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } o.children.forEach(walk); })(obj);
+    return b.isEmpty() ? b.setFromObject(obj) : b;
+  }
   function fitDist(w, margin = 1.12, h = 0) { const vt = Math.tan(cam.fov * Math.PI / 360), ht = vt * cam.aspect; return Math.max((w / 2) / ht, (h / 2) / (vt * .82)) * margin; }
   // 書頁朝向鏡頭時才可以翻（轉到背面就不行）
   function readable(obj) { const up = new T.Vector3(0, 1, 0).applyQuaternion(obj.getWorldQuaternion(new T.Quaternion())); const to = cam.position.clone().sub(obj.getWorldPosition(new T.Vector3())).normalize(); return up.dot(to) > .3; }
@@ -480,7 +497,7 @@
     const btn = (id, k, t) => `<a class="k" href="#" data-act="${id}">${TOUCH ? '' : `<kbd>${k}</kbd>`}${esc(t)}</a>`;
     let h = '';
     if (kind === 'leave') h = (TOUCH ? '' : btn('leave', foc && foc.name === 'typewriter' ? 'Esc' : 'E', '離開'));
-    else if ((TOUCH || MOUSE) && d) { if (d.alt || (d.second && !(insp && insp.fromFocus))) h += btn('f', 'F', d.alt ? d.alt.label : d.second.label); if (readHas(d)) h += btn('t', 'T', '讀文字'); h += btn('v', 'V', '檢視'); h += btn('put', 'E', '放回'); }   // 12-09 晚：只用滑鼠也要有鈕，不能還得按鍵盤
+    else if ((TOUCH || MOUSE) && d) { if (d.alt || (d.second && !(insp && insp.fromFocus))) h += btn('f', 'F', d.alt ? d.alt.label : d.second.label); if (readHas(d)) h += btn('t', 'T', '文字'); h += btn('v', 'V', '檢視'); h += btn('put', 'E', '放回'); }   // 12-09 晚：只用滑鼠也要有鈕，不能還得按鍵盤
     (extra || []).forEach(([t], i) => { h += `<a class="k" href="#" data-act="x${i}"><kbd>↗</kbd>${esc(t)}</a>`; });
     ui.act.innerHTML = h; ui.act._extra = extra || [];
     ui.act.classList.toggle('on', !!h);
@@ -509,17 +526,20 @@
   function readShow(d, force) {
     if (!rd.el || !d) return; rd.d = d;
     if (!readHas(d) && !force) { readHide(); return; }
-    rd.key = ''; readSync();
-    rd.el.classList.add('on'); rd.el.classList.toggle('off', !!SET.readOff); rd.el.setAttribute('aria-hidden', 'false'); document.body.classList.toggle('reading', !SET.readOff);
+    // 12-10 使用者：「那個讀文字到底是什麼鬼東西？」→ 原本先 readSync 再加 on，readSync 看到面板沒開就跳過，面板永遠是空的。先開再填
+    rd.el.classList.add('on'); rd.key = ''; readSync(); readLabel();
+    rd.el.classList.toggle('off', !!SET.readOff); rd.el.setAttribute('aria-hidden', 'false'); document.body.classList.toggle('reading', !SET.readOff);
     ui.tw.classList.remove('on');   // 跟打字機題目欄都在右側，不同時開
   }
   function readSync() { if (!rd.d || !rd.el.classList.contains('on')) return; const h = readHtml(rd.d); if (h !== rd.key) { rd.key = h; rd.el.querySelector('.rin').innerHTML = h; } }
+  // 面板邊上那條：開著時是「收起」，收起時是「展開文字」（原本固定寫「讀文字」，看不出是做什麼的）
+  function readLabel() { const b = rd.el && rd.el.querySelector('.rtog'); if (b) b.textContent = SET.readOff ? (TOUCH ? '▴ 展開文字' : '展開文字') : (TOUCH ? '▾ 收起' : '收起'); }
   G.readShow = d => readShow(d, true);
   function readHide() { if (!rd.el) return; rd.el.classList.remove('on'); rd.el.setAttribute('aria-hidden', 'true'); rd.d = null; document.body.classList.remove('reading'); }
   function readToggle() {
     const d = insp ? insp.def : rd.d; if (!d) return;
     if (!rd.el.classList.contains('on')) { SET.readOff = 0; saveSet(); readShow(d, true); return; }
-    SET.readOff = SET.readOff ? 0 : 1; saveSet(); rd.el.classList.toggle('off', !!SET.readOff); document.body.classList.toggle('reading', !SET.readOff); AU.play('ui');
+    SET.readOff = SET.readOff ? 0 : 1; saveSet(); rd.el.classList.toggle('off', !!SET.readOff); readLabel(); document.body.classList.toggle('reading', !SET.readOff); AU.play('ui');
   }
   if (rd.el) {
     rd.el.querySelector('.rtog').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); readToggle(); });
