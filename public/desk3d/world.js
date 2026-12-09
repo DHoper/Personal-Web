@@ -133,7 +133,7 @@ G.buildWorld = () => {
       const o = st[0].open, e = o * o * (3 - 2 * o), sh = 1 - e;
       for (let i = 0; i < morphs.length; i++) morphs[i].morphTargetInfluences[0] = sh;
       // 白天拉上時布透一點光（取代原本算式窗簾的 uGlow）
-      const L = W.lights, day = L ? c01(L.sun.intensity / (2.1 * (.25 + .75 * o))) : 0, gl = .1 * Math.sqrt(day) * sh;
+      const L = W.lights, day = L ? c01(L.sun.intensity / (2.1 * (.25 + .75 * o))) : 0, gl = .05 * Math.sqrt(day) * sh;   // 自發光不吃頂點色（摺谷陰影），開太強摺痕會變平
       for (let i = 0; i < cloth.length; i++) cloth[i].emissiveIntensity = gl;
     });
   }
