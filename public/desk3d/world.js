@@ -158,7 +158,7 @@ G.buildWorld = () => {
   const pShade = cyl(.06, .2, .16, shadeM, pend, 0, -.5, 0, 32); pShade.castShadow = false;
   const pBulbM = new T.MeshBasicMaterial({ color: 0x8a7f6a });
   ball(.035, pBulbM, pend, 0, -.55, 0);
-  const pLight = new T.PointLight(0xffd9a0, 0, 7, 1.6); pLight.position.set(0, -.58, 0); pLight.castShadow = true; pLight.shadow.mapSize.set(512, 512); pLight.shadow.bias = -.002; pend.add(pLight);
+  const pLight = new T.PointLight(0xffd9a0, 0, 7, 1.6); pLight.position.set(0, -.58, 0); pLight.castShadow = true; pLight.shadow.mapSize.set(1024, 1024); pLight.shadow.radius = 3; pLight.shadow.bias = -.002; pend.add(pLight);
   W.pendant = { on: false, k: 0, light: pLight, bulb: pBulbM };
   G.node(pend, 'pendant_lamp', n => { const b = n.Bulb || n.Shade; if (b) { b.add(pLight); pLight.position.set(0, -.03, 0); } if (n.Bulb && n.Bulb.isMesh) { n.Bulb.material = pBulbM; n.Bulb.castShadow = false; } });
   // 12-09：開關移到門框旁約 13 公分（x .68，伸手就到）；吊燈本身也能開關，兩個共用 W.pendant.on

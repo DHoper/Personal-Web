@@ -124,6 +124,24 @@ const G = {};
   G.texJobs = [];   // 手機縮貼圖的非同步工作（見下面 swapModel）
   const TOUCH_DEV = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
   G.node =(root, id, bind) => { root.userData.isNode = true; root.userData.nodeId = id; G.NODES[id] = { root, bind }; return root; };
+  /* 薄片透光（花瓣、葉片；09 寫，12-09 深夜）：光從背面打過來時，正面也會亮起來，顏色帶一點材質本身的色調；光從側邊擦過時也補一點（薄片裡散開的光），不會一片死灰。
+     swapModel 的材質迴圈裡呼叫 G.thin(m, o)。表內每項＝[紅, 綠, 藍, 不收影子]；第 4 個是 1 的材質不收別人的影子（花瓣太小，影子貼圖的格子會在上面變成一塊塊灰斑）。 */
+  G.thinMats = { r_vase_petal: [.80, .76, .56, 1], r_vase_cup: [.45, .38, .12], r_vase_green: [.22, .32, .10], r_vase_spathe: [.50, .42, .26],
+                 r_plant_leaf: [.26, .40, .10], r_fplant_leaf: [.22, .36, .09] };
+  G.thin = (m, o) => {
+    const c = m && G.thinMats[m.name]; if (!c) return;
+    if (o && c[3]) o.receiveShadow = false;
+    if (m.userData.thin) return; m.userData.thin = 1;
+    m.onBeforeCompile = sh => {
+      const KEY = 'reflectedLight.directDiffuse += ( 1.0 - clearcoatDHR ) * irradiance * BRDF_Diffuse_Lambert( material.diffuseColor );';
+      const ch = THREE.ShaderChunk.lights_physical_pars_fragment;
+      if (ch.indexOf(KEY) < 0) { console.warn('thin: 著色器對不上，略過', m.name); return; }
+      sh.uniforms.uThin = { value: new THREE.Vector3(c[0], c[1], c[2]) };
+      sh.fragmentShader = 'uniform vec3 uThin;\n' + sh.fragmentShader.replace('#include <lights_physical_pars_fragment>',
+        ch.replace(KEY, KEY + '\n\tfloat thinL = dot( geometry.normal, directLight.direction ); reflectedLight.directDiffuse += ( saturate( - thinL ) + 0.4 * ( 1.0 - abs( thinL ) ) ) * directLight.color * uThin * material.diffuseColor;'));
+    };
+    m.customProgramCacheKey = () => 'thin'; m.needsUpdate = true;
+  };
   G.swapModel = (id, gltf, cfg = {}) => {
     const e = G.NODES[id]; if (!e) { console.warn('沒有這個模型 id：', id); return; }
     const root = e.root, keep = c => c.userData.isItem || c.userData.isNode || c.userData.keep || c.userData.glb || c.isLight;
@@ -143,7 +161,7 @@ const G = {};
       if (o.isMesh) {
         o.castShadow = o.receiveShadow = true;
         const ms = Array.isArray(o.material) ? o.material : [o.material];
-        ms.forEach(m => { if (!m) return; if (m.map) m.map.encoding = THREE.sRGBEncoding; if (m.emissiveMap) m.emissiveMap.encoding = THREE.sRGBEncoding; ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { const t = m[k]; if (t && t.anisotropy !== AN) { t.anisotropy = AN; t.needsUpdate = true; } }); });
+        ms.forEach(m => { if (!m) return; G.thin(m, o); if (m.map) m.map.encoding = THREE.sRGBEncoding; if (m.emissiveMap) m.emissiveMap.encoding = THREE.sRGBEncoding; ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { const t = m[k]; if (t && t.anisotropy !== AN) { t.anisotropy = AN; t.needsUpdate = true; } }); });
         let r = root; while (r && !r.userData.isItem) r = r.parent;
         if (r) { o.userData.root = r; G.hitList.push(o); }
       }
