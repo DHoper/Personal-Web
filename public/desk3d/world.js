@@ -210,7 +210,7 @@ G.buildWorld = () => {
     } });
     fr.castShadow = false; fr.receiveShadow = true; rugG.add(fr);
   }
-  reg(rugG, { id: 'rug', zone: 'center', name: '地毯', verb: '掀起一角', kind: 'use', use() { AU.play('rustle', [0, .2, -.5]); G.sayText('底下的地板顏色比較淺。'); } });
+  reg(rugG, { id: 'rug', zone: 'center', name: '地毯', verb: '掀起一角', kind: 'use', use() { AU.play('rustle', [0, .2, -.5]); G.sayText('底下的地板淺了一階。這張地毯很久沒有挪過位置。'); } });
 
   /* ================= 書桌 ================= */
   const desk = G.node(group(S, 0, 0, -1.565), 'desk');
@@ -342,7 +342,7 @@ G.buildWorld = () => {
     const tmp = paperTmp || (paperTmp = canvas(PW, 2400)), gt = tmp.getContext('2d'); gt.restore(); gt.save(); gt.clearRect(0, 0, PW, 2400); gt.drawImage(paperQ, 0, 0); gt.font = '36px ' + FONT.mono;
     let end = paperQY;
     if (a) { const shown = a.slice(0, n == null ? a.length : n); end = typeLines(gt, shown + (n != null && n < a.length ? '▍' : ''), paperQY, 5); }
-    else if (!q) end = typeLines(gt, '坐下來，問我一個問題。回答都是我事先寫好的。', paperQY, 5);
+    else if (!q) end = typeLines(gt, '我不在。想問什麼就打在紙上，答案我先留好了。', paperQY, 5);
     const dy = Math.min(PLATEN - (end - LH), 40);                        // 短的時候從上緣排；打到滾筒那一行以後整張往上捲
     g.drawImage(paperBase, 0, 0); g.drawImage(tmp, 0, dy);
     paperTex.needsUpdate = true;
@@ -410,7 +410,7 @@ G.buildWorld = () => {
 
   // ---- 報紙：頭版＝最近在忙的一件事，內頁三則＝做過的事；天氣欄跟著窗外（選單換天氣就重畫） ----
   // 底圖 np-page.webp 左下（醫療儀器）、右下（手機畫面）兩格用同一張底圖的空白紙蓋掉，改放填字遊戲和杯印；白板圖是中性的，留著當頭版插圖
-  const NP = C.newspaper || {}, WXTXT = { sunny: '晴，午後偶有雲。', cloudy: '多雲，傍晚轉陰。', overcast: '陰，濕度偏高。', rain: '有雨，出門帶傘。', storm: '雷雨，午後尤其明顯。', fog: '晨間有霧，視線不佳。', windy: '風大，留意門窗。' };
+  const NP = C.newspaper || {}, WXTXT = { sunny: '晴。午後雲量略增，宜曬書。', cloudy: '多雲。入夜轉陰，無雨。', overcast: '陰。濕氣重，紙張易軟。', rain: '有雨。出門攜傘，在家讀書。', storm: '雷雨。午後尤烈，遠行宜緩。', fog: '晨霧。遠處不可見，近處無妨。', windy: '風強。門窗宜閉，紙張宜壓。' };
   const npWx = () => { const st = G.envState ? G.envState() : null, k = (st && st.kind) || (G.WEATHER && G.WEATHER.now) || 'sunny'; return { k, label: (G.ENV_LABEL && G.ENV_LABEL.weather[k]) || '晴', line: WXTXT[k] || '' }; };
   const npC = canvas(1024, 1360);
   const fillerCol = (g, x, y0, y1, cw) => { g.fillStyle = 'rgba(60,50,40,.28)'; for (let y = y0; y < y1; y += 15) g.fillRect(x, y, cw * (y % 4 ? .92 + Math.random() * .08 : .55), 5); };
@@ -727,7 +727,7 @@ G.buildWorld = () => {
   /* ================= 盆栽 ================= */
   reg(G.node(group(S, 1.62, 0, -1.62), 'sidetable'), { id: 'sidetable', zone: 'window', name: '邊桌', verb: '檢視', kind: 'view' });   // 角落邊桌（模型），盆栽放上面；只能檢視
   // 字紙簍：每撿一團，輪流攤開一句明信片那段話寫壞的版本（CONTENT.drafts）
-  { let di = 0; reg(G.node(group(S, 1.05, 0, -1.72), 'wastebin'), { id: 'wastebin', zone: 'window', name: '字紙簍', verb: '撿一團來看', kind: 'use', use() { AU.play('paper', [1.05, .3, -1.72]); const ds = (C.drafts || []).filter(Boolean); if (!ds.length) return; G.sayText(`攤開來：「${ds[di++ % ds.length]}」整句劃掉了。`); } }); }
+  { let di = 0; reg(G.node(group(S, 1.05, 0, -1.72), 'wastebin'), { id: 'wastebin', zone: 'window', name: '字紙簍', verb: '撿一團來看', kind: 'use', use() { AU.play('paper', [1.05, .3, -1.72]); const ds = (C.drafts || []).filter(Boolean); if (!ds.length) return; G.sayText(`攤開來，上面寫著「${ds[di++ % ds.length]}」，整句劃掉了。`); } }); }
   G.col(.9, -1.87, 1.2, -1.57);   // 字紙簍（模型）
   const plant = G.node(group(S, 1.62, .55, -1.62), 'plant');
   cyl(.15, .11, .3, M(0xb5653e, { roughness: .8 }), plant, 0, .15, 0); cyl(.14, .14, .02, M(0x3b2a1e), plant, 0, .29, 0);
@@ -742,7 +742,7 @@ G.buildWorld = () => {
   W.plant = { wig: 0, grow: 1, leaves };
   G.node(plant, 'plant', n => { if (n.Leaves) { W.plant.leaves = n.Leaves; W.leaves = []; } });
   G.col(1.38, -1.86, 1.86, -1.38);
-  reg(plant, { id: 'plant', zone: 'window', name: '盆栽', verb: '澆水', kind: 'use', use() { W.plant.wig = 1; W.plant.grow = Math.min(1.25, W.plant.grow + .05); AU.play('pour', [1.72, .4, -1.68]); if (W.plant.grow >= 1.25) G.sayText('土已經很濕了。'); else G.say('plant'); } });
+  reg(plant, { id: 'plant', zone: 'window', name: '合果芋', verb: '澆水', kind: 'use', use() { W.plant.wig = 1; W.plant.grow = Math.min(1.25, W.plant.grow + .05); AU.play('pour', [1.72, .4, -1.68]); if (W.plant.grow >= 1.25) G.sayText('土已經濕透了。再澆，就是害它。'); else G.say('plant'); } });
   W.anim.push((dt, t) => { const p = W.plant; p.wig = Math.max(0, p.wig - dt * .6); const s = p.leaves.scale.x + (p.grow - p.leaves.scale.x) * dt; p.leaves.scale.set(s, s, s);
     W.leaves.forEach(l => l.stem.rotation.z = l.base + Math.sin(t * (1 + W.window.open * (W.wind || .5) * 2) + l.ph) * (.02 + W.window.open * .05 * (W.wind || .5) * 2) + Math.sin(t * 9 + l.ph) * .12 * p.wig); });
 
@@ -874,7 +874,7 @@ G.buildWorld = () => {
   const cb3 = rbox(.06, .06, .06, .006, M(0xffffff, { map: G.texFrom(cubeC), roughness: .4 }), cube, 0, .03, 0);
   W.cube = { t: 0, mesh: cb3 };
   G.node(cube, 'rubik_cube', n => { const m = n.Cube || Object.values(n).find(o => o.isMesh); if (m) W.cube.mesh = m; });
-  { let n = 0; reg(cube, { id: 'cube', zone: 'shelf', name: '魔術方塊', verb: '轉一下', kind: 'use', use() { W.cube.t = 1; AU.play('key', G.wp(cube)); setTimeout(() => AU.play('key', G.wp(cube)), 120); G.sayText(++n % 10 === 0 ? '還是差一面。' : '還是沒轉回去。'); } }); }
+  { let n = 0; reg(cube, { id: 'cube', zone: 'shelf', name: '魔術方塊', verb: '轉一下', kind: 'use', use() { W.cube.t = 1; AU.play('key', G.wp(cube)); setTimeout(() => AU.play('key', G.wp(cube)), 120); G.sayText(++n % 10 === 0 ? '差一面。差一面和差六面，其實是同一回事。' : '還是沒轉回去。'); } }); }
   W.anim.push(dt => { if (W.cube.t > 0) { W.cube.t = Math.max(0, W.cube.t - dt * 2); W.cube.mesh.rotation.y += dt * 9 * W.cube.t; W.cube.mesh.rotation.x += dt * 5 * W.cube.t; } });
   const pf2 = group(sh, decoX, levels[3] + .0125, -.05);
   rbox(.13, .1, .012, .004, M(0x6b4a33), pf2, 0, .05, 0).rotation.x = -.15;
@@ -885,7 +885,7 @@ G.buildWorld = () => {
   cyl(.035, .028, .06, M(0xd98a5a, { roughness: .8 }), cac, 0, .03, 0);
   ball(.03, M(0x6a9a5a, { roughness: .8 }), cac, 0, .09, 0, 1, 1.5, 1); ball(.015, M(0x6a9a5a), cac, .028, .1, 0, 1, 1.4, 1);
   ball(.006, M(0xe86a8a), cac, 0, .135, 0);
-  reg(cac, { id: 'cactus', zone: 'shelf', name: '多肉', verb: '摸一下', kind: 'use', use() { AU.play('rustle', G.wp(cac)); G.sayText('葉子硬硬的，一道一道白色橫紋。'); } });
+  reg(cac, { id: 'cactus', zone: 'shelf', name: '十二卷', verb: '摸一下', kind: 'use', use() { AU.play('rustle', G.wp(cac)); G.sayText('葉尖不刺手，硬得像指甲。'); } });
 
   // 12-09 使用者：房間太空 → 補家具與擺設（Tripo 生成的模型，models.json 有檔才會出現；沒有就是空的群組，不影響）
   // 左牆：扶手椅＋落地燈＋小圓桌（放電話，東西不要都擠在書桌）；前牆（門那面）左段：矮櫃（上面 Koros 像、水仙花瓶）、角落大盆栽；門右邊：衣帽架
@@ -899,15 +899,15 @@ G.buildWorld = () => {
       const set = v => { on = !!v; L.intensity = on ? 1.1 : 0; if (G.R) G.R.shadowMap.needsUpdate = true; };
       W.floorLamp = { set, get on() { return on; } }; if (W.nightLights) set(true);   // 模型比 env 晚載入時，補上目前該有的狀態
       return { id: 'floorlamp', zone: 'reading', name: '落地燈', verb: () => on ? '關燈' : '開燈', kind: 'use', use() { set(!on); AU.play('click', G.wp(g)); } }; },
-    credenza: () => ({ id: 'credenza', zone: 'credenza', name: '矮櫃', verb: '拉開看看', kind: 'use', use() { AU.play('slide', [-.9, .4, 1.7], 1); G.sayText('裡面是一疊舊雜誌和幾捲沒用完的膠帶。'); } }),
+    credenza: () => ({ id: 'credenza', zone: 'credenza', name: '矮櫃', verb: '拉開看看', kind: 'use', use() { AU.play('slide', [-.9, .4, 1.7], 1); G.sayText('一疊過期的雜誌，幾捲用到一半的膠帶。每個櫃子最後都會變成這樣。'); } }),
     koros_statue: () => ({ id: 'koros', zone: 'credenza', name: 'Koros 像', verb: '檢視', kind: 'view' }),   // 12-09 晚：飽足之神 Koros，半躺舉杯（矮櫃上原本收音機的位置）
-    vase: () => ({ id: 'vase', zone: 'credenza', name: '水仙', verb: '拿起', kind: 'inspect', inspect: { d: .6, s: 1 } }),
+    vase: () => ({ id: 'vase', zone: 'credenza', name: '白水仙', verb: '拿起', kind: 'inspect', inspect: { d: .6, s: 1 } }),
     coat_rack: () => ({ id: 'coatrack', zone: 'door', name: '衣帽架', verb: '檢視', kind: 'view' }),
-    floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '發財樹', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.82, 1, 1.7]); G.sayText('葉子比手掌還大，摸起來有點涼。'); } }),
+    floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '馬拉巴栗', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.82, 1, 1.7]); G.sayText('葉面涼而光滑，背面的葉脈摸得出來。'); } }),
     reading_table: () => ({ id: 'readingtable', zone: 'reading', name: '小圓桌', verb: '檢視', kind: 'view' }),
     phone: g => ({ id: 'phone', zone: 'reading', name: '轉盤電話', verb: '拿起話筒', kind: 'card',
       card: () => ({ t: '撥號盤中間的小卡', sub: '', body: `<p>${esc(OWNER.name)}　${esc(OWNER.nick)}</p>` + G.phoneHtml() }),
-      use() { AU.play('click', G.wp(g)); G.sayText('嘟——。'); }, onLeave() { AU.play('click', G.wp(g)); } }),
+      use() { AU.play('click', G.wp(g)); G.sayText('話筒裡是一聲長長的撥號音。線路是通的。'); }, onLeave() { AU.play('click', G.wp(g)); } }),
   };                                                       // 矮櫃頂面高度（模型量出來再對）
   [['armchair', -1.55, 0, .60, 1.82, [-1.95, .18, -1.12, 1.02]], ['floor_lamp', -1.86, 0, 1.15, 0, [-2.05, 1.0, -1.7, 1.3]],
    ['credenza', -.90, 0, 1.76, Math.PI, [-1.40, 1.50, -.40, 2.0]], ['reading_table', -1.78, 0, -.12, 0, [-2.02, -.36, -1.54, .12]], ['phone', -1.78, .55, -.12, 1.57], ['vase', -.62, CRED_TOP, 1.82, Math.PI], ['koros_statue', -1.16, CRED_TOP, 1.78, Math.PI],
@@ -1009,7 +1009,7 @@ G.buildWorld = () => {
 
   // 前牆：畫框與月曆。12-09 晚 使用者：馬來貘那幅換掉 → 1660 年 Cellarius《和諧大宇宙》的哥白尼星圖（公有領域，手工上色銅版畫）
   const art = G.hasImg('art-celestial.webp') ? hangArt(S, .05, 1.57, RZ - .012, Math.PI, 'art-celestial.webp', .44, .44 * 884 / 1024, { mat: .035, fw: .03, fd: .028, frame: 0x3d2317 }) : group(S, .05, 1.55, RZ - .01, Math.PI);
-  reg(art, { id: 'art.celestial', zone: 'tapir', name: '星圖', verb: '檢視', kind: 'view' });
+  reg(art, { id: 'art.celestial', zone: 'tapir', name: '哥白尼星圖', verb: '檢視', kind: 'view' });
   // 月曆：今天紅圈；CONTENT.calendar.day 那一號每個月都有一個淡淡的鉛筆圈，旁邊一行小字（相框背面的日子對得上）
   const calDay = +(C.calendar && C.calendar.day) || 0, calNote = C.calendar && filled(C.calendar.note) ? C.calendar.note : '';
   const calC = canvas(300, 400, (g, w, h) => { const d = G.now(); G.paperFill(g, w, h); g.fillStyle = '#a3362c'; g.fillRect(0, 0, w, 80); g.fillStyle = '#fff'; g.font = `900 44px ${FONT.serif}`; g.textAlign = 'center'; g.fillText(`${d.getMonth() + 1} 月`, w / 2, 56); g.fillStyle = '#2a2622'; g.font = `20px ${FONT.serif}`; const first = new Date(d.getFullYear(), d.getMonth(), 1).getDay(), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();

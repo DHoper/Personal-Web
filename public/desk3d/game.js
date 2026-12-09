@@ -36,7 +36,7 @@
     return { list, bufs };
   });
   // 字型只下載用得到的字：房間裡所有內容（data.js、viewtext.js）＋介面固定字
-  const allText = JSON.stringify([OWNER.name, OWNER.nick, OWNER.phone(), CONTENT, typeof VIEWTEXT !== 'undefined' ? VIEWTEXT : null]).replace(/[\x00-\x7f]/g, '') + '書桌日報天氣晴陰雨風夜頻道表搖擺慢藍調午後巴薩讀文字收起放回翻面拿起檢視離開起身坐下走近看複製已鍵盤滑鼠只用進入房間裡窗外設定操作回到書架矮櫃門邊閱讀角電話軟木板打字機筆電待辦完空格鉛筆寫著';
+  const allText = JSON.stringify([OWNER.name, OWNER.nick, OWNER.phone(), CONTENT, typeof VIEWTEXT !== 'undefined' ? VIEWTEXT : null]).replace(/[\x00-\x7f]/g, '') + '書桌日報天氣晴陰雨風夜頻道表搖擺慢藍調午後巴薩讀文字收起放回翻面拿起檢視離開起身坐下走近看複製已鍵盤滑鼠只用進入房間裡窗外設定操作回到書架矮櫃門邊閱讀角電話軟木板打字機筆電待辦完空格鉛筆寫著我不在想問什麼就打紙上答案先留好了午後雲量略增宜曬多入轉無濕氣重張易軟有出攜傘家讀雷尤烈遠行緩晨霧處可見近妨強閉壓';
   const fontJobs = ['900 40px "Noto Serif TC"', '600 40px "Noto Serif TC"', '400 40px "Noto Serif TC"', '400 30px "LXGW WenKai TC"', '700 30px "LXGW WenKai TC"', '400 20px "Courier Prime"', '700 20px "Courier Prime"'];
   const fontsP = Promise.race([Promise.all(fontJobs.map(f => document.fonts.load(f, allText).then(() => { pFont += 1 / fontJobs.length; prog(); }))), new Promise(r => setTimeout(r, 9000))]).catch(() => { });
   await Promise.all([G.loadImages(imgs, p => { pImg = p; prog(); }), fontsP]);
