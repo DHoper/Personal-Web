@@ -109,323 +109,33 @@ G.buildWorld = () => {
   reg(win, { id: 'window', name: '窗戶', verb: () => W.window.target ? '關窗' : '開窗', kind: 'use', use() { W.window.target = W.window.target ? 0 : 1; AU.play('creak', [0, 1.4, -1.95]); AU.setEnv({ windowOpen: !!W.window.target }); G.say(W.window.target ? 'windowOpen' : 'windowClose'); } });
   W.anim.push(dt => { const w = W.window; w.open += (w.target - w.open) * Math.min(1, dt * 2.2); w.sash.position.y = w.y0 + w.open * .48; });
 
-  // 窗簾：亞麻布、掛環打摺。布寬固定（比半扇窗寬），拉開時摺擠得深、拉上時攤得淺，兩片在中線交疊
-  // 12-09 晚 使用者選「落地厚絨布簾」（酒紅絲絨、垂到地板、摺深而密、沒條紋、黃銅桿）。書桌靠窗，落地簾整片拉上會穿過桌子 →
-  // 12-09 晚 使用者：「窗簾材質好糟（含繩子）、紅色不適合此房間」→ 布換成駝色人字紋厚毛麻（檔名沿用 curtain-velvet.webp），絲絨的邊緣泛光調到很低、粗糙度拉高；束帶改棉麻搓繩
-  // 改成老書房常見的配法：兩片絲絨簾固定在窗外兩側、腰部用流蘇繩束起（不拉動）；遮光改用窗框裡的亞麻捲簾（W.curtains[*].open 仍代表「開」，燈光照舊讀它）
+  // 窗簾（12-09 深夜）：使用者選「及桌長、能拉上」、不要紅色。原本的算式窗簾（每格算摺）整段拿掉，
+  // 改用 b7 在 Blender 布料模擬做的 models/curtain.glb：CurtainRod（桿、飾頭、托架）、PanelL/R（布）、RingsL/R（吊環），
+  // 後四個各帶一個 morph「shut」：0＝收在窗邊、1＝拉上蓋住窗。W.curtains[*].open 仍是「開」的程度（燈光、env.js 照舊讀它）
   {
-    const ROD_Y = 2.22, ROD_Z = -RZ + .09, ROD_R = .012;
-    const TOP = 2.186, HEM = .012, H = TOP - HEM;                 // 布的上緣與下襬（下襬蓋過窗台板、停在桌上東西的上方）
-    const NP = 9, SEG = 12, NC = NP * SEG, NR = 73;              // 10 個摺、每摺 12 格；直向 48 格
-    const XO = 1.21;                                              // 最外側掛環（固定端）
-    const SPAN_SHUT = XO + .022, SPAN_OPEN = XO - .705;           // 拉上：越過中線 2.2 公分；拉開：收到窗邊
-    const FAB = 1.4, DU = FAB / NC, TB = .98, VEL = G.hasImg && G.hasImg('curtain-velvet.webp');   // 每片布寬 1.05 公尺，攤在 .42 公尺：摺又深又密；TB＝束帶高度                  // 布的實際寬度（拉上後還有三成餘量，才有摺）
-    const PITCH = .0025, TILE = PITCH * 128;                      // 紗距 2.5 公釐；一張貼圖 128 根紗
-    const NOSE_Y = WY1 + .012, LEAN = (-RZ + .16 + .016) - ROD_Z; // 窗台板往房間凸 16 公分：布靠在它前緣外，從桿子斜下來
-    const KN = 30, KMAX = 2.4, KSTEP = KMAX / (KN - 1), TMAX = 2.25, HH = .22;
-    // 檯燈立在窗前的桌上（見下面「檯燈」那行的擺法）：布拉上時垂在它後面，這個範圍內的布不能比燈的後緣更往前
-    const LAMP_X0 = -.09, LAMP_X1 = .37, LAMP_Z0 = -1.803, LAMP_Z1 = -1.768;   // x 範圍；z 上限（燈臂彈簧那段、燈罩那段）
-    const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-    const c01 = x => x < 0 ? 0 : x > 1 ? 1 : x, smooth = (a, b, x) => { x = c01((x - a) / (b - a)); return x * x * (3 - 2 * x); };
-    // 固定種子的平滑雜訊（-1～1），摺的深淺與走向用它，每次開都一樣
-    const vnoise = seed => {
-      const Rn = rng(seed), P = new Float32Array(256); for (let i = 0; i < 256; i++) P[i] = Rn() * 2 - 1;
-      return (x, y) => {
-        const xi = Math.floor(x), yi = Math.floor(y); let fx = x - xi, fy = y - yi; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-        const q = xi * 57 + yi * 131, a = P[q & 255], b = P[(q + 57) & 255], c = P[(q + 131) & 255], d = P[(q + 188) & 255];
-        return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-      };
-    };
-
-    /* ---- 布料貼圖：平織亞麻，經緯紗一上一下。先算每個點的高度，再由高度推法線 ---- */
-    const maps = (() => {
-      const N = 1024, TH = 128, R = rng(7715);
-      // 每根紗沿長度的粗細（用整數頻率的正弦，貼圖四邊才接得起來）＋隨機的粗紗節
-      const thick = () => {
-        const a = new Float32Array(TH * N);
-        for (let i = 0; i < TH; i++) {
-          const b = .84 + R() * .24, p1 = R() * 6.2832, p2 = R() * 6.2832, p3 = R() * 6.2832, f2 = 2 + (R() * 3 | 0), f3 = 5 + (R() * 7 | 0);
-          for (let s = 0; s < N; s++) { const q = s / N * 6.2832; a[i * N + s] = b + .05 * Math.sin(q + p1) + .05 * Math.sin(q * f2 + p2) + .03 * Math.sin(q * f3 + p3); }
-        }
-        for (let n = 0; n < 90; n++) {
-          const i = R() * TH | 0, c = R() * N | 0, len = 10 + R() * 46, amp = .14 + R() * .26, w = len * 2.2 | 0;
-          for (let d = -w; d <= w; d++) a[i * N + ((c + d) % N + N) % N] += amp * Math.exp(-(d * d) / (len * len));
-        }
-        return a;
-      };
-      const tW = thick(), tF = thick();                            // 經紗（直）、緯紗（橫）
-      const per = () => { const a = new Float32Array(TH); for (let i = 0; i < TH; i++) a[i] = R(); return a; };
-      const toneW = per(), toneF = per(), warmW = per(), warmF = per();
-      const hgt = new Float32Array(N * N);
-      const cc = canvas(N, N), cn = canvas(N, N), cr = canvas(N, N);
-      const gc = cc.getContext('2d'), gn = cn.getContext('2d'), gr = cr.getContext('2d');
-      const ic = gc.createImageData(N, N), inn = gn.createImageData(N, N), ir = gr.createImageData(N, N), dc = ic.data, dn = inn.data, dr = ir.data;
-      for (let y = 0; y < N; y++) {
-        const j = y >> 3, fy = ((y & 7) + .5) / 8 - .5, ey = Math.cos(Math.PI * fy);
-        for (let x = 0; x < N; x++) {
-          const i = x >> 3, fx = ((x & 7) + .5) / 8 - .5, ex = Math.cos(Math.PI * fx);
-          const tw = tW[i * N + y], tf = tF[j * N + x];
-          let qw = fx / (.5 * tw), qf = fy / (.5 * tf); qw = 1 - qw * qw; qf = 1 - qf * qf;
-          const cw = qw > 0 ? Math.pow(qw, .7) : 0, cf = qf > 0 ? Math.pow(qf, .7) : 0, up = (i + j) & 1;   // up：這一格經紗在上
-          const hW = cw * tw * (up ? .6 + .4 * ey : .6 - .5 * ey), hF = cf * tf * (up ? .6 - .5 * ex : .6 + .4 * ex);
-          const wTop = hW >= hF, h = Math.min(1.25, wTop ? hW : hF), p = (y * N + x) * 4, hh = h > 1 ? 1 : h;
-          hgt[y * N + x] = h;
-          // 顏色圖只放明暗（紗的高低、每根紗的深淺、纖維雜點），布色由材質給
-          const warm = wTop ? warmW[i] : warmF[j], v = (.79 + .21 * hh) * (.96 + .05 * (wTop ? toneW[i] : toneF[j])) * (1 + (R() - .5) * .05) * 255;
-          dc[p] = v; dc[p + 1] = v * (1 - .015 * warm); dc[p + 2] = v * (1 - .05 * warm); dc[p + 3] = 255;
-          // 粗糙度圖：G＝粗糙度（紗頂略亮）、B＝緯紗在上的地方（織條紋用）
-          dr[p] = 255; dr[p + 1] = 255 * (1 - .15 * hh); dr[p + 2] = !wTop && h > .12 ? 255 : 0; dr[p + 3] = 255;
-        }
-      }
-      for (let y = 0; y < N; y++) {
-        const yu = ((y + N - 1) % N) * N, yd = ((y + 1) % N) * N, yo = y * N;
-        for (let x = 0; x < N; x++) {
-          const p = (yo + x) * 4, nx = -(hgt[yo + (x + 1) % N] - hgt[yo + (x + N - 1) % N]) * 1.9, ny = (hgt[yd + x] - hgt[yu + x]) * 1.9, l = 1 / Math.sqrt(nx * nx + ny * ny + 1);
-          dn[p] = (nx * l * .5 + .5) * 255; dn[p + 1] = (ny * l * .5 + .5) * 255; dn[p + 2] = (l * .5 + .5) * 255; dn[p + 3] = 255;
-        }
-      }
-      gc.putImageData(ic, 0, 0); gn.putImageData(inn, 0, 0); gr.putImageData(ir, 0, 0);
-      const AN = G.R.capabilities.getMaxAnisotropy(), rep = [FAB / TILE, H / TILE];
-      const fin = (cv, srgb) => { const tx = G.texFrom(cv, { rep }); tx.encoding = srgb ? T.sRGBEncoding : T.LinearEncoding; tx.anisotropy = AN; return tx; };
-      return { map: fin(cc, true), normalMap: fin(cn, false), roughnessMap: fin(cr, false) };
-    })();
-
-    /* ---- 材質：在標準材質上加幾段 shader（織進去的條紋、摺邊與縫線、背光透光） ---- */
-    const baseC = new T.Color('#f0e4c8').convertSRGBToLinear(), stripeC = new T.Color('#b5653e').convertSRGBToLinear();
-    const U = { uCSize: { value: new T.Vector2(FAB, H) }, uStripe: { value: new T.Vector3(stripeC.r / baseC.r, stripeC.g / baseC.g, stripeC.b / baseC.b) }, uGlow: { value: new T.Vector3() }, uSash: { value: 0 } };
-    // 12-09：精修會話做的亞麻貼圖（一張＝10 公分見方、紗約 .4 公釐）取代上面程式畫的粗織紋；貼圖本身已是米色，材質色改白。
-    // 粗糙度圖仍用程式畫的那張（B 通道標緯紗，織條紋要用）
-    const fabImg = G.hasImg && G.hasImg('curtain-fabric.webp');
-    if (VEL) {
-      const rep = [FAB / .1, H / .1], AN = G.R.capabilities.getMaxAnisotropy();
-      maps.map = G.tex('curtain-velvet.webp', { rep }); maps.map.anisotropy = AN;
-      if (G.hasImg('curtain-velvet-n.webp')) { maps.normalMap = G.tex('curtain-velvet-n.webp', { rep }); maps.normalMap.encoding = T.LinearEncoding; maps.normalMap.anisotropy = AN; }
-    } else if (fabImg) {
-      const rep = [FAB / .1, H / .1], AN = G.R.capabilities.getMaxAnisotropy();
-      maps.map = G.tex('curtain-fabric.webp', { rep }); maps.map.anisotropy = AN;
-      if (G.hasImg('curtain-fabric-n.webp')) { maps.normalMap = G.tex('curtain-fabric-n.webp', { rep }); maps.normalMap.encoding = T.LinearEncoding; maps.normalMap.anisotropy = AN; }
-    }
-    const curtainM = M(0xffffff, Object.assign({ side: T.DoubleSide, roughness: VEL ? .94 : .92, normalScale: new T.Vector2(.85, .85) }, maps)); if (!fabImg && !VEL) curtainM.color.copy(baseC); if (!VEL && !fabImg) { } else if (!VEL) { } else { delete curtainM.roughnessMap; curtainM.roughnessMap = null; }
-    curtainM.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, U);
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aAo; varying float vAo; varying vec2 vCuv; varying vec3 vCw; uniform vec2 uCSize;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAo = aAo; vCuv = uv * uCSize; vCw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>
-          varying vec2 vCuv; varying vec3 vCw; varying float vAo;
-          uniform vec2 uCSize; uniform vec3 uStripe; uniform vec3 uGlow; uniform float uSash;
-          float cHash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-          float cNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-            return mix(mix(cHash(i), cHash(i + vec2(1.0, 0.0)), f.x), mix(cHash(i + vec2(0.0, 1.0)), cHash(i + vec2(1.0, 1.0)), f.x), f.y); }
-          float cLine(float d, float w, float aa){ return 1.0 - smoothstep(w, w + aa, abs(d)); }
-          float cDash(float s){ float f = fract(s / 0.0036); return smoothstep(0.08, 0.16, f) * (1.0 - smoothstep(0.80, 0.88, f)); }
-          float cBell(float d, float w){ d /= w; return exp(-d * d); }`)
-        // 顏色：vCuv 是布面上的公尺座標（x 由外側算起、y 由下襬算起）
-        .replace('#include <color_fragment>', `#include <color_fragment>
-          float cY = vCuv.y, cX = vCuv.x, cTop = uCSize.y - cY, cEdge = min(cX, uCSize.x - cX);
-          float cAA = max(fwidth(cY), fwidth(cX)) + 0.00005;                       // 一個像素在布上多寬
-          // 兩層布的地方：下襬摺邊 4 公分、簾頭 7.6 公分、兩側摺邊
-          float cDbl = max(max(1.0 - smoothstep(0.040, 0.040 + cAA, cY), 1.0 - smoothstep(0.076, 0.076 + cAA, cTop)), 1.0 - smoothstep(0.018, 0.018 + cAA, cEdge));
-          // 縫線（一針 3.6 公釐）與縫線勒出的淺溝；遠了就淡掉，免得閃
-          float cSt = max(max(cLine(cY - 0.037, 0.0005, cAA) * cDash(cX), cLine(cTop - 0.073, 0.0005, cAA) * cDash(cX)), max(cLine(cTop - 0.008, 0.0005, cAA) * cDash(cX + 0.0012), cLine(cEdge - 0.015, 0.0005, cAA) * cDash(cY)));
-          cSt *= clamp(0.0016 / cAA, 0.0, 1.0);
-          float cGrv = max(max(cBell(cY - 0.037, 0.0017), cBell(cTop - 0.073, 0.0017)), max(cBell(cTop - 0.008, 0.0017), cBell(cEdge - 0.015, 0.0017))) * clamp(0.004 / cAA, 0.0, 1.0);
-          // 兩條赭紅條是織進去的：只有緯紗染色，經紗蓋住的地方還透著米色；邊界對齊紗
-          float cWeft = ${VEL ? "0.0" : "texture2D(roughnessMap, vUv).b"};
-          float cT = cY / ${PITCH.toFixed(4)}, cTw = max(fwidth(cT), 0.02);
-          float cBand = smoothstep(22.0 - cTw, 22.0 + cTw, cT) * (1.0 - smoothstep(26.0 - cTw, 26.0 + cTw, cT)) + smoothstep(30.0 - cTw, 30.0 + cTw, cT) * (1.0 - smoothstep(38.0 - cTw, 38.0 + cTw, cT));
-          diffuseColor.rgb *= mix(vec3(1.0), uStripe, cBand * mix(0.68, 1.0, cWeft) * ${VEL ? "0.0" : "1.0"});
-          // 大片的深淺不勻＋橫向的紗節條（亞麻的特徵），不跟著貼圖重複
-          diffuseColor.rgb *= 0.96 + 0.08 * (0.65 * cNoise(vCuv * vec2(8.0, 6.0)) + 0.35 * cNoise(vCuv * vec2(2.5, 150.0)));
-          diffuseColor.rgb *= (1.0 - 0.07 * cDbl) * (1.0 - 0.20 * cGrv * (1.0 - cSt));
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.16 + 0.02, cSt);
-          diffuseColor.rgb *= vAo;                                                  // 摺谷裡比較暗`)
-        // 法線：兩層布厚一點、縫線處凹一道（用高度的螢幕微分去偏法線，近看才做）
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          { float cHt = (0.0004 * cDbl - 0.0005 * cGrv + 0.00035 * cSt) * (1.0 - smoothstep(0.0006, 0.0025, cAA));
-            vec3 cSx = -dFdx(vViewPosition), cSy = -dFdy(vViewPosition);
-            vec3 cR1 = cross(cSy, normal), cR2 = cross(normal, cSx);
-            float cDet = dot(cSx, cR1) * (gl_FrontFacing ? 1.0 : -1.0);
-            normal = normalize(abs(cDet) * normal - sign(cDet) * (dFdx(cHt) * cR1 + dFdy(cHt) * cR2)); }`)
-        // 背光：窗外的光穿過布。只有窗洞前面那塊會亮；窗框橫檔與中梃留下淡影，兩層布、斜著的摺面透得少
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          { vec3 cWn = inverseTransformDirection(normal, viewMatrix);
-            float cMx = 1.0 - smoothstep(0.56, 0.76, abs(vCw.x));
-            float cMy = smoothstep(0.94, 1.10, vCw.y) * (1.0 - smoothstep(2.04, 2.20, vCw.y));
-            float cBar = max(cBell(vCw.y - 1.580, 0.055), cBell(vCw.y - 1.568 - uSash, 0.05));
-            float cThru = cMx * cMy * (1.0 - 0.42 * cBar) * (1.0 - 0.28 * cBell(vCw.x, 0.03)) * mix(1.0, 0.42, cDbl) * (0.3 + 0.7 * cWn.z * cWn.z);
-            totalEmissiveRadiance += diffuseColor.rgb * uGlow * cThru; }`)
-        .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-          { float cFr = 1.0 - abs(dot(normal, normalize(vViewPosition))); cFr = cFr * cFr * cFr;
-            reflectedLight.indirectDiffuse += diffuseColor.rgb * ${VEL ? "0.12" : "0.0"} * cFr;
-            reflectedLight.directDiffuse *= 1.0 + ${VEL ? "0.15" : "0.0"} * cFr; }`);
-    };
-
-    /* ---- 桿子、托架、桿頭、掛環 ---- */
-    cyl(ROD_R, ROD_R, 2 * (XO + .07), brass, S, 0, ROD_Y, ROD_Z).rotation.z = Math.PI / 2;
-    [-1, 1].forEach(s => {
-      const xe = s * (XO + .07);
-      ball(.021, brass, S, xe + s * .012, ROD_Y, ROD_Z); cyl(.015, .015, .012, brass, S, xe - s * .004, ROD_Y, ROD_Z, 20).rotation.z = Math.PI / 2;
-      [XO + .03, .71].forEach(bx => { cyl(.006, .006, .09, brass, S, s * bx, ROD_Y, -RZ + .045, 12).rotation.x = Math.PI / 2; cyl(.022, .022, .006, brass, S, s * bx, ROD_Y, -RZ + .003, 24).rotation.x = Math.PI / 2; });
+    const st = [{ open: 1, target: 1 }, { open: 1, target: 1 }];
+    W.curtains = st;
+    const cg = group(S, 0, 0, -RZ);
+    const morphs = [], cloth = [];
+    G.node(cg, 'curtain', n => {
+      ['PanelL', 'PanelR', 'RingsL', 'RingsR'].forEach(k => { const o = n[k]; if (!o) return;
+        o.traverse(m => { if (!m.isMesh || !m.morphTargetInfluences) return; m.frustumCulled = false;   // 拉上時布會移到中線，原本的範圍球不準
+          [].concat(m.material).forEach(mt => { mt.morphTargets = true; mt.morphNormals = !!(m.geometry.morphAttributes && m.geometry.morphAttributes.normal); mt.needsUpdate = true; });
+          morphs.push(m); }); });
+      ['PanelL', 'PanelR'].forEach(k => { const o = n[k]; if (o) o.traverse(m => { if (!m.isMesh) return; m.castShadow = false;   // 布不投影（會出現會動的方塊條紋）
+        [].concat(m.material).forEach(mt => { mt.side = T.DoubleSide; if (mt.emissive) { mt.emissive.set(0xfff0d8); if (mt.map && !mt.emissiveMap) mt.emissiveMap = mt.map; mt.emissiveIntensity = 0; } cloth.push(mt); mt.needsUpdate = true; }); }); });
     });
-    const RING_R = .019, RING_T = .0028, RING_Y = ROD_Y + ROD_R - (RING_R - RING_T), NRING = 2 * (NP + 1);
-    const rings = new T.InstancedMesh(new T.TorusGeometry(RING_R, RING_T, 8, 28), brass, NRING);
-    const stems = new T.InstancedMesh(new T.CylinderGeometry(.0016, .0016, .017, 6), brass, NRING);
-    [rings, stems].forEach(o => { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; S.add(o); });
-
-    /* ---- 兩片布 ---- */
-    const hitM = new T.MeshBasicMaterial({ side: T.DoubleSide });
-    W.curtains = [];
-    [-1, 1].forEach((side, pi) => {
-      const Rp = rng(side > 0 ? 9031 : 4127), nz = vnoise(side > 0 ? 55 : 77);
-      const jit = new Float32Array(NP); for (let j = 0; j < NP; j++) jit[j] = Rp() * 2 - 1;
-      const subPh = Rp() * 6.2832;
-      // WV：每一列每一格的「摺角波形」（乘上倍率 k 就是布面在俯視圖裡的走向角）。沿著布寬把走向角積分起來，
-      // 布長就一定守恆。上緣每個摺剛好一個週期（掛環釘住），越往下越鬆：深淺、相位開始漂，相鄰的摺一大一小
-      const WV = new Float32Array(NR * NC), CH = new Float32Array(NR * KN);
-      for (let r = 0; r < NR; r++) {
-        const v = r / (NR - 1), rl = smooth(.05, .95, v);
-        for (let i = 0; i < NC; i++) {
-          const pu = (i + .5) / SEG, j = Math.min(NP - 1, pu | 0);
-          const a = (j === 0 ? .78 : 1) * (1 + .13 * jit[j] + .3 * rl * nz(pu * .8 + 31, v * 1.7 + 5));
-          const ph = 6.2832 * pu + rl * nz(pu * .45 + 3, v * 2.1 + 17);
-          WV[r * NC + i] = a * (Math.sin(ph) + HH * Math.sin(2 * ph)) + .15 * rl * Math.sin(Math.PI * pu + subPh) * (j === NP - 1 ? .3 : 1);
-        }
-        // CH：這一列在各個 k 之下，攤開的寬度佔布寬的比例（之後反查 k 用）
-        for (let q = 0; q < KN; q++) { const k = q * KSTEP; let s = 0; for (let i = 0; i < NC; i++) { let th = k * WV[r * NC + i]; th = th > TMAX ? TMAX : th < -TMAX ? -TMAX : th; s += Math.cos(th); } CH[r * KN + q] = s / NC; }
-      }
-      // 風的波：每一格的相位先算好（sin(a+b) 拆開算，迴圈裡不必逐點算三角函數）。相位用房間裡的 x 位置算，兩片在中線才接得上、不會吹成兩樣
-      const C1 = new Float32Array(NC + 1), S1 = new Float32Array(NC + 1), C2 = new Float32Array(NC + 1), S2 = new Float32Array(NC + 1), HD = new Float32Array(NC + 1);
-      for (let i = 0; i <= NC; i++) { const xn = side * (XO - i / NC * SPAN_SHUT), b1 = xn * 4.2, b2 = xn * 7.3 + 1.3; C1[i] = Math.cos(b1); S1[i] = Math.sin(b1); C2[i] = Math.cos(b2); S2[i] = Math.sin(b2); HD[i] = nz(i / SEG * .9 + 60, 3.3); }
-      const NV = NR * (NC + 1), pos = new T.BufferAttribute(new Float32Array(NV * 3), 3), nor = new T.BufferAttribute(new Float32Array(NV * 3), 3), ao = new T.BufferAttribute(new Float32Array(NV).fill(1), 1);
-      const uv = new Float32Array(NV * 2), idx = new Uint16Array((NR - 1) * NC * 6);
-      pos.setUsage(T.DynamicDrawUsage); nor.setUsage(T.DynamicDrawUsage); ao.setUsage(T.DynamicDrawUsage);
-      let n = 0; for (let r = 0; r < NR; r++) for (let i = 0; i <= NC; i++) { uv[n++] = i / NC; uv[n++] = 1 - r / (NR - 1); }
-      n = 0; for (let r = 0; r < NR - 1; r++) for (let i = 0; i < NC; i++) {
-        const a = r * (NC + 1) + i, b = a + 1, d = a + NC + 1, e = d + 1;      // 兩片左右相反，三角形的繞向也要反，正面才都朝房間
-        if (side > 0) { idx[n++] = a; idx[n++] = b; idx[n++] = d; idx[n++] = b; idx[n++] = e; idx[n++] = d; } else { idx[n++] = a; idx[n++] = d; idx[n++] = b; idx[n++] = b; idx[n++] = d; idx[n++] = e; }
-      }
-      const geo = new T.BufferGeometry(); geo.setAttribute('position', pos); geo.setAttribute('normal', nor); geo.setAttribute('aAo', ao); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(new T.BufferAttribute(idx, 1));
-      // 頂點每格都在動，範圍球給一個固定夠大的（裁切、點選都用它）
-      geo.boundingSphere = new T.Sphere(new T.Vector3(side * .54, (TOP + HEM) / 2, ROD_Z + .06), 1.05);
-      const m = new T.Mesh(geo, curtainM); m.castShadow = false; m.receiveShadow = true;   // 12-09 使用者：窗簾上有會動的方塊條紋陰影＝布自己遮自己（陰影圖太粗＋布在飄）→ 不投影
-      // 點選用一片看不見的四邊形跟著布的範圍走，不必每格對上萬個三角形做射線檢查
-      const hit = new T.Mesh(new T.PlaneGeometry(1, 1), hitM); hit.visible = false; hit.geometry.boundingSphere = geo.boundingSphere.clone();
-      const g = group(S); g.add(hit);
-      const rq = []; for (let j = 0; j <= NP; j++) rq.push(new T.Quaternion().setFromEuler(new T.Euler((Rp() - .5) * .3, Math.PI / 2 + (Rp() - .5) * .5, 0)));
-      const c = { g, m, side, open: 1, target: 1, pos, nor, ao, WV, CH, C1, S1, C2, S2, HD, hit, rq, ri: pi * (NP + 1) };
-      W.curtains.push(c);
-      reg(g, { name: '窗簾', verb: () => c.target ? '放下捲簾' : '捲起捲簾', kind: 'use', use() { const t = W.curtains[0].target ? 0 : 1; W.curtains.forEach(k => k.target = t); AU.play('rustle', [0, 1.6, -1.9]); G.say(t ? 'curtainOpen' : 'curtainClose'); } });
-      W.curtainUse = () => g.userData.def && g.userData.def.use();
-      g.add(m);
+    reg(cg, { name: '窗簾', verb: () => st[0].target ? '拉上窗簾' : '拉開窗簾', kind: 'use', use() { const t = st[0].target ? 0 : 1; st.forEach(k => k.target = t); AU.play('rustle', [0, 1.6, -1.9]); G.say(t ? 'curtainOpen' : 'curtainClose'); } });
+    W.curtainUse = () => cg.userData.def && cg.userData.def.use();
+    const c01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+    W.anim.push(dt => {
+      st.forEach(c => { c.open += (c.target - c.open) * Math.min(1, dt * 2.2); });
+      const o = st[0].open, e = o * o * (3 - 2 * o), sh = 1 - e;
+      for (let i = 0; i < morphs.length; i++) morphs[i].morphTargetInfluences[0] = sh;
+      // 白天拉上時布透一點光（取代原本算式窗簾的 uGlow）
+      const L = W.lights, day = L ? c01(L.sun.intensity / (2.1 * (.25 + .75 * o))) : 0, gl = .1 * Math.sqrt(day) * sh;
+      for (let i = 0; i < cloth.length; i++) cloth[i].emissiveIntensity = gl;
     });
-
-    /* ---- 每格更新：算出布的形狀 ---- */
-    const cX = new Float32Array(NC + 1), cZ = new Float32Array(NC + 1), m4 = new T.Matrix4(), v3 = new T.Vector3(), one = new T.Vector3(1, 1, 1), q0 = new T.Quaternion();
-    const NL = NC - SEG;                                           // 前緣那一摺從第幾格開始
-    const shape = (c, t) => {
-      const a = c.pos.array, nr = c.nor.array, ao = c.ao.array, s = c.side, WV = c.WV, CH = c.CH, W1 = NC + 1, eo = c01(c.open), e = Math.round(eo * eo * (3 - 2 * eo) * 40) / 40;   // 12-09 晚 使用者要能拉窗簾：e＝1 束在兩側、0 拉上蓋住窗
-      const spanTop = SPAN_SHUT + (SPAN_OPEN - SPAN_SHUT) * e, flare = .012 + .13 * e;   // 收起來時下襬會比上緣散開一些
-      const lead = .45 + .55 * e;                                  // 前緣那一摺：拉上時攤得比較平（兩片才疊得服貼），收起來時照常摺
-      const lap = s < 0 ? .020 * (1 - e) : 0;                      // 左片的前緣疊在右片前面
-      const gust = W.window.open * .045 * (W.wind || .5) * 2, amb = .0035, slow = .25 * Math.sin(t * .6);   // 開窗才有陣風；平常只有很小的晃動
-      // 12-09 效能：每一列的摺角 k 與沿布寬的積分（每列兩百多次三角函數）只跟列、布料波形、lead 有關，不隨時間變
-      // → 第一次算完存在 c._rk，之後每格直接拿（結果逐位元相同）；WV／CH／lead 換了會自動重算
-      let RK = c._rk;
-      if (!RK || RK.WV !== WV || RK.CH !== CH || RK.lead !== lead || RK.e !== e) RK = c._rk = { WV, CH, lead, e, ok: new Uint8Array(NR), cX: new Float32Array(NR * W1), cZ: new Float32Array(NR * W1), x: new Float64Array(NR), zmin: new Float64Array(NR), zmax: new Float64Array(NR), aoUp: 0 };
-      for (let r = 0; r < NR; r++) {
-        const v = r / (NR - 1), y = TOP - v * H, ro = r * NC, co = r * KN;
-        const spO = y > TB ? .21 + .21 * Math.pow(smooth(TB, TOP - .05, y), .75) : .21 + .15 * Math.pow(smooth(TB, HEM, y), .9), spC = SPAN_SHUT + .025 * v * v, span = spC + (spO - spC) * e, rr = span / FAB;
-        let x = 0, z = 0, zmin = 0, zmax = 0;
-        if (RK.ok[r]) { const b = r * W1; cX.set(RK.cX.subarray(b, b + W1)); cZ.set(RK.cZ.subarray(b, b + W1)); x = RK.x[r]; zmin = RK.zmin[r]; zmax = RK.zmax[r]; }
-        else {
-        // 由「攤開寬度／布寬」反查摺角倍率 k，再用實際算出的寬度修一次
-        let q = 0; while (q < KN - 2 && CH[co + q + 1] > rr) q++;
-        const h0 = CH[co + q], h1 = CH[co + q + 1], sl = (h0 - h1) / KSTEP;
-        let k = (q + (h0 > h1 ? c01((h0 - rr) / (h0 - h1)) : 0)) * KSTEP;
-        if (sl > 1e-4) {
-          let w = 0; for (let i = 0; i < NC; i++) { let th = k * WV[ro + i] * (i >= NL ? lead : 1); th = th > TMAX ? TMAX : th < -TMAX ? -TMAX : th; w += Math.cos(th); }
-          k += (w / NC - rr) / sl; k = k < 0 ? 0 : k > KMAX ? KMAX : k;
-        }
-        // 沿布寬積分：每一小段長度固定，方向跟著摺角轉
-        for (let i = 0; i < NC; i++) { let th = k * WV[ro + i] * (i >= NL ? lead : 1); th = th > TMAX ? TMAX : th < -TMAX ? -TMAX : th; x += Math.cos(th) * DU; z += Math.sin(th) * DU; cX[i + 1] = x; cZ[i + 1] = z; if (z < zmin) zmin = z; else if (z > zmax) zmax = z; }
-        const b = r * W1; RK.cX.set(cX, b); RK.cZ.set(cZ, b); RK.x[r] = x; RK.zmin[r] = zmin; RK.zmax[r] = zmax; RK.ok[r] = 1;
-        }
-        const sc = span / x, sh = 0;
-        // 摺谷的遮蔽：摺越深越窄，谷底越暗
-        const dep = zmax - zmin, idep = 1 / (dep + 1e-4), aoA = .5 * (1 - Math.exp(-.9 * dep * NP / span));
-        // 檯燈擋在布前面（燈臂、彈簧、燈罩）：那一塊布鼓不出去，最多貼到燈的後緣
-        const lampM = 1 - smooth(1.25, 1.34, y), lampZ = LAMP_Z1 + (LAMP_Z0 - LAMP_Z1) * (1 - smooth(1.04, 1.10, y));
-        const lv = LEAN * Math.min(1, (TOP - y) / (TOP - NOSE_Y));  // 被窗台板頂出來的量：從桿子到窗台前緣是一條斜直線，再往下垂直
-        const wv = Math.pow(v, 1.7), v4 = v * v * v * v;             // 風：越靠下襬擺得越大，波由上往下傳
-        const p1 = t * 1.5 - v * 3.2, p2 = t * 2.3 - v * 5, s1 = Math.sin(p1), k1 = Math.cos(p1), s2 = Math.sin(p2), k2 = Math.cos(p2);
-        const sag = .005 * Math.sin(Math.PI * v) + .006 * v4 * v;   // 垂墜的微微 S 形＋下襬外翹
-        for (let i = 0; i <= NC; i++) {
-          const wx = s * (XO + sh - cX[i] * sc), push = 1 - smooth(.765, .86, wx < 0 ? -wx : wx);
-          const w1 = s1 * c.C1[i] + k1 * c.S1[i], w2 = s2 * c.C2[i] + k2 * c.S2[i], wave = .6 * w1 + .4 * w2;
-          const p = (r * W1 + i) * 3, oc = 1 - (cZ[i] - zmin) * idep;
-          // 中線交疊：右片（在後）的前緣壓平貼著，左片（在前）的前緣往前墊一點，兩片才不會互相穿過
-          let zf = cZ[i] - zmin; if (i > NL) { const lz = smooth(NL, NL + SEG * .7, i); zf = s > 0 ? zf * (1 - .85 * (1 - e) * lz) : zf + lap * lz; }
-          let zz = ROD_Z + lv * push + zf + sag * (1 - push * .7) + wv * (amb * wave + gust * (.75 + .5 * wave + slow));   // 陣風只往房間裡鼓（後面有窗台板頂著）
-          if (lampM > 0 && zz > lampZ) zz += (lampZ - zz) * lampM * smooth(LAMP_X0 - .06, LAMP_X0, wx) * (1 - smooth(LAMP_X1, LAMP_X1 + .06, wx));
-          a[p] = wx + wv * (amb + gust * .5) * w1 * .5;
-          a[p + 1] = y + .003 * v4 * c.HD[i];
-          a[p + 2] = zz;
-          ao[r * W1 + i] = 1 - aoA * oc * oc;
-        }
-      }
-      // 法線：直接用格點前後左右的差算（比 computeVertexNormals 快很多）
-      for (let r = 0; r < NR; r++) {
-        const r0 = r * W1, ru = (r > 0 ? r - 1 : r) * W1, rd = (r < NR - 1 ? r + 1 : r) * W1;
-        for (let i = 0; i <= NC; i++) {
-          const il = (r0 + (i > 0 ? i - 1 : i)) * 3, ir = (r0 + (i < NC ? i + 1 : i)) * 3, iu = (ru + i) * 3, id = (rd + i) * 3, p = (r0 + i) * 3;
-          const ux = a[ir] - a[il], uy = a[ir + 1] - a[il + 1], uz = a[ir + 2] - a[il + 2], vx = a[id] - a[iu], vy = a[id + 1] - a[iu + 1], vz = a[id + 2] - a[iu + 2];
-          const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = s / Math.sqrt(nx * nx + ny * ny + nz * nz + 1e-20);
-          nr[p] = nx * l; nr[p + 1] = ny * l; nr[p + 2] = nz * l;
-        }
-      }
-      c.pos.needsUpdate = c.nor.needsUpdate = true;
-      if (!RK.aoUp) { c.ao.needsUpdate = true; RK.aoUp = 1; }   // 摺谷遮蔽只跟上面存起來的列資料有關、不隨時間變 → 只上傳一次（12-09 效能）
-      // 掛環跟著上緣的釘點滑
-      for (let j = 0; j <= NP; j++) {
-        const p = j * SEG * 3;
-        v3.set(a[p], RING_Y, ROD_Z); m4.compose(v3, c.rq[j], one); rings.setMatrixAt(c.ri + j, m4);
-        v3.set(a[p], TOP + .0045, ROD_Z + .001); m4.compose(v3, q0, one); stems.setMatrixAt(c.ri + j, m4);
-      }
-      // 點選用的四邊形：四個角對到布的四個角，略往前
-      const hp = c.hit.geometry.attributes.position.array, bl = (NR - 1) * (NC + 1) * 3, br = bl + NC * 3;
-      hp[0] = a[0]; hp[1] = TOP; hp[2] = a[2] + .05; hp[3] = a[NC * 3]; hp[4] = TOP; hp[5] = a[NC * 3 + 2] + .05;
-      hp[6] = a[bl]; hp[7] = HEM; hp[8] = a[bl + 2] + .05; hp[9] = a[br]; hp[10] = HEM; hp[11] = a[br + 2] + .05;
-    };
-    W.anim.push((dt, t) => {
-      const cs = W.curtains, L = W.lights;
-      for (let i = 0; i < cs.length; i++) { const c = cs[i]; c.open += (c.target - c.open) * Math.min(1, dt * 2.5); shape(c, t); }
-      rings.instanceMatrix.needsUpdate = stems.instanceMatrix.needsUpdate = true;
-      // 透光量跟著外面的天光走（晚上是 0）；太陽強度裡含了窗簾遮光的係數，除回去
-      const day = L ? c01(L.sun.intensity / (2.1 * (.25 + .75 * cs[0].open))) : 0, gl = (VEL ? .07 : .55) * Math.sqrt(day);   // 絲絨幾乎不透光
-      U.uGlow.value.set(gl, gl * .93, gl * .8); U.uSash.value = W.window.open * .48;
-    });
-
-    /* ---- 束帶：金色流蘇繩把絲絨簾束在腰部，牆上一個黃銅掛鉤 ---- */
-    if (VEL) {
-      // 12-09 晚 使用者：繩子材質很糟 → 原本是帶金屬感的素色管子；改成三股搓的棉麻繩（a/rope.webp，精修會話做），不反光
-      const ropeT = G.hasImg('rope.webp') ? G.tex('rope.webp', { rep: [14, 1] }) : null, ropeN = G.hasImg('rope-n.webp') ? G.tex('rope-n.webp', { rep: [14, 1] }) : null; if (ropeN) ropeN.encoding = T.LinearEncoding;
-      const ropeM = M(ropeT ? 0xffffff : 0x8f7248, { map: ropeT, normalMap: ropeN, roughness: .95, metalness: 0 }), tieG = group(S);   // 拉上窗簾時束帶解開（藏起來）
-      [-1, 1].forEach(s => {
-        const cx = s * (XO - .105), cz = ROD_Z + .07;
-        const curve = new T.CatmullRomCurve3([[-.13, .0, -.02], [-.12, -.01, .06], [0, -.018, .095], [.11, -.008, .06], [.13, .0, -.02], [.13, .004, -.075]].map(p => new T.Vector3(cx + s * p[0], TB + p[1], cz + p[2])), false);
-        const rope = new T.Mesh(new T.TubeGeometry(curve, 64, .0065, 12, false), ropeM); rope.castShadow = true; tieG.add(rope);
-        const tas = group(tieG, cx - s * .12, TB - .01, cz + .05);
-        ball(.011, ropeM, tas, 0, -.008, 0, 1, 1.15, 1); cyl(.0075, .0085, .006, ropeM, tas, 0, -.022, 0);                // 流蘇：繩結、束口、一圈圈垂下的線（24 根細錐，長短微差）
-        for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = i % 2 ? .0085 : .005, L2 = .075 + (i * 7 % 5) * .003; const th = cyl(.0018, .0012, L2, ropeM, tas, Math.cos(a) * r, -.024 - L2 / 2, Math.sin(a) * r, 5); th.rotation.z = Math.cos(a) * .05; th.rotation.x = -Math.sin(a) * .05; }
-        cyl(.012, .012, .006, brass, S, s * (XO + .015), TB, -RZ + .003, 20).rotation.x = Math.PI / 2;
-        cyl(.004, .004, .05, brass, S, s * (XO + .015), TB, -RZ + .028, 10).rotation.x = Math.PI / 2;
-      });
-      W.anim.push(() => { tieG.visible = W.curtains[0].open > .9; });
-    }
-
-    // 12-09 晚：亞麻捲簾拿掉（絲絨簾本身可以拉上了，收音機要回窗台）
   }
 
   /* ================= 燈光 ================= */
@@ -925,7 +635,7 @@ G.buildWorld = () => {
 
   // ---- 馬來貘 ----
   const bed = G.node(group(S, -1.45, 0, -1.5), 'petbed');   // 貘的窩（模型另外一件）
-  const tp = G.node(group(S, -1.45, .112, -1.5, -.9), 'tapir'); tp.scale.set(1.72, 1.72, 1.95);   // 12-09 晚 使用者：貘太瘦小、坐墊大它好多 → 放大、加寬 // 書桌左邊的角落（原本在書架前會擋路）
+  const tp = G.node(group(S, -1.45, .078, -1.5, -.9), 'tapir');   // 12-09 晚 使用者：「跟畸形怪物一樣」→ 這裡不准再縮放（之前 1.72／1.72／1.95 非等比，臉壓扁、頭腳陷進窩邊）；大小、胖瘦一律在模型裡定（koros-3d/blender/assets/tapir.py 的 LEN），窩是配牠身長的橢圓（petbed.py） // 書桌左邊的角落（原本在書架前會擋路）
   const cushM = M(0xc96f52, { roughness: 1 });
   G.col(-1.84, -1.9, -1.06, -1.12);
   const tBlack = M(0x29282a, { roughness: .9 }), tWhite = M(0xf1ede4, { roughness: .9 });
@@ -939,7 +649,7 @@ G.buildWorld = () => {
   ball(.011, tWhite, thead, -.012, .03, .026, 1, 1.2, .5); ball(.011, tWhite, thead, -.012, .03, -.026, 1, 1.2, .5);
   [[.07, -.04], [.07, .04], [-.08, -.035], [-.08, .035]].forEach(([x, z]) => ball(.017, tBlack, body, x, .008, z, 1.3, .55, 1));
   const zzzTex = G.tex('fx-zzz.webp');
-  const zzz = new T.Sprite(new T.SpriteMaterial({ map: zzzTex, transparent: true, opacity: 0, depthWrite: false })); zzz.scale.set(.06, .06, 1); zzz.userData.keep = true; tp.add(zzz);
+  const zzz = new T.Sprite(new T.SpriteMaterial({ map: zzzTex, transparent: true, opacity: 0, depthWrite: false })); zzz.scale.set(.1, .1, 1); zzz.userData.keep = true; tp.add(zzz);
   W.tapir = { root: tp, body, head: thead, snout, poke: 0, n: 0, zzz, zk: 0, y0: .03 };
   G.node(tp, 'tapir', n => { if (n.Body) { W.tapir.body = n.Body; W.tapir.y0 = n.Body.position.y; } if (n.Head) W.tapir.head = n.Head; if (n.Snout) W.tapir.snout = n.Snout; });
   const tpDef = reg(tp, { id: 'tapir', zone: 'tapir', name: '馬來貘', verb: '戳一下', kind: 'use', use() { const tpr = W.tapir; tpr.poke = 1; tpr.kind = tpr.n++ % 3; tpr.zk = 1; AU.play(tpr.kind === 1 ? 'squeak' : 'huff', P(tp)); G.say('tapir'); } }).userData.def;
@@ -953,7 +663,7 @@ G.buildWorld = () => {
       a.poke = Math.max(0, a.poke - dt * .7); }
     a.body.scale.set(1, sy, 1); a.body.rotation.x = rz; a.body.position.y = a.y0 + jy; a.head.rotation.z = hz; a.snout.rotation.z = 0;
     a.zk = Math.max(0, a.zk - dt * .35); const zl = (t * .25) % 1, zv = Math.max(a.zk, .35);
-    a.zzz.position.set(.12 + zl * .04, .1 + zl * .12, 0); a.zzz.material.opacity = Math.sin(zl * Math.PI) * zv;
+    a.zzz.position.set(.2 + zl * .07, .2 + zl * .2, 0); a.zzz.material.opacity = Math.sin(zl * Math.PI) * zv;
   });
 
   /* ================= 軟木板（經歷，左牆） ================= */
@@ -1406,7 +1116,7 @@ G.buildWorld = () => {
   }
   // 12-09：窗簾、捲簾、昆蟲標本盒那幾段程式不動（別的會話負責），登記後在這裡補 id／動詞：絲絨簾不能拉 → 只能檢視；標本盒掛牆 → 只能檢視
   (G.items || []).forEach(o => { const d = o.userData && o.userData.def; if (!d) return;
-    if (d.name === '窗簾' && !d.id) Object.assign(d, { id: 'velvet', zone: 'window', name: '窗簾', verb: () => W.curtains[0].target ? '拉上窗簾' : '拉開窗簾' });   // 12-09 晚 使用者：窗簾要能拉
+    if (d.name === '窗簾' && !d.id) Object.assign(d, { id: 'velvet', zone: 'window' });   // 12-09 晚 使用者：窗簾要能拉
     else if (d.name === '捲簾' && !d.id) { const v0 = d.verb; Object.assign(d, { id: 'blind', zone: 'window' }); if (typeof v0 === 'function') d.verb = () => { const s = String(v0()); return /拉|放|關|下/.test(s) ? '拉下' : /收|捲|開|上/.test(s) ? '捲起' : s; }; }
     else if (d.name === '昆蟲標本盒' && !d.id) Object.assign(d, { id: 'specimen', zone: 'shelf', verb: '檢視', kind: 'view', card: undefined, use: undefined });
   });

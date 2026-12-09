@@ -38,5 +38,6 @@
   "floor_plant": "models/floor_plant.glb",
   "reading_table": "models/reading_table.glb",
   "phone": "models/phone.glb",
-  "koros_statue": "models/koros_statue.glb"
+  "koros_statue": "models/koros_statue.glb",
+  "curtain": "models/curtain.glb"
 }
