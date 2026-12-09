@@ -1,0 +1,368 @@
+/* Koros Studio 3D — 時間與天氣（12-09）
+   選單可以切換時間（清晨／白天／黃昏／夜晚）與天氣（晴／多雲／陰／雨／雷雨／霧）。
+   預設「比照真實世界」：時間照訪客自己的時鐘，天氣抓 Open-Meteo（不跳定位詢問；已經允許過定位才用所在地，否則用台北）。
+   對外：G.setTime(phase|'real', instant)、G.setWeather(kind|'real', instant)、G.envState()。 */
+(() => {
+  const ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const TIMES = { real: '比照真實世界', dawn: '清晨', day: '白天', dusk: '黃昏', night: '夜晚' };
+  const KINDS = { real: '比照真實世界', sunny: '晴', cloudy: '多雲', overcast: '陰', rain: '雨', storm: '雷雨', fog: '霧' };
+  G.ENV_LABEL = { time: TIMES, weather: KINDS };
+
+  /* ---------- 太陽 ----------
+     s＝(時刻－正午)／半個白天長：-1＝日出、+1＝日落，絕對值越大越晚。半日長照台灣緯度隨季節變（冬天短、夏天長） */
+  const solar = (d = new Date()) => {
+    const doy = (d - new Date(d.getFullYear(), 0, 0)) / 864e5, half = 6.08 + .78 * Math.cos(2 * Math.PI * (doy - 172) / 365);
+    let h = d.getHours() + d.getMinutes() / 60; if (h < 4) h += 24;      // 半夜一點也算「日落後很久」
+    return (h - 11.9) / half;
+  };
+  const S_OF = { dawn: -.97, day: .3, dusk: .97, night: 1.9 };
+  const fromS = s => { const a = Math.abs(s); return { day: 1 - ss(.86, 1.16, a), warm: Math.exp(-Math.pow((a - .99) / .15, 2)), el: Math.max(0, Math.cos(Math.min(a, 1) * Math.PI / 2)), side: s < 0 ? -1 : 1 }; };
+  const phaseOf = s => { const a = Math.abs(s); return a > 1.12 ? 'night' : a > .8 ? (s < 0 ? 'dawn' : 'dusk') : 'day'; };
+
+  /* ---------- 天氣 ---------- */
+  // sun 直射光、hemi 天光、sat 窗外飽和度、cloud 雲量、grey 灰天、dark 景物變暗、haze 霧氣、rain 雨量、storm 雷雨、wind 風
+  const WX = {
+    sunny:    { sun: 1,   hemi: 1,   sat: 1,   cloud: 0,   grey: 0,   dark: 0,   haze: 0,   rain: 0,   storm: 0, wind: .3 },
+    cloudy:   { sun: .55, hemi: .9,  sat: .8,  cloud: .8,  grey: .1,  dark: .16, haze: .06, rain: 0,   storm: 0, wind: .4 },
+    overcast: { sun: .1,  hemi: .72, sat: .6,  cloud: .3,  grey: .92, dark: .26, haze: .16, rain: 0,   storm: 0, wind: .45 },
+    rain:     { sun: .04, hemi: .58, sat: .5,  cloud: .35, grey: 1,   dark: .42, haze: .3,  rain: 1,   storm: 0, wind: .6 },
+    storm:    { sun: .02, hemi: .46, sat: .42, cloud: .45, grey: 1,   dark: .56, haze: .34, rain: 1.4, storm: 1, wind: .95 },
+    fog:      { sun: .2,  hemi: .8,  sat: .5,  cloud: 0,   grey: .55, dark: .1,  haze: .64, rain: 0,   storm: 0, wind: .12 },
+    windy:    { sun: .9,  hemi: 1,   sat: .97, cloud: .4,  grey: 0,   dark: .02, haze: 0,   rain: 0,   storm: 0, wind: 1 },
+  };
+  G.ENV_WX = WX;
+  // WMO 天氣代碼 → 選項
+  const wmo = (c, cc, pr) => {
+    if (c >= 95) return 'storm';
+    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+    if (c >= 71 && c <= 86) return 'overcast';           // 下雪：這裡沒有雪景，先當陰天
+    if (c === 45 || c === 48) return 'fog';
+    if (pr > .2) return 'rain';
+    if (c === 3) return 'overcast';
+    if (c === 2) return 'cloudy';
+    return cc > 60 ? 'cloudy' : 'sunny';
+  };
+
+  /* ---------- 實際天氣（Open-Meteo，不用金鑰） ---------- */
+  const REAL = G.REALWX = { kind: null, place: '台北', ok: false, done: false };
+  const CK = 'koros3d-wx', TPE = { lat: 25.03, lon: 121.56, place: '台北' };
+  async function where() {
+    try {
+      if (navigator.permissions && navigator.geolocation) {
+        const p = await navigator.permissions.query({ name: 'geolocation' });
+        if (p.state === 'granted') {   // 只在已經允許過的時候用，不主動跳出詢問
+          const pos = await new Promise((ok, ng) => navigator.geolocation.getCurrentPosition(ok, ng, { timeout: 3000, maximumAge: 18e5 }));
+          return { lat: pos.coords.latitude, lon: pos.coords.longitude, place: '所在地' };
+        }
+      }
+    } catch (e) { }
+    return TPE;
+  }
+  async function fetchReal() {
+    const loc = await Promise.race([where(), new Promise(r => setTimeout(() => r(TPE), 3500))]);
+    const ac = window.AbortController ? new AbortController() : null, to = setTimeout(() => ac && ac.abort(), 4000);
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat.toFixed(2)}&longitude=${loc.lon.toFixed(2)}&current=weather_code,is_day,cloud_cover,precipitation&timezone=auto`;
+    try {
+      const j = await fetch(url, { signal: ac && ac.signal }).then(r => r.json()), cu = j.current;
+      REAL.kind = wmo(cu.weather_code, cu.cloud_cover, cu.precipitation); REAL.place = loc.place; REAL.ok = true; REAL.err = '';
+      try { sessionStorage.setItem(CK, JSON.stringify({ t: Date.now(), kind: REAL.kind, place: REAL.place, ok: true })); } catch (e) { }
+    } finally { clearTimeout(to); }
+  }
+  G.realWeather = (async () => {
+    try { const c = JSON.parse(sessionStorage.getItem(CK) || 'null'); if (c && c.kind && Date.now() - c.t < 30 * 6e4) { Object.assign(REAL, c, { done: true }); return REAL; } } catch (e) { }
+    try { await fetchReal(); }
+    catch (e) {   // 抓不到就安靜地當晴天；載入中主執行緒很忙可能逾時，過一陣子再悄悄試一次
+      REAL.kind = 'sunny'; REAL.ok = false; REAL.err = String(e && e.message || e);
+      setTimeout(() => fetchReal().then(() => G.onRealWeather && G.onRealWeather()).catch(e2 => { REAL.err = String(e2 && e2.message || e2); }), 12000);
+    }
+    REAL.done = true; return REAL;
+  })();
+
+  /* ---------- 窗外照片的調色（白天照片＋夜景照片，在 shader 裡依時間天氣調） ----------
+     c 是 sRGB 值；最後轉成線性再乘 uGain（窗外比室內亮，像真的窗戶不像掛畫） */
+  const SKY_DECL = `
+uniform sampler2D uNightTex; uniform float uNight, uWarm, uDawn, uDay, uSat, uGrey, uCloud, uDark, uHaze, uRain, uFlash, uTime, uGain, uVS;
+float eh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float en(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(eh(i), eh(i + vec2(1., 0.)), f.x), mix(eh(i + vec2(0., 1.)), eh(i + vec2(1., 1.)), f.x), f.y); }
+float efbm(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 5; i++) { v += a * en(p); p = p * 2.03 + vec2(1.7, 9.2); a *= .5; } return v; }
+// 遠處的細雨絲：每欄自己的速度與相位、長短不一
+float rainL(vec2 p, float t, float sp) {
+  float col = floor(p.x), r = eh(vec2(col, 3.1));
+  p.y += t * sp * (.75 + .5 * r) + r * 37.;
+  float rn = eh(vec2(col, floor(p.y))), fy = fract(p.y), fx = fract(p.x), ln = .25 + .45 * eh(vec2(col, floor(p.y) + .5));
+  return step(.86, rn) * smoothstep(0., .12, fy) * (1. - smoothstep(ln * .6, ln, fy)) * max(0., 1. - abs(fx - .5) * 2.2);
+}
+`;
+  const SKY_FRAG = `
+  // 取樣往上挪 uVS：窗裡才看得到天空和樹梢；超出照片上緣的部分把最上面的天空慢慢拉長
+  float vy = vUv.y + uVS;
+  vec2 uv = vec2(vUv.x, vy < .9 ? vy : .9 + (vy - .9) * (.095 / (.1 + uVS)));
+  // 雨幕、霧：遠景整片變柔（像濕玻璃外看出去）
+  float bias = 2.2 * min(uRain, 1.) + 1.2 * uHaze;
+  vec4 dT = texture2D(map, uv, bias), nT = texture2D(uNightTex, uv, bias * .6);
+  vec3 c = dT.rgb; float lumD = dot(c, vec3(.299, .587, .114));
+  // 天空遮罩：亮、偏冷、在上半部（樹梢與屋頂不算）
+  float sky = smoothstep(.6, .78, lumD) * smoothstep(-.2, -.06, dT.b - dT.g) * smoothstep(.28, .5, uv.y);
+  float yTop = smoothstep(.35, 1., uv.y);
+  // 正中午：把照片本來的斜陽暖色收掉一點
+  c *= mix(vec3(1.), vec3(.93, .99, 1.08), uDay * (1. - uWarm));
+  c = mix(c, c * 1.04 + .02, uDay * (1. - uWarm) * (1. - sky));
+  // 黃昏：天空地平線橘、往上轉藍紫；樹變成逆光的深色剪影
+  // 清晨（uDawn）：偏藍的陰影、天空淡桃粉到淡藍，只帶一點點晨霧
+  vec3 wSky = mix(mix(vec3(1., .52, .25) * .85, vec3(.52, .56, .78), yTop), mix(vec3(1., .80, .70), vec3(.70, .78, .95), yTop), uDawn);
+  c = mix(c, c * mix(vec3(1.04, .84, .68) * .74 * .6, vec3(.78, .86, 1.0) * .72, uDawn), uWarm * (1. - sky));
+  c = mix(c, wSky * (.8 + .25 * lumD), uWarm * sky * .85);
+  c = mix(c, vec3(.80, .80, .86), uWarm * uDawn * .1 * (.3 + .7 * smoothstep(.15, .6, uv.y)));
+  // 雲（大片、扁長、慢慢飄）
+  vec2 cp = vec2(vUv.x, vy) * vec2(2.6, 6.2) + vec2(uTime * .0035, 0.);
+  float f = efbm(cp), cl = smoothstep(.44, .7, f) * uCloud;
+  vec3 clC = mix(vec3(.95, .95, .94), vec3(.63, .65, .69), smoothstep(.55, .92, f));
+  clC *= mix(vec3(1.), mix(vec3(1.05, .74, .56), vec3(1.02, .88, .86), uDawn), uWarm);
+  c = mix(c, clC, cl * sky);
+  // 灰天：整片天空換成平的灰，地平線亮一點
+  vec3 gSky = mix(vec3(.83, .84, .85), vec3(.68, .7, .73), yTop) * (1. - uDark * .45);
+  gSky *= mix(vec3(1.), vec3(1.0, .86, .76), uWarm * .7);
+  c = mix(c, gSky * (.94 + .1 * f), uGrey * sky);
+  // 陰雨：景物褪色、變暗、反差變小（沒有陽光照出的亮塊）
+  float l = dot(c, vec3(.299, .587, .114));
+  c = mix(vec3(l), c, uSat);
+  c = mix(c, mix(c, vec3(l) * .85 + .04, .4), uGrey * (1. - sky));
+  c *= 1. - uDark * (1. - sky) * .85;
+  // 霧與雨幕：整片均勻發白、反差變小（上面只多一點點）
+  c = mix(c, gSky * (1. - uDark * .3), uHaze * (.75 + .25 * smoothstep(.15, .62, uv.y)));
+  c = mix(c, vec3(dot(c, vec3(.33))), uHaze * .4);
+  // 遠處的細雨絲（兩層、很淡）
+  vec2 rp = vec2(vUv.x + vy * .03, vy);
+  float st = min(1., rainL(rp * vec2(700., 40.), uTime, 18.) + .7 * rainL(rp * vec2(1150., 64.) + 13.7, uTime, 26.)) * min(uRain, 1.);
+  c = mix(c, vec3(.9, .92, .94), st * .14);
+  // 夜：換成夜景照片；陰雨的夜空被路燈照成橘褐
+  vec3 nc = nT.rgb;
+  nc = mix(nc, vec3(.17, .13, .10) * (1. - uDark * .3), uGrey * sky * .85);
+  nc = mix(nc, vec3(.13, .12, .12), uHaze * .5);
+  nc *= 1. - uDark * (1. - sky) * .45;
+  nc += vec3(.035) * st;
+  c = mix(c, nc, uNight);
+  // 閃電：天空亮起來，樹反而變成黑色剪影
+  float skyL = max(sky, yTop * .6);
+  c *= 1. - .5 * uFlash * (1. - skyL);
+  c += uFlash * vec3(.7, .76, .9) * skyL;
+  vec4 lin = mapTexelToLinear(vec4(max(c, 0.), 1.)); lin.rgb *= uGain;
+  diffuseColor *= lin;
+`;
+
+  /* ---------- 窗玻璃上的雨滴（一張貼圖，上下兩半各給一扇窗；1.26×1.02 公尺 → 1024×830 不拉長） ---------- */
+  function dropsCanvas(seed) {
+    let s = seed; const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    return G.canvas(1024, 830, (g, w, h) => {
+      // 流下來的水痕：細、彎、尾端一顆大水珠
+      for (let i = 0; i < 26; i++) {
+        let x = R() * w, y = R() * h * .7; const len = 40 + R() * 220, wd = .8 + R() * 1.4;
+        g.strokeStyle = `rgba(235,242,248,${.12 + R() * .12})`; g.lineWidth = wd * 1.6; g.beginPath(); g.moveTo(x, y);
+        for (let k = 0; k < len; k += 6) { x += (R() - .5) * 1.6; y += 6; g.lineTo(x, y); } g.stroke();
+        g.strokeStyle = `rgba(10,14,18,${.06 + R() * .06})`; g.lineWidth = wd * .5; g.beginPath(); g.moveTo(x + wd * .6, y - len); g.lineTo(x + wd * .6, y); g.stroke();
+        drop(g, x, y, 2.6 + R() * 2.4);
+      }
+      // 水珠：本體很淡、外圈稍暗；大顆的下方有一點天空的亮光（水珠像小透鏡，把亮的天空倒過來）
+      for (let i = 0; i < 1300; i++) { const r = Math.pow(R(), 2.2) * 7 + 1.4; drop(g, R() * w, R() * h, r); }
+      function drop(g, x, y, r) {
+        const gr = g.createRadialGradient(x, y + r * .15, r * .1, x, y, r);
+        gr.addColorStop(0, 'rgba(225,232,238,.12)'); gr.addColorStop(.65, 'rgba(200,210,220,.18)'); gr.addColorStop(1, 'rgba(15,20,26,.35)');
+        g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * .92, r, 0, 0, 7); g.fill();
+        if (r > 3) { g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(x - r * .1, y + r * .4, r * .42, r * .26, 0, 0, 7); g.fill(); }
+        if (r > 4) { g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.arc(x + r * .3, y - r * .45, r * .12, 0, 7); g.fill(); }
+      }
+    });
+  }
+  // 雨絲的貼圖：中間亮、兩側和兩端淡出（不是 1 像素的硬線）
+  function streakCanvas() {
+    return G.canvas(16, 64, (g, w, h) => {
+      const id = g.createImageData(w, h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const a = Math.exp(-Math.pow((x + .5 - w / 2) / (w * .2), 2)) * Math.pow(Math.sin(Math.PI * (y + .5) / h), .8), j = (y * w + x) * 4;
+        id.data[j] = id.data[j + 1] = id.data[j + 2] = 255; id.data[j + 3] = Math.round(a * 255);
+      }
+      g.putImageData(id, 0, 0);
+    });
+  }
+
+  G.initEnv = W => {
+    const T = G.T, S = G.S, L = W.lights, o = W.outside;
+    const keys = (location.hash || '').slice(1).split(/[,&+]/);   // 網址 #rain、#dusk、#rain,night 可以直接指定（測試用）
+    const mode = { time: keys.find(k => TIMES[k]) || 'real', weather: keys.find(k => KINDS[k]) || 'real' };
+    const cur = {}, tgt = {};
+    const lerpKeys = ['day', 'warm', 'el', 'side', ...Object.keys(WX.sunny)];
+    let kind = 'sunny', sNow = 0, flash = 0, flash2 = 0, flashT = 8, thunderAt = 0;
+    W.lamp.on = !!W.lamp.on; W.lamp.k = 0;
+
+    // 窗外照片的 shader
+    const U = { uNightTex: { value: o.skyNight }, uNight: { value: 0 }, uWarm: { value: 0 }, uDawn: { value: 0 }, uDay: { value: 1 }, uSat: { value: 1 }, uGrey: { value: 0 }, uCloud: { value: 0 }, uDark: { value: 0 }, uHaze: { value: 0 }, uRain: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uGain: { value: 1 }, uVS: { value: 0 } };
+    G.envSkyU = U;   // 測試時可以調 uVS（照片往上挪多少）
+    o.skyM.map = o.skyDay; o.skyM.color.set(0xffffff);
+    o.skyM.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SKY_DECL).replace('#include <map_fragment>', SKY_FRAG); };
+    o.skyM.customProgramCacheKey = () => 'koros-sky-env2'; o.skyM.needsUpdate = true;
+
+    // 窗外的雨絲：細長面片（寬約 3 公釐、兩端淡出、轉向鏡頭），在窗外 0.2～1.4 公尺。物件一直掛著、不下雨時畫 0 條（後製的描邊才不會在開始下雨那一下描到）
+    const RAIN_N = 1100, rainX = new Float32Array(RAIN_N), rainY = new Float32Array(RAIN_N), rainZ = new Float32Array(RAIN_N), rainSp = new Float32Array(RAIN_N), rainLen = new Float32Array(RAIN_N), rainNear = new Float32Array(RAIN_N);
+    const rV = new Float32Array(RAIN_N * 12), rUV = new Float32Array(RAIN_N * 8), rC = new Float32Array(RAIN_N * 12), rI = new Uint16Array(RAIN_N * 6);
+    for (let i = 0; i < RAIN_N; i++) {
+      rainX[i] = G.rnd(-1.9, 1.9); rainY[i] = G.rnd(0, 3.2); rainZ[i] = G.rnd(-2.2, -3.4); rainSp[i] = G.rnd(6.5, 8.5); rainLen[i] = G.rnd(.1, .3);
+      rainNear[i] = 1 - ss(.25, 1.0, -2.05 - rainZ[i]);   // 夜裡只有離窗一公尺內的被室內的燈照到
+      rUV.set([0, 1, 1, 1, 0, 0, 1, 0], i * 8); const a = i * 4; rI.set([a, a + 2, a + 1, a + 1, a + 2, a + 3], i * 6);
+    }
+    const rainGeo = new T.BufferGeometry();
+    rainGeo.setAttribute('position', new T.BufferAttribute(rV, 3)); rainGeo.setAttribute('uv', new T.BufferAttribute(rUV, 2)); rainGeo.setAttribute('color', new T.BufferAttribute(rC, 3)); rainGeo.setIndex(new T.BufferAttribute(rI, 1));
+    rainGeo.setDrawRange(0, 0);
+    const rainM = new T.MeshBasicMaterial({ map: G.texFrom(streakCanvas()), vertexColors: true, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: T.AdditiveBlending, side: T.DoubleSide });
+    const rainMesh = new T.Mesh(rainGeo, rainM); rainMesh.frustumCulled = false; rainMesh.castShadow = rainMesh.receiveShadow = false; rainMesh.renderOrder = 2; S.add(rainMesh);
+    const cRainDay = new T.Color(.78, .82, .86), cRainNight = new T.Color(1, .8, .55);
+
+    // 玻璃上的雨滴：上扇固定、下扇跟著窗框一起推。貼圖等閒下來才畫（或第一次下雨時），不擋載入
+    const dropM = new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false });
+    let dropsBuilt = false;
+    const buildDrops = () => {
+      if (dropsBuilt) return; dropsBuilt = true;
+      dropM.map = G.texFrom(dropsCanvas(97)); dropM.needsUpdate = true;
+      try { G.R.initTexture && G.R.initTexture(dropM.map); } catch (e) { }
+    };
+    setTimeout(() => (window.requestIdleCallback || (f => setTimeout(f, 1)))(buildDrops, { timeout: 15000 }), 6000);
+    const RZ = W.RZ, WX2 = 1.26, GH = .51;
+    const dropTop = new T.Mesh(new T.PlaneGeometry(WX2, GH), dropM); dropTop.position.set(0, 1.835, -RZ - .045 - .024); dropTop.renderOrder = 3; S.add(dropTop);
+    const dropLow = new T.Mesh(new T.PlaneGeometry(WX2, GH), dropM); dropLow.renderOrder = 3;
+    dropLow.geometry.attributes.uv.array.forEach((v, i, a) => { if (i % 2 === 1) a[i] = v * .5 + .5; }); dropTop.geometry.attributes.uv.array.forEach((v, i, a) => { if (i % 2 === 1) a[i] = v * .5; });
+    S.add(dropLow);
+    [dropTop, dropLow].forEach(m => { m.castShadow = m.receiveShadow = false; });   // 物件一直掛著（原因同雨絲），不下雨時材質不畫
+    dropM.visible = false;
+
+    const timeTarget = () => { sNow = mode.time === 'real' ? solar() : S_OF[mode.time]; Object.assign(tgt, fromS(sNow)); };
+    // 檯燈：只有「該不該開」真的改變時才自動開關（換到晚上、開始下雨）；同一個選項再按一次、或天氣重抓回來，都不去動使用者自己開關的燈
+    let lampWant = null;
+    const autoLamp = quiet => { const want = tgt.day < .55 || tgt.warm > .45 || tgt.rain > 0; if (!quiet && want !== lampWant) W.lamp.on = want; lampWant = want; };
+    const audio = () => AU.setEnv({ night: tgt.day < .5, rain: tgt.rain > 0, heavy: tgt.storm > 0, windy: tgt.wind > .8 });
+    const settle = () => { W.night = tgt.day < .5; W.phase = phaseOf(sNow); G.WEATHER.now = kind; W.weather = kind; W.wind = tgt.wind; };
+
+    G.setTime = (m, instant) => {
+      if (!TIMES[m]) m = 'real'; mode.time = m; timeTarget(); autoLamp(); settle(); audio();
+      if (instant) { lerpKeys.forEach(k => cur[k] = tgt[k]); W.lamp.k = W.lamp.on ? 1 : 0; }
+      G.envUI && G.envUI();
+    };
+    G.setWeather = (m, instant, quiet) => {
+      if (!KINDS[m] && !WX[m]) m = 'real'; mode.weather = m;
+      kind = m === 'real' ? (REAL.kind || 'sunny') : m;
+      Object.assign(tgt, WX[kind]); autoLamp(quiet); settle(); audio();
+      if (instant) { lerpKeys.forEach(k => cur[k] = tgt[k]); W.lamp.k = W.lamp.on ? 1 : 0; }
+      G.envUI && G.envUI();
+    };
+    // 舊的介面：測試腳本還在用。它們要的是「固定的白天／夜晚」，所以天氣也固定成晴，截圖才不會跟著台北當下天氣變
+    G.setNight = (n, instant) => { G.setTime(n ? 'night' : 'day', instant); G.setWeather('sunny', instant); };
+    G.envState = () => ({ time: mode.time, weather: mode.weather, phase: phaseOf(sNow), kind, label: { time: TIMES[mode.time], weather: KINDS[kind] }, real: { place: REAL.place, kind: REAL.kind, ok: REAL.ok, done: REAL.done, err: REAL.err, phase: phaseOf(solar()) }, lamp: W.lamp.on, k: Object.assign({}, cur) });
+    G.envAudio = audio;
+    // 「比照真實世界」那一行：台北・多雲・19:06（抓不到天氣就只寫地點和時間，不把失敗秀給訪客看）
+    G.envNowText = () => {
+      const d = new Date(), hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+      if (!REAL.done) return `${REAL.place}・查詢中・${hm}`;
+      return REAL.ok ? `${REAL.place}・${KINDS[REAL.kind] || '晴'}・${hm}` : `${REAL.place}・${hm}`;
+    };
+
+    // 起始：照實際（網址有指定就照網址）
+    G.setTime(mode.time, true); G.setWeather(mode.weather, true);
+    // 實際天氣回來：還在標題畫面就直接套用（含檯燈）；已經進房間了就慢慢轉、不動檯燈
+    G.onRealWeather = () => { if (mode.weather === 'real') { const title = document.body.dataset.state === 'title'; G.setWeather('real', title, !title); } else G.envUI && G.envUI(); };
+    G.realWeather.then(() => G.onRealWeather());
+    // 跟著實際時間慢慢走；檯燈只在「該不該開」改變時才自動切
+    setInterval(() => {
+      if (mode.time === 'real') { timeTarget(); autoLamp(); settle(); audio(); }
+      G.envUI && G.envUI();   // 「現在外面」那行的時間
+    }, 60000);
+
+    // 窗玻璃（晚上像一面暗鏡子：不透明度拉高、保留反射）與天花板的自發光（晚上不該自己亮）
+    const markMats = () => {
+      const win = W.window && W.window.sash && W.window.sash.parent;
+      if (win) win.traverse(ob => { if (!ob.isMesh) return; for (const m of [].concat(ob.material)) if (m && m.isMeshStandardMaterial && m.transparent && m.opacity < .5 && !m.userData.keepEnv) { m.userData.keepEnv = true; m.userData.op0 = m.opacity; } });
+    };
+
+    const sunPos = new T.Vector3(), cA = new T.Color(), cB = new T.Color(), cMoon = new T.Color().setHSL(.6, .35, .72), cFlash = new T.Color(.8, .85, 1), cClr = new T.Color(), cTmp = new T.Color();
+    const sunBase = 2.1, camP = G.cam.position;
+    return (dt, t) => {
+      const k = Math.min(1, dt * 1.3);
+      for (const key of lerpKeys) cur[key] += (tgt[key] - cur[key]) * k;
+      const { day, warm, el, side } = cur, dark = 1 - day, curt = W.curtains[0].open, curtK = .25 + .75 * curt;
+      // 閃電：雷雨時每隔一陣子閃兩下，過一兩秒打雷
+      if (cur.storm > .5) { flashT -= dt; if (flashT <= 0) { flashT = G.rnd(7, 19); flash = 1; flash2 = .16 + Math.random() * .12; thunderAt = t + G.rnd(.8, 2.6); } }
+      if (flash2 > 0) { flash2 -= dt; if (flash2 <= 0) flash = .8; }
+      if (thunderAt && t > thunderAt) { thunderAt = 0; AU.thunder && AU.thunder(); }
+      flash = Math.min(1, Math.max(0, flash - Math.max(0, dt) * 5.5)); const fl = flash * flash;
+      // 太陽：正午高；清晨黃昏低而斜，但不低到全打在玩家身後的牆上——窗格的光影要落在書桌、地板和側牆靠前的地方
+      const elS = Math.max(el, .12 + .2 * warm);
+      sunPos.set(-1.4 * elS + side * (3.4 - 1.2 * warm) * (1 - elS), 1.25 + 3.35 * elS, -6.5);
+      L.sun.position.copy(sunPos);
+      const dawn = Math.max(0, Math.min(1, -side)); cA.setHSL(.1, .5, .84); cB.setHSL(.06 + .04 * dawn, .9 - .38 * dawn, .6 + .12 * dawn); cA.lerp(cB, warm); cA.lerp(cMoon, dark);
+      cA.lerp(cFlash, Math.min(1, fl));
+      L.sun.color.copy(cA);
+      // 黃昏的斜陽是主光（比天光強很多，光帶和陰影才分得開）；閃電也打在這盞上，窗框的影子才會一閃而過
+      L.sun.intensity = (sunBase * cur.sun * day * (.6 + .4 * ss(0, .35, el)) * (1 + .7 * warm * (1 - .4 * dawn)) + .05 * cur.sun * dark + 4 * fl) * curtK;
+      // 天光：陰雨天整體更暗、偏冷偏灰；黃昏壓低，讓斜陽的暖光帶跳出來（環境反射是固定的白窗，黃昏時把它的比重降下來，房間才會真的變暖）
+      const hk = Math.pow(cur.hemi, 1.6);
+      cA.setHSL(.09, .35 * cur.sat, .9); cB.setHSL(.07 + .5 * dawn, (.55 - .35 * dawn) * cur.sat, .78); cA.lerp(cB, warm);
+      cB.setHSL(.58, .15, .85); cA.lerp(cB, cur.grey * .85 * (1 - warm * .5)); cB.setHSL(.6, .35, .55); cA.lerp(cB, dark);
+      L.hemi.color.copy(cA);
+      L.hemi.intensity = (.1 + .52 * day) * (1 - .45 * warm) * hk + fl * .3;
+      L.fill.intensity = .32 * day * (.3 + .7 * hk) * (1 - .4 * warm) * (1 - .5 * cur.grey) + .03;
+      W.envT = (W.envT || 0) - dt;
+      if (W.envT <= 0) {
+        W.envT = .4; markMats();
+        const ek = (1 - .85 * dark) * (.3 + .7 * hk) * (1 - .45 * warm * day) * .42, gk = ek + (.35 - ek) * dark, ceilK = .25 + .75 * day;
+        S.traverse(ob => {
+          if (!ob.isMesh) return;
+          for (const m of [].concat(ob.material)) {
+            if (!m) continue;
+            if (m.isMeshStandardMaterial) {
+              if (m.userData.keepEnv) { m.envMapIntensity = gk; m.opacity = m.userData.op0 * (1 + 1.1 * dark); } else m.envMapIntensity = ek;
+              if (m.userData.ceilGlow === undefined) m.userData.ceilGlow = !!(m.emissive && m.emissive.getHex() === 0x3a3226);
+              if (m.userData.ceilGlow) m.emissiveIntensity = ceilK;
+            }
+          }
+        });
+      }
+      // 檯燈：自己的開關，白天也能開
+      W.lamp.k += ((W.lamp.on ? 1 : 0) - W.lamp.k) * Math.min(1, dt * 8);
+      W.lamp.light.intensity = W.lamp.k * 2.9; W.lamp.bulb.color.setHSL(.11, .6, .3 + W.lamp.k * .55);
+      // 窗外照片
+      U.uNight.value = ss(.05, .95, dark); U.uWarm.value = warm * (1 - .55 * cur.grey); U.uDawn.value = dawn; U.uDay.value = day; U.uSat.value = cur.sat;
+      U.uGrey.value = cur.grey; U.uCloud.value = cur.cloud; U.uDark.value = cur.dark; U.uHaze.value = cur.haze; U.uRain.value = cur.rain; U.uFlash.value = fl * .9; U.uTime.value = t;
+      U.uGain.value = (1 + .45 * day * (1 - .6 * warm)) * (1 - .12 * cur.grey * day);   // 白天窗外比牆亮（照室內曝光，窗戶接近過曝）
+      // 照片外圍（斜看超出遠景時）露出的是天空色，不是黑色
+      cClr.setRGB(.8, .85, .89).lerp(cTmp.setRGB(.74, .75, .77), cur.grey).lerp(cTmp.setRGB(.95, .68, .45), warm * (1 - dawn) * (1 - cur.grey) * .6).lerp(cTmp.setRGB(.03, .04, .07), U.uNight.value);
+      G.R.setClearColor(cClr);
+      // 雨
+      const rk = Math.min(1, cur.rain), raining = rk > .02;
+      if (raining) {
+        const n = Math.round(RAIN_N * Math.min(1, .6 * cur.rain)), slant = .014 + .04 * cur.storm, hw = .003;   // 雨：六成；雷雨：全部
+        const lampL = Math.max(W.lamp.k, W.pendant ? W.pendant.k * .8 : 0), sp = 1 + .25 * cur.storm;
+        for (let i = 0; i < n; i++) {
+          let y = rainY[i] - dt * rainSp[i] * sp; if (y < 0) { y += 3.2; rainX[i] = G.rnd(-1.9, 1.9); } rainY[i] = y;
+          const x = rainX[i], z = rainZ[i], len = rainLen[i], tx = x - slant * len * 6, ty = y - len;
+          const dx = x - camP.x, dz = z - camP.z, il = hw / (Math.hypot(dx, dz) || 1), wx = dz * il, wz = -dx * il, j = i * 12;
+          rV[j] = x - wx; rV[j + 1] = y; rV[j + 2] = z - wz; rV[j + 3] = x + wx; rV[j + 4] = y; rV[j + 5] = z + wz;
+          rV[j + 6] = tx - wx; rV[j + 7] = ty; rV[j + 8] = z - wz; rV[j + 9] = tx + wx; rV[j + 10] = ty; rV[j + 11] = z + wz;
+          const bN = rainNear[i] * (.1 + .9 * lampL) * dark, bD = 1 - dark;
+          const r = cRainDay.r * bD + cRainNight.r * bN, g = cRainDay.g * bD + cRainNight.g * bN, b = cRainDay.b * bD + cRainNight.b * bN;
+          for (let q = 0; q < 12; q += 3) { rC[j + q] = r; rC[j + q + 1] = g; rC[j + q + 2] = b; }
+        }
+        rainGeo.attributes.position.needsUpdate = true; rainGeo.attributes.color.needsUpdate = true;
+        rainGeo.setDrawRange(0, n * 6);
+        rainM.opacity = Math.min(.58, rk * (.18 + .3 * dark + .35 * fl));   // 後製描邊只略過 < .6 的半透明物件
+      } else if (rainGeo.drawRange.count) rainGeo.setDrawRange(0, 0);
+      if (raining && !dropsBuilt) buildDrops();
+      // 畫好之後就一直畫（不下雨時透明度 0），shader 在閒置時就編好，切到下雨那一下不會卡
+      dropM.visible = dropsBuilt; dropM.opacity = .45 * rk;
+      if (dropsBuilt && rk > .002) {
+        const sash = W.window.sash; sash.updateMatrixWorld(); dropLow.position.set(0, 1.305 + (sash.position.y - W.window.y0), -RZ - .022);
+        const b = .12 + .88 * day + .12 * W.lamp.k * dark + fl; dropM.color.setRGB(b * .95, b, b * 1.04);
+      }
+      // 曝光與手電筒
+      G.envDark = dark;
+      G.R.toneMappingExposure = 1.0 + dark * .25 + .1 * cur.grey * day;   // 陰雨天眼睛會適應一點，不要全部暗掉
+      W.night = dark > .5;
+    };
+  };
+})();

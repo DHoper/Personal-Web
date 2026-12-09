@@ -23,11 +23,11 @@ const G = {};
       const fin = im => { done++; onProg(done / list.length); IMG[n] = im; res(); };
       const load = (tries) => {
         const im = new Image(); im.decoding = 'async';
-        im.onload = () => fin(im);
-        im.onerror = () => { if (tries > 0) return load(tries - 1); console.warn('圖片載入失敗', n); const c = document.createElement('canvas'); c.width = c.height = 1; fin(c); };
-        im.src = 'a/' + n + (tries < 1 ? '?r=' + Date.now() : '');
+        im.onload = () => (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => fin(im));   // 12-09 載入優化：先在背景執行緒解碼好，之後畫進畫布、傳上 GPU 時不用在主執行緒同步解碼
+        im.onerror = () => { if (tries > 0) return setTimeout(() => load(tries - 1), 600 * (4 - tries)); console.warn('圖片載入失敗', n); const c = document.createElement('canvas'); c.width = c.height = 1; fin(c); };   // 12-09：伺服器忙時偶爾失敗（sp/22、sp/24）→ 隔一下再試，共 3 次
+        im.src = 'a/' + n + (tries < 3 ? '?r=' + Date.now() : '');
       };
-      load(1);
+      load(3);
     })));
   };
   G.texFrom = (src, o = {}) => {
@@ -37,6 +37,14 @@ const G = {};
     return t;
   };
   G.tex = (n, o) => G.texFrom(IMG[n], o);
+  G.hasImg = n => !!IMG[n];
+  // 12-09：紙張底（paper.webp 紙纖維＋淡泛黃，一張約 A4）。tint＝原本的紙色，用相乘疊一層；沒有圖時退回純色
+  G.paperFill = (g, w, h, tint = '#fbf7ee') => {
+    const im = IMG['paper.webp'];
+    if (!im) { g.fillStyle = tint; g.fillRect(0, 0, w, h); return; }
+    g.drawImage(im, 0, 0, w, h);
+    g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .5; g.fillStyle = tint; g.fillRect(0, 0, w, h); g.restore();
+  };
 
   /* ---------- 畫布工具 ---------- */
   G.canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); if (draw) draw(g, w, h); return c; };
@@ -113,7 +121,9 @@ const G = {};
      models.json 指定 glb 後，程式藏起原本的程式模型，放入 glb，
      再把 glb 裡有名字的節點交給 bind()，讓動畫、燈光、畫布貼圖接上新模型。 */
   G.NODES = {};
-  G.node = (root, id, bind) => { root.userData.isNode = true; root.userData.nodeId = id; G.NODES[id] = { root, bind }; return root; };
+  G.texJobs = [];   // 手機縮貼圖的非同步工作（見下面 swapModel）
+  const TOUCH_DEV = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
+  G.node =(root, id, bind) => { root.userData.isNode = true; root.userData.nodeId = id; G.NODES[id] = { root, bind }; return root; };
   G.swapModel = (id, gltf, cfg = {}) => {
     const e = G.NODES[id]; if (!e) { console.warn('沒有這個模型 id：', id); return; }
     const root = e.root, keep = c => c.userData.isItem || c.userData.isNode || c.userData.keep || c.userData.glb || c.isLight;
@@ -121,6 +131,7 @@ const G = {};
     const hideSet = new Set(); hidden.forEach(c => { c.visible = false; c.traverse(o => hideSet.add(o)); });
     for (let i = G.hitList.length - 1; i >= 0; i--) if (hideSet.has(G.hitList[i])) G.hitList.splice(i, 1);
     const scn = gltf.scene; scn.userData.glb = true;
+    const AN = G.R.capabilities.getMaxAnisotropy();
     if (cfg.scale) scn.scale.setScalar(cfg.scale);
     if (cfg.rotY) scn.rotation.y = cfg.rotY;
     if (cfg.offset) scn.position.fromArray(cfg.offset);
@@ -132,11 +143,36 @@ const G = {};
       if (o.isMesh) {
         o.castShadow = o.receiveShadow = true;
         const ms = Array.isArray(o.material) ? o.material : [o.material];
-        ms.forEach(m => { if (m && m.map) m.map.encoding = THREE.sRGBEncoding; if (m && m.emissiveMap) m.emissiveMap.encoding = THREE.sRGBEncoding; });
+        ms.forEach(m => { if (!m) return; if (m.map) m.map.encoding = THREE.sRGBEncoding; if (m.emissiveMap) m.emissiveMap.encoding = THREE.sRGBEncoding; ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { const t = m[k]; if (t && t.anisotropy !== AN) { t.anisotropy = AN; t.needsUpdate = true; } }); });
         let r = root; while (r && !r.userData.isItem) r = r.parent;
         if (r) { o.userData.root = r; G.hitList.push(o); }
       }
     });
+    // 12-09 渲染優化：手機（觸控，畫素比上限 1.25）上 2048 的模型貼圖跟 1024 看不出差別，卻吃 4 倍顯示記憶體、容易讓手機的 WebGL 崩掉
+    // → 只在觸控裝置把長邊 > 1024 的模型貼圖縮成 1024（非同步，game.js 進房間前會等 G.texJobs 做完）；桌機完全不動
+    if (TOUCH_DEV && typeof createImageBitmap === 'function') {
+      const byImg = new Map();
+      scn.traverse(o => {
+        if (!o.isMesh) return;
+        [].concat(o.material).forEach(m => {
+          if (!m) return;
+          for (const k in m) {
+            const t = m[k];
+            if (!t || !t.isTexture || t.isCubeTexture || t.isDataTexture || t.isVideoTexture || t.flipY !== false) continue;
+            const im = t.image; if (!im || !(Math.max(im.width || 0, im.height || 0) > 1024)) continue;
+            if (!byImg.has(im)) byImg.set(im, new Set()); byImg.get(im).add(t);
+          }
+        });
+      });
+      byImg.forEach((ts, im) => {
+        const s = 1024 / Math.max(im.width, im.height), w = Math.max(1, Math.round(im.width * s)), h = Math.max(1, Math.round(im.height * s));
+        G.texJobs.push(createImageBitmap(im, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high', premultiplyAlpha: 'none' }).then(bm => {
+          if (bm.width !== w || bm.height !== h) { if (bm.close) bm.close(); return; }   // 瀏覽器不支援縮放參數 → 維持原圖
+          ts.forEach(t => { t.image = bm; t.needsUpdate = true; });
+          if (im.close) im.close();                                                        // 原本的 ImageBitmap 釋放掉
+        }).catch(() => { }));
+      });
+    }
     root.userData.swapped = true;
     if (e.bind) try { e.bind(named, scn); } catch (err) { console.warn('bind', id, err); }
     return named;

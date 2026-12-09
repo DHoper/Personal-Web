@@ -126,7 +126,8 @@
     night(k) { postMat.uniforms.night.value = k; },
     render(S, cam, held) {
       if (!ON) { cam.layers.set(0); R.setRenderTarget(null); R.clear(); R.render(S, cam);
-        if (held) { R.clearDepth(); cam.layers.set(1); R.render(S, cam); cam.layers.set(0); } return; }
+        // 第二次（手上的東西）：矩陣在第一次已經更新過，不用再把整個場景的矩陣重算一遍（12-09 渲染優化）
+        if (held) { R.clearDepth(); cam.layers.set(1); const au = S.autoUpdate; S.autoUpdate = false; try { R.render(S, cam); } finally { S.autoUpdate = au; } cam.layers.set(0); } return; }
       resizeRT();
       const now = performance.now();
       if (now - skipAt > 700) { collectSkip(S); skipAt = now; }

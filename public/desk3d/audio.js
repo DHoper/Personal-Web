@@ -91,9 +91,11 @@ const AU = (() => {
     const drip = () => { if (S.rain) { const t = now() + .01; tone(rainG, t, r(1800, 3200), .04, 'sine', S.windowOpen ? .4 : .15, .002, r(900, 1400)); } setTimeout(drip, r(120, 600)); };
     drip();
     // 遠處的雷
-    const thunder = () => { if (S.rain && Math.random() < .35) { const t = now() + .05; const n = noise(ambBus, t, 3.5, 90, .8, 'lowpass', .5, .3, 3.5); n.fl.frequency.linearRampToValueAtTime(40, t + 3); } setTimeout(thunder, r(20000, 45000)); };
+    const thunder = () => { if (S.rain && !S.heavy && Math.random() < .35) boom(.5); setTimeout(thunder, r(20000, 45000)); };
     setTimeout(thunder, 12000);
   }
+  // 雷聲：雷雨時跟著閃電打（env.js 呼叫）；近的雷比較大聲、有一聲脆的裂響
+  function boom(g = .9) { if (!ctx) return; const t = now() + .05; if (g > .7) noise(ambBus, t, .5, 900, .6, 'lowpass', g * .35, .005, .5); const n = noise(ambBus, t + .08, 4.5, 110, .8, 'lowpass', g, .25, 4.2); n.fl.frequency.linearRampToValueAtTime(38, t + 3.8); }
   let clockPan = null, clockPos = null;
   function clockTick() {
     const tick = () => {
@@ -107,7 +109,7 @@ const AU = (() => {
     birdsLP.frequency.setTargetAtTime(S.windowOpen ? 9000 : 1300, t, .3);
     birdsGain.gain.setTargetAtTime(S.night || S.rain ? 0 : (S.windowOpen ? .5 : .07), t, .4);
     birds.wind.gain.setTargetAtTime((S.windowOpen ? .05 : .004) * (S.windy ? 3.5 : 1), t, .5);
-    rainG.gain.setTargetAtTime(S.rain ? (S.windowOpen ? .5 : .12) : 0, t, .6); rainLP.frequency.setTargetAtTime(S.windowOpen ? 7000 : 1800, t, .3);
+    rainG.gain.setTargetAtTime(S.rain ? (S.windowOpen ? .5 : .12) * (S.heavy ? 1.7 : 1) : 0, t, .6); rainLP.frequency.setTargetAtTime(S.windowOpen ? 7000 : 1800, t, .3);
     crickGain.gain.setTargetAtTime(S.night ? (S.windowOpen ? .5 : .08) : 0, t, .5);
   }
 
@@ -231,5 +233,5 @@ const AU = (() => {
     } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
   }
   function setVol(o) { Object.assign(vol, o); if (!ctx) return; master.gain.value = vol.master; musicBus.gain.value = vol.music; sfxBus.gain.value = vol.sfx; }
-  return { init, play, setEnv, setListener, setVol, vol, radio, STATIONS, startSnore, setClock: p => clockPos = p, get ready() { return !!ctx; } };
+  return { init, play, setEnv, thunder: () => boom(r(.7, 1)), setListener, setVol, vol, radio, STATIONS, startSnore, setClock: p => clockPos = p, get ready() { return !!ctx; } };
 })();

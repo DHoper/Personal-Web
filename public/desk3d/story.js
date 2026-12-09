@@ -1,8 +1,7 @@
 /* Koros Studio 3D — 天氣與旁白 */
 (() => {
-  // 每次進來天氣不同
-  const pickW = () => { const r = Math.random(); return r < .38 ? 'sunny' : r < .62 ? 'cloudy' : r < .84 ? 'rain' : 'windy'; };
-  const hw = (location.hash || '').slice(1); G.WEATHER = { now: ['sunny', 'cloudy', 'rain', 'windy'].includes(hw) ? hw : pickW() };
+  // 12-09：天氣改由 env.js 決定（預設照實際天氣、選單可換），這裡只留目前天氣給旁白用
+  G.WEATHER = { now: 'sunny' };
   G.WEATHER_FX = {
     sunny: { sun: 1, sky: 0xffffff, out: 0xffffff, hemi: 1, wind: .3, label: '晴' },
     cloudy: { sun: .3, sky: 0xb9bfc5, out: 0xcdd2cb, hemi: .88, wind: .4, label: '陰' },
@@ -13,11 +12,17 @@
   // 旁白：key → 天氣/日夜 → 台詞。用 '*' 當通用。
   const L = {
     enter: {
-      'sunny/day': ['陽光從窗戶斜斜照在桌上，是個適合工作的下午。', '今天天氣很好，桌上的東西都被曬得暖暖的。'],
+      'sunny/day': ['陽光從窗戶照在桌上，是個適合工作的日子。', '今天天氣很好，桌上的東西都被曬得暖暖的。'],
+      'sunny/dawn': ['天剛亮，陽光淡淡的，窗外還有點涼。', '一大早，光才剛照到窗台。'],
+      'rain/dawn': ['清晨在下雨，天亮得特別慢。'],
+      '*/dawn': ['一大早，房間裡只有時鐘在走。'],
+      'sunny/dusk': ['太陽快下山了，桌上被照得一片橘。', '傍晚了，光從窗邊斜斜地照進來。'],
+      'rain/dusk': ['傍晚下著雨，天黑得比平常早。'],
+      '*/dusk': ['傍晚了，天色慢慢暗下來。'],
       'cloudy/day': ['外面陰陰的，房間裡安靜得只聽得到時鐘。', '天色灰灰的，正好適合待在室內。'],
       'rain/day': ['外面在下雨，雨聲讓房間顯得更安靜了。', '下雨天。角落那隻馬來貘睡得更熟了。'],
       'windy/day': ['風吹得樹葉沙沙響，窗簾也輕輕晃著。', '今天風有點大，聽得到窗外的樹在搖。'],
-      '*/night': ['晚上了，只剩檯燈的光。', '夜裡的工作室，比白天更像一個人的地方。'],
+      '*/night': ['晚上了，只剩檯燈的光。', '窗外暗了，桌燈還亮著。'],
       'rain/night': ['夜裡下著雨，檯燈的光顯得特別暖。'],
     },
     windowOpen: {
@@ -35,32 +40,35 @@
       'windy/*': ['關上窗，房間一下子安靜下來。'],
       '*/*': ['關上窗。', '外面的聲音被隔在玻璃外了。'],
     },
-    curtainClose: { '*/day': ['拉上窗簾，房間暗了一些。'], '*/night': ['拉上窗簾，外面的夜色看不見了。'] },
-    curtainOpen: { 'sunny/day': ['光又照進來了。'], '*/*': ['拉開窗簾。'] },
-    nightOn: { '*/*': ['天暗了，打開檯燈。', '換成晚上的工作室。'] },
-    nightOff: { 'sunny/*': ['關掉檯燈，回到白天。'], '*/*': ['回到白天。'] },
+    curtainClose: { '*/day': ['窗簾拉上，房間暗了下來。'], '*/night': ['窗簾拉上，看不見外面了。'] },
+    curtainOpen: { 'sunny/day': ['窗簾拉開，光又照進來了。'], '*/*': ['窗簾拉開了。'] },
+    lampOn: { '*/night': ['打開檯燈，桌面亮了起來。', '檯燈一開，房間就暖了。'], 'rain/*': ['下雨天，開著檯燈比較好看字。'], '*/*': ['打開檯燈。'] },
+    lampOff: { '*/night': ['關掉檯燈，房間一下子暗了。'], '*/*': ['關掉檯燈。'] },
     pendantOn: { '*/night': ['開了吊燈，房間亮多了。'], '*/day': ['白天開燈好像有點浪費。'] },
     radioOn: { 'rain/*': ['下雨天配爵士，剛剛好。'], '*/night': ['夜裡的電台，放著老爵士。'], '*/*': ['收音機裡傳來一段老爵士。'] },
-    sit: { '*/*': ['坐下來。從這裡伸手就碰得到桌上的每樣東西。', '坐在桌前，像是這間工作室的主人。'] },
+    // 坐下：書桌椅、扶手椅各一組
+    sit: { '*/*': ['桌上的東西都在手邊。'] },
+    sitArm: { '*/*': ['椅子很深，坐下去就不太想起來。'] },
     tapir: { '*/*': ['牠翻了個身，又睡著了。', '軟軟的，好像在作夢。', '戳醒牠好像不太好。'] },
-    mug: { '*/*': ['咖啡還有點溫。', '是黑咖啡，沒加糖。'] },
-    plant: { 'sunny/*': ['葉子在陽光下亮亮的。'], 'rain/*': ['下雨天也要澆水嗎？好像不用。'], '*/*': ['澆了點水。'] },
-    door: { '*/*': ['門外還有其他入口。'] },
-    drawer: { '*/*': ['抽屜裡放著一些證件和雜物。'] },
-    typewriter: { '*/*': ['打字機旁邊放著一疊空白的紙。問什麼，它就打出什麼。'] },
-    laptop: { '*/*': ['筆電還開著，螢幕上是另一個像素風的世界。'] },
-    corkboard: { '*/*': ['軟木板上釘著做過的工作，一張一張。'] },
+    mug: { '*/*': ['還有點溫。'] },
+    plant: { 'sunny/*': ['葉子在陽光下亮亮的。'], '*/*': ['澆了點水。'] },
+    door: { '*/*': ['門外還有其他入口。'] },              // 只在 CONTENT.links 有東西時才唸
+    drawer: { '*/*': ['一張名片，一把鑰匙。'] },
+    typewriter: { '*/*': ['捲筒上夾著一張紙。問什麼，它就打什麼。'] },
+    corkboard: { '*/*': ['四張便條，圖釘顏色不一樣。'] },
     book: { '*/*': ['書頁有點舊了，邊角翻得軟軟的。'] },
-    shelf: { '*/*': ['書架上每一本書，都是一項會的東西。'] },
-    stamp: { '*/*': ['蓋好了。馬來貘印章。'] },
-    clockNight: { '*/*': ['已經很晚了。'] },
+    shelf: { '*/*': ['書背有的手寫，有的印刷。'] },
+    stamp: { '*/*': ['蓋好了。是一隻貘。'] },
+    stampFull: { '*/*': ['這張蓋滿了。'] },
   };
   let last = '', q = [], showing = false, seen = new Set();
   G.say = (key, opt = {}) => {
     if (opt.once && seen.has(key)) return; seen.add(key);
     const t = L[key]; if (!t) return;
-    const w = G.WEATHER.now, d = G.W && G.W.night ? 'night' : 'day';
-    const pool = t[`${w}/${d}`] || t[`*/${d}`] || t[`${w}/*`] || t['*/*']; if (!pool) return;
+    const w = ({ overcast: 'cloudy', storm: 'rain', fog: 'cloudy' })[G.WEATHER.now] || G.WEATHER.now, d = G.W && G.W.night ? 'night' : 'day';
+    // 清晨、黃昏有自己的台詞就先用（沒有就當白天）
+    const ph = d === 'day' && G.W && (G.W.phase === 'dawn' || G.W.phase === 'dusk') ? G.W.phase : '';
+    const pool = (ph && (t[`${w}/${ph}`] || t[`*/${ph}`])) || t[`${w}/${d}`] || t[`*/${d}`] || t[`${w}/*`] || t['*/*']; if (!pool) return;
     let line = pool[(Math.random() * pool.length) | 0]; if (line === last && pool.length > 1) line = pool.find(x => x !== last);
     last = line; q = [line]; if (!showing) next();
   };
