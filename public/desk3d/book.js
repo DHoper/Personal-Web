@@ -29,7 +29,7 @@
     if (!im || !imN) return (skins[kind] = null);
     let avg = .4;
     try { const c = G.canvas(64, 64, g => g.drawImage(im, 0, 0, 64, 64)), d = c.getContext('2d').getImageData(0, 0, 64, 64).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.pow(d[i] / 255, 2.2); avg = Math.max(.02, s / (d.length / 4)); } catch (e) { }
-    return (skins[kind] = { d: mkTex(im), n: mkTex(imN), avg, size: kind === 'leather' ? .06 : .05 });   // 一張圖：布 5cm、皮 6cm
+    return (skins[kind] = { d: mkTex(im), n: mkTex(imN), avg, size: /leather|calf|morocco|aged/.test(kind) ? .06 : .05 });   // 一張圖：布 5cm、皮 6cm
   };
 
   /* ---- 材質：在標準材質上加「用 uvm（公尺）取樣」的細節圖與法線圖 ---- */
@@ -356,15 +356,19 @@
   const covCache = {}, headMats = [];
   let holM = null;
   const ROUGH = { cloth: .86, leather: .55, paper: .34 };   // 平裝：上膜的紙封面，有一點光澤
-  const skinFor = k => G.bookSkin(k === 'leather' ? 'leather' : 'cloth');
-  const skinOpt = k => k === 'paper' ? { amt: .08, ns: .1 } : k === 'leather' ? { amt: .35, ns: .6 } : { amt: .4, ns: .5 };
+  // 12-09 深夜 使用者：「封面材質應該也不是全都一樣」→ 布面、皮面各有好幾種料子（美術給的灰階圖），用書的種子挑；粗糙度、紋理深淺跟著料子走
+  const VARI = { cloth: ['cloth', 'cloth', 'buckram', 'buckram', 'linen', 'rib', 'board', 'board'], leather: ['leather', 'calf', 'calf', 'morocco', 'morocco', 'aged'] };
+  const SKV = { cloth: [.86, .4, .5], buckram: [.76, .42, .6], linen: [.93, .45, .5], rib: [.8, .35, .5], board: [.82, .5, .3], leather: [.55, .35, .6], calf: [.4, .4, .5], morocco: [.47, .4, .7], aged: [.72, .6, .6] };   // 粗糙度、紋理強度、法線強度
+  const variOf = (k, seed) => { if (k === 'paper') return 'paper'; const L = VARI[k] || VARI.cloth, v = L[(seed >>> 11) % L.length]; return G.bookSkin(v) ? v : (k === 'leather' ? 'leather' : 'cloth'); };
+  const skinFor = k => G.bookSkin(k === 'paper' ? 'cloth' : k);
+  const skinOpt = k => k === 'paper' ? { amt: .08, ns: .1 } : { amt: SKV[k][1], ns: SKV[k][2] };
   const PAPER = ['#fbf6ea', '#f4ead3', '#eedfbf', '#e4d1aa'];   // 白、米白、米黃、舊黃
   const AUTH = ['M. Chen', 'J. Park', 'A. Weiss', 'R. Tanaka', 'L. Moreau', 'S. Lindqvist', 'D. Okafor', 'H. Ito', 'P. Novak', 'E. Russo'];
   // o: { kind:'cloth'|'leather'|'paper', color, accent, label, title, en, sub, w, h, th, spine:'stand'|'flat', coverTitle（封面要有書名：書桌那疊）, ao（立在書架上：頂端調暗）, note（工作筆記：手寫書背＋布膠帶，accent＝膠帶色） }
   G.bookLook = o => {
     const kind = o.kind || 'cloth', hard = kind !== 'paper', ct = hard ? .0028 : .0007, jw = hard ? Math.min(.007, o.w * .045) : 0;
-    const seed = hashStr(`${o.title}|${kind}|${o.h}|${o.th}`), r = rng(seed ^ 0x5bd1e995), skin = skinFor(kind), so = skinOpt(kind), rough = ROUGH[kind];
-    const u0 = r(), wearK = u0 < .33 ? u0 * .25 : .25 + (u0 - .33) * 1.1;   // 三分之一的書幾乎全新
+    const seed = hashStr(`${o.title}|${kind}|${o.h}|${o.th}`), r = rng(seed ^ 0x5bd1e995), vk = variOf(kind, seed), skin = skinFor(vk), so = skinOpt(vk), rough = vk === 'paper' ? ROUGH.paper : SKV[vk][0];
+    const u0 = r(), wearK = Math.max(vk === 'aged' ? .6 : 0, u0 < .33 ? u0 * .25 : .25 + (u0 - .33) * 1.1);   // 三分之一的書幾乎全新
     const gilt = mix(mix('#c9a24f', '#e3c77c', r()), '#7d6236', wearK * .3);   // 燙金每本略不同，舊書偏暗
     const bulge = hard ? Math.min(.004, Math.max(.0015, o.th * .1)) : 0, arc = arcLen(o.th, bulge), stand = o.spine === 'stand';
     const F = [];
@@ -389,7 +393,7 @@
       cov: G.bookMat(Object.assign({ color: o.color, rough, skin, ao }, so)),
       wear: G.bookMat(Object.assign({ color: mix(o.color, '#d3c8b2', .1), rough: Math.min(1, rough + .06), skin, ao }, so)),
     });
-    const cc = ao ? mk() : (covCache[kind + o.color] || (covCache[kind + o.color] = mk()));
+    const cc = ao ? mk() : (covCache[vk + o.color] || (covCache[vk + o.color] = mk()));
     const front = G.bookMat(Object.assign({ map: G.texFrom(fc), mask: fm && lin(G.texFrom(fm)), rough, skin, ao }, so));
     const spine = G.bookMat(Object.assign({ map: G.texFrom(sc), mask: sm && lin(G.texFrom(sm)), rough, skin, ao }, so));
     if (!headMats.length) [['#8a2a22', '#e9dcc0'], ['#2f4a3a', '#e9dcc0'], ['#27384f', '#ece4d0'], ['#6a5a2a', '#efe6cf']].forEach(([a, b]) => {
