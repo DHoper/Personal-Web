@@ -165,7 +165,8 @@ G.buildWorld = () => {
   const sw = G.node(group(S, .68, 1.25, RZ - .01, Math.PI), 'light_switch');
   rbox(.08, .12, .015, .006, brass, sw);
   const tog = rbox(.018, .035, .02, .004, M(0x1c1814, { roughness: .35 }), sw, 0, 0, .012);
-  const pendToggle = at => { W.pendant.on = !W.pendant.on; tog.rotation.x = W.pendant.on ? -.35 : .35; AU.play('switch', at); if (W.pendant.on) G.say('pendantOn'); };
+  W.pendant.set = on => { W.pendant.on = !!on; tog.rotation.x = on ? -.35 : .35; };   // env.js 天黑時自動開（使用者 12-09：晚上預設把燈開著）
+  const pendToggle = at => { W.pendant.set(!W.pendant.on); AU.play('switch', at); if (W.pendant.on) G.say('pendantOn'); };
   reg(sw, { id: 'switch', zone: 'door', name: '電燈開關', verb: () => W.pendant.on ? '關燈' : '開燈', kind: 'use', use() { pendToggle([.68, 1.15, 1.95]); } });
   reg(pend, { id: 'pendant', zone: 'center', name: '吊燈', verb: () => W.pendant.on ? '關燈' : '開燈', kind: 'use', use() { pendToggle([0, 2.2, .2]); } });
   tog.rotation.x = .35;
@@ -759,7 +760,7 @@ G.buildWorld = () => {
   const STAND = new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(-1, 0, 0), new T.Vector3(0, 1, 0));
   const FLAT = new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(0, 1, 0), new T.Vector3(1, 0, 0));   // 橫放：封面朝上、書背朝外、書長沿 x
   const ZAX = new T.Vector3(0, 0, 1), YAX = new T.Vector3(0, 1, 0);
-  // 12-09：每層放什麼（由下往上）：.45 常讀的書 6 本＋地球儀＋郵票冊／.81 常讀的書 11 本＋魔術方塊／1.16 常讀的書 11 本＋小畫框／1.50 工作筆記 6 本＋仙人掌
+  // 12-09：每層放什麼（由下往上）：.45 常讀的書 6 本＋地球儀＋郵票冊／.81 常讀的書 11 本＋魔術方塊／1.16 常讀的書 11 本＋小畫框／1.50 工作筆記 6 本＋多肉
   // 常讀的書固定 28 格（CONTENT.shelfBooks，空字串＝書背的字磨掉了）；工作筆記（CONTENT.caseBooks）書背手寫、貼一段布膠帶，顏色＝對應便條的圖釘
   // 書的樣子（裝訂、顏色、高矮厚薄）用格位當種子，不跟書名走：業主改書名時書架不會整個變樣
   const SB = (C.shelfBooks || []).map(b => typeof b === 'string' ? { t: b } : Object.assign({ t: '' }, b));
@@ -883,23 +884,25 @@ G.buildWorld = () => {
   cyl(.035, .028, .06, M(0xd98a5a, { roughness: .8 }), cac, 0, .03, 0);
   ball(.03, M(0x6a9a5a, { roughness: .8 }), cac, 0, .09, 0, 1, 1.5, 1); ball(.015, M(0x6a9a5a), cac, .028, .1, 0, 1, 1.4, 1);
   ball(.006, M(0xe86a8a), cac, 0, .135, 0);
-  reg(cac, { id: 'cactus', zone: 'shelf', name: '仙人掌', verb: '戳一下', kind: 'use', use() { AU.play('squeak', G.wp(cac)); G.sayText('有刺。'); } });
+  reg(cac, { id: 'cactus', zone: 'shelf', name: '多肉', verb: '摸一下', kind: 'use', use() { AU.play('rustle', G.wp(cac)); G.sayText('葉子硬硬的，一道一道白色橫紋。'); } });
 
   // 12-09 使用者：房間太空 → 補家具與擺設（Tripo 生成的模型，models.json 有檔才會出現；沒有就是空的群組，不影響）
-  // 左牆：扶手椅＋落地燈＋小圓桌（放電話，東西不要都擠在書桌）；前牆（門那面）左段：矮櫃（上面玻璃罩甲蟲標本、乾燥花瓶）、角落大盆栽；門右邊：衣帽架
+  // 左牆：扶手椅＋落地燈＋小圓桌（放電話，東西不要都擠在書桌）；前牆（門那面）左段：矮櫃（上面 Koros 像、水仙花瓶）、角落大盆栽；門右邊：衣帽架
   // （使用者：有收音機就不要唱盤 → 唱盤拿掉）
   const CRED_TOP = .75;
   const say = t => () => G.sayText(t);
   // 12-09：扶手椅可以坐（座位資料在 game.js SEATS）；衣帽架、小圓桌沒有實際動作 → 只能檢視；電話「拿起話筒」打開讀文字面板的號碼小卡，再按掛上
   const DECOR = {
     armchair: () => ({ id: 'armchair', zone: 'reading', name: '扶手椅', verb: () => G.P && G.P.sit === 'armchair' ? '起身' : '坐下', kind: 'use', use() { G.toggleSit('armchair'); } }),
-    floor_lamp: g => { const L = new T.PointLight(0xffcf96, 0, 3.2, 2); L.position.set(0, 1.4, -.15); g.add(L); let on = 0;
-      return { id: 'floorlamp', zone: 'reading', name: '落地燈', verb: () => on ? '關燈' : '開燈', kind: 'use', use() { on = !on; L.intensity = on ? 1.1 : 0; AU.play('click', G.wp(g)); G.R.shadowMap.needsUpdate = true; } }; },
+    floor_lamp: g => { const L = new T.PointLight(0xffcf96, 0, 3.2, 2); L.position.set(0, 1.4, -.15); g.add(L); let on = false;
+      const set = v => { on = !!v; L.intensity = on ? 1.1 : 0; if (G.R) G.R.shadowMap.needsUpdate = true; };
+      W.floorLamp = { set, get on() { return on; } }; if (W.nightLights) set(true);   // 模型比 env 晚載入時，補上目前該有的狀態
+      return { id: 'floorlamp', zone: 'reading', name: '落地燈', verb: () => on ? '關燈' : '開燈', kind: 'use', use() { set(!on); AU.play('click', G.wp(g)); } }; },
     credenza: () => ({ id: 'credenza', zone: 'credenza', name: '矮櫃', verb: '拉開看看', kind: 'use', use() { AU.play('slide', [-.9, .4, 1.7], 1); G.sayText('裡面是一疊舊雜誌和幾捲沒用完的膠帶。'); } }),
     koros_statue: () => ({ id: 'koros', zone: 'credenza', name: 'Koros 像', verb: '檢視', kind: 'view' }),   // 12-09 晚：飽足之神 Koros，半躺舉杯（矮櫃上原本收音機的位置）
-    vase: () => ({ id: 'vase', zone: 'credenza', name: '乾燥花', verb: '拿起', kind: 'inspect', inspect: { d: .6, s: 1 } }),
+    vase: () => ({ id: 'vase', zone: 'credenza', name: '水仙', verb: '拿起', kind: 'inspect', inspect: { d: .6, s: 1 } }),
     coat_rack: () => ({ id: 'coatrack', zone: 'door', name: '衣帽架', verb: '檢視', kind: 'view' }),
-    floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '琴葉榕', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.82, 1, 1.7]); G.sayText('葉子比手掌還大，摸起來有點涼。'); } }),
+    floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '發財樹', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.82, 1, 1.7]); G.sayText('葉子比手掌還大，摸起來有點涼。'); } }),
     reading_table: () => ({ id: 'readingtable', zone: 'reading', name: '小圓桌', verb: '檢視', kind: 'view' }),
     phone: g => ({ id: 'phone', zone: 'reading', name: '轉盤電話', verb: '拿起話筒', kind: 'card',
       card: () => ({ t: '撥號盤中間的小卡', sub: '', body: `<p>${esc(OWNER.name)}　${esc(OWNER.nick)}</p>` + G.phoneHtml() }),

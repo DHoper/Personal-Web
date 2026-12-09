@@ -235,21 +235,27 @@ float rainL(vec2 p, float t, float sp) {
 
     const timeTarget = () => { sNow = mode.time === 'real' ? solar() : S_OF[mode.time]; Object.assign(tgt, fromS(sNow)); };
     // 檯燈：只有「該不該開」真的改變時才自動開關（換到晚上、開始下雨）；同一個選項再按一次、或天氣重抓回來，都不去動使用者自己開關的燈
-    let lampWant = null;
-    const autoLamp = quiet => { const want = tgt.day < .55 || tgt.warm > .45 || tgt.rain > 0; if (!quiet && want !== lampWant) W.lamp.on = want; lampWant = want; };
+    // 12-09 使用者「晚上預設把燈開著」：天黑（含黃昏）時吊燈、落地燈也一起自動開，天亮再關；下雨的白天只開檯燈
+    let lampWant = null, nightWant = null;
+    const autoLamp = quiet => {
+      const night = tgt.day < .55 || tgt.warm > .45, want = night || tgt.rain > 0;
+      if (!quiet && want !== lampWant) W.lamp.on = want; lampWant = want;
+      if (!quiet && night !== nightWant) { W.nightLights = night; W.pendant.set && W.pendant.set(night); W.floorLamp && W.floorLamp.set(night); } nightWant = night;
+    };
+    const lampsNow = () => { W.lamp.k = W.lamp.on ? 1 : 0; W.pendant.k = W.pendant.on ? 1 : 0; };
     const audio = () => AU.setEnv({ night: tgt.day < .5, rain: tgt.rain > 0, heavy: tgt.storm > 0, windy: tgt.wind > .8 });
     const settle = () => { W.night = tgt.day < .5; W.phase = phaseOf(sNow); G.WEATHER.now = kind; W.weather = kind; W.wind = tgt.wind; };
 
     G.setTime = (m, instant) => {
       if (!TIMES[m]) m = 'real'; mode.time = m; timeTarget(); autoLamp(); settle(); audio();
-      if (instant) { lerpKeys.forEach(k => cur[k] = tgt[k]); W.lamp.k = W.lamp.on ? 1 : 0; }
+      if (instant) { lerpKeys.forEach(k => cur[k] = tgt[k]); lampsNow(); }
       G.envUI && G.envUI();
     };
     G.setWeather = (m, instant, quiet) => {
       if (!KINDS[m] && !WX[m]) m = 'real'; mode.weather = m;
       kind = m === 'real' ? (REAL.kind || 'sunny') : m;
       Object.assign(tgt, WX[kind]); autoLamp(quiet); settle(); audio();
-      if (instant) { lerpKeys.forEach(k => cur[k] = tgt[k]); W.lamp.k = W.lamp.on ? 1 : 0; }
+      if (instant) { lerpKeys.forEach(k => cur[k] = tgt[k]); lampsNow(); }
       G.envUI && G.envUI();
     };
     // 舊的介面：測試腳本還在用。它們要的是「固定的白天／夜晚」，所以天氣也固定成晴，截圖才不會跟著台北當下天氣變
