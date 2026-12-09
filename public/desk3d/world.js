@@ -410,7 +410,7 @@ G.buildWorld = () => {
 
   // ---- 報紙：頭版＝最近在忙的一件事，內頁三則＝做過的事；天氣欄跟著窗外（選單換天氣就重畫） ----
   // 底圖 np-page.webp 左下（醫療儀器）、右下（手機畫面）兩格用同一張底圖的空白紙蓋掉，改放填字遊戲和杯印；白板圖是中性的，留著當頭版插圖
-  const NP = C.newspaper || {}, WXTXT = { sunny: '晴。午後雲量略增，宜曬書。', cloudy: '多雲。入夜轉陰，無雨。', overcast: '陰。濕氣重，紙張易軟。', rain: '有雨。出門攜傘，在家讀書。', storm: '雷雨。午後尤烈，遠行宜緩。', fog: '晨霧。遠處不可見，近處無妨。', windy: '風強。門窗宜閉，紙張宜壓。' };
+  const NP = C.newspaper || {}, WXTXT = { sunny: '午後雲量略增，宜曬書。', cloudy: '入夜轉陰，無雨。', overcast: '濕氣重，紙張易軟。', rain: '出門攜傘，在家讀書。', storm: '午後尤烈，遠行宜緩。', fog: '遠處不可見，近處無妨。', windy: '門窗宜閉，紙張宜壓。' };   // 不重複上面的大字（晴、陰…），直接寫第二句
   const npWx = () => { const st = G.envState ? G.envState() : null, k = (st && st.kind) || (G.WEATHER && G.WEATHER.now) || 'sunny'; return { k, label: (G.ENV_LABEL && G.ENV_LABEL.weather[k]) || '晴', line: WXTXT[k] || '' }; };
   const npC = canvas(1024, 1360);
   const fillerCol = (g, x, y0, y1, cw) => { g.fillStyle = 'rgba(60,50,40,.28)'; for (let y = y0; y < y1; y += 15) g.fillRect(x, y, cw * (y % 4 ? .92 + Math.random() * .08 : .55), 5); };
