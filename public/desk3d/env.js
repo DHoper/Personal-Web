@@ -322,7 +322,7 @@ float rainL(vec2 p, float t, float sp) {
           for (const m of [].concat(ob.material)) {
             if (!m) continue;
             if (m.isMeshStandardMaterial) {
-              if (m.userData.keepEnv) { m.envMapIntensity = gk; m.opacity = m.userData.op0 * (1 + 1.1 * dark); } else m.envMapIntensity = ek;
+              if (m.userData.keepEnv) { m.envMapIntensity = gk; m.opacity = m.userData.op0 * (1 + 1.1 * dark); } else m.envMapIntensity = ek * (m.userData.envK == null ? 1 : m.userData.envK);
               if (m.userData.ceilGlow === undefined) m.userData.ceilGlow = !!(m.emissive && m.emissive.getHex() === 0x3a3226);
               if (m.userData.ceilGlow) m.emissiveIntensity = ceilK;
             }

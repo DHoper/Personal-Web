@@ -199,6 +199,7 @@ G.buildWorld = () => {
   const rugG = G.node(group(S, 0, 0, -.55), 'rug');
   // 上面一片貼整張圖，側面用包邊的深紅（rbox 每一面都貼整張圖，側邊會拉成條紋）
   const rugEdgeM = M(0x4a1c18, { roughness: 1 });
+  rugMat.userData.envK = rugEdgeM.userData.envK = .15;   // 布料不該映出窗戶：環境反射壓低（否則斜看地毯會出現一塊亮的方形窗影）
   const rug = rbox(1.9, .014, 1.3, .006, rugEdgeM, rugG, 0, .007, 0); rug.castShadow = false;
   const rugTop = plane(1.9, 1.3, rugMat, rugG, 0, .0142, 0); rugTop.rotation.x = -Math.PI / 2; rugTop.castShadow = false; rugTop.receiveShadow = true;
   if (rugReal) {   // 兩個短邊的流蘇：一束束米色棉線，長短、方向略亂
@@ -910,7 +911,7 @@ G.buildWorld = () => {
   };                                                       // 矮櫃頂面高度（模型量出來再對）
   [['armchair', -1.55, 0, .60, 1.82, [-1.95, .18, -1.12, 1.02]], ['floor_lamp', -1.86, 0, 1.15, 0, [-2.05, 1.0, -1.7, 1.3]],
    ['credenza', -.90, 0, 1.76, Math.PI, [-1.40, 1.50, -.40, 2.0]], ['reading_table', -1.78, 0, -.12, 0, [-2.02, -.36, -1.54, .12]], ['phone', -1.78, .55, -.12, 1.57], ['vase', -.62, CRED_TOP, 1.82, Math.PI], ['koros_statue', -1.16, CRED_TOP, 1.78, Math.PI],
-   ['coat_rack', 1.88, 0, 1.58, 3.9, [1.68, 1.38, 2.08, 1.8]], ['floor_plant', -1.82, 0, 1.70, .6, [-2.08, 1.45, -1.58, 2.0]]].forEach(([id, x, y, z, ry, c]) => {
+   ['coat_rack', 1.80, 0, .45, -.2, [1.54, .12, 2.08, .78]], ['floor_plant', -1.82, 0, 1.70, .6, [-2.08, 1.45, -1.58, 2.0]]].forEach(([id, x, y, z, ry, c]) => {
     const g = G.node(group(S, x, y, z, ry), id); if (c) { G.col(c[0], c[1], c[2], c[3]); if (id === 'armchair') W.armCol = G.cols[G.cols.length - 1]; }
     const D = DECOR[id]; if (D) reg(g, D(g));
   });
@@ -957,7 +958,8 @@ G.buildWorld = () => {
   if (SPEC3D || G.hasImg('specimen-insects.webp')) {
     // 照片裡紙的範圍（去掉照片自己拍進去的木框）：x 28～1185、y 18～640（原圖 1223×653）
     const PX0 = 28, PY0 = 18, PX1 = 1185, PY1 = 640, BW = .7, MPP = BW / (PX1 - PX0), BH = (PY1 - PY0) * MPP;
-    const ib = hangArt(S, RX - .012, 1.52, .72, -Math.PI / 2, SPEC3D ? 'specimen-board.webp' : 'specimen-insects.webp', BW, BH, { fw: .04, fd: .075, frame: 0x3a2618, inner: 0x5a3e28 });
+    // 12-09 深夜 使用者：「衣架根本直接擋到門入口」→ 門框到牆角只有 31 公分，衣帽架放那個角落一定擋門。跟標本盒對調：衣帽架移到書架旁（z .45，離門 1.5 公尺），標本盒往門那邊移（z .72 → 1.17）
+    const ib = hangArt(S, RX - .012, 1.52, 1.17, -Math.PI / 2, SPEC3D ? 'specimen-board.webp' : 'specimen-insects.webp', BW, BH, { fw: .04, fd: .075, frame: 0x3a2618, inner: 0x5a3e28 });
     ib.traverse(o => { const m = o.material && o.material.map; if (o.isMesh && m && m.image === G.IMG[SPEC3D ? 'specimen-board.webp' : 'specimen-insects.webp']) { m.repeat.set((PX1 - PX0) / 1223, (PY1 - PY0) / 653); m.offset.set(PX0 / 1223, 1 - PY1 / 653); } });
     if (SPEC3D) {
       // [原圖 x, y, w, h, 圖集 x, y, 最大內距 px]；種類：b＝甲蟲（背殼高）、f＝蝴蝶（翅膀平）、d＝蜻蜓
