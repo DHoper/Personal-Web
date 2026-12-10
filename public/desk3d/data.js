@@ -93,7 +93,7 @@ const CONTENT = {
   // 每本：{ t: '書背上的書名', a: '書背上的作者', cat: '分類', why: '扉頁後那一頁印的字', note: '頁邊鉛筆字（可省）', view: '檢視時的說明（可省）' }
   // 12-10 使用者：「書架別放中國書啊」「書架內容擺放請合理好看點」→ 全部西方書，書背一律用英文版書名與拉丁字母作者名（內頁與鉛筆字維持中文）。
   // cat：eng 工程與管理 14、lit 文學與詩 14、hist 歷史與傳記 10、phil 哲學科學數學 14、big 大開本工具書 6；world.js 照分類排層。作者年份都查證過。
-  // 有 note 的五本，是房間裡幾件東西的出處：壓花標本（The Iliad）、雕像（The Histories、Odes）、水仙（Metamorphoses）、林布蘭那幅畫（Poetics）。
+  // 有 note 的四本，跟房間裡幾件東西有關：雕像（The Histories、Odes）、水仙（Metamorphoses）、林布蘭那幅畫（Poetics）。
   // 之後使用者會自己在書裡寫專案經驗，所以內頁只放作者年份。
   shelfBooks: [
     { t: 'The Mythical Man-Month', a: 'Brooks', cat: 'eng', why: 'Frederick P. Brooks Jr.，一九七五年。' },
@@ -102,7 +102,7 @@ const CONTENT = {
     { t: 'Refactoring', a: 'Fowler', cat: 'eng', why: 'Martin Fowler，一九九九年。' },
     { t: 'Peopleware', a: 'DeMarco', cat: 'eng', why: 'Tom DeMarco、Timothy Lister，一九八七年。' },
     { t: 'Introduction to Algorithms', a: 'Cormen', cat: 'eng', why: 'Cormen、Leiserson、Rivest、Stein。初版一九九〇年。' },
-    { t: 'The Iliad', a: 'Homer', cat: 'lit', why: '荷馬史詩，約西元前八世紀。', note: '卷六，第一四六行。' },
+    { t: 'The Iliad', a: 'Homer', cat: 'lit', why: '荷馬史詩，約西元前八世紀。' },
     { t: 'The Odyssey', a: 'Homer', cat: 'lit', why: '荷馬史詩，約西元前八世紀。' },
     { t: 'The Histories', a: 'Herodotus', cat: 'hist', why: '希羅多德，西元前五世紀。', note: '卷八，第七十七節。' },
     { t: 'On the Origin of Species', a: 'Darwin', cat: 'phil', why: '查爾斯．達爾文，一八五九年。', view: '書頁間夾著一片蕨葉，壓得比紙還薄。' },

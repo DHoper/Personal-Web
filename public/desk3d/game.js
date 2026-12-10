@@ -354,8 +354,8 @@
   // 鍵盤模式放在準星右側；只用滑鼠、觸控模式浮在游標／手指旁，動作是可以點的鈕
   function promptHtml_(d) {
     const v = verbOf(d) || '', only = d.kind === 'view';
-    if (TOUCH || MOUSE) return `<b class="pn">${esc(d.name || '')}</b><span class="pa">${only ? '' : `<a href="#" class="pb" data-a="e">${esc(v)}</a>`}<a href="#" class="pb" data-a="v">檢視</a></span>`;
-    return `<b class="pn">${esc(d.name || '')}</b><span class="pa">${only ? '' : `<kbd>E</kbd>${esc(v)}`}<kbd class="k2">V</kbd>檢視</span>`;
+    if (TOUCH || MOUSE) return `<b class="pn">${esc(d.name || '')}</b><span class="pa">${only ? '' : `<a href="#" class="pb" data-a="e">${esc(v)}</a>`}${d.noView ? '' : '<a href="#" class="pb" data-a="v">檢視</a>'}</span>`;
+    return `<b class="pn">${esc(d.name || '')}</b><span class="pa">${only ? '' : `<kbd>E</kbd>${esc(v)}`}${d.noView ? '' : '<kbd class="k2">V</kbd>檢視'}</span>`;
   }
   function showPrompt(r, x, y) {
     const html = promptHtml_(r.userData.def); if (html !== promptHtml) { ui.prompt.innerHTML = html; promptHtml = html; }
@@ -376,6 +376,7 @@
 
   /* ---------- 獨立檢視（12-09）：任何物件都能單獨拿出來看，場景裡的原物不動（viewer.js） ---------- */
   function openView(r) {
+    if (r && r.userData.def && r.userData.def.noView) return;   // 12-10 使用者：「門窗這種東西 就不用開放檢視了吧」
     if (!r || !G.viewItem) return;
     helpSeen();
     // 拿在手上時手上的東西藏起來（不然主畫面和檢視畫布會各畫一份）；關掉後回到原本的狀態，鍵盤關掉的直接重新鎖滑鼠

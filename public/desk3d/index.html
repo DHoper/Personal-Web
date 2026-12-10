@@ -105,7 +105,9 @@ body[data-state=view] #cross,body[data-state=view] #hud{display:none}
 #viewer .vb p{margin:0 0 .6em}#viewer .vb .q{color:#d9b97a;margin-top:.8em}#viewer .vb .tag{color:#a8987e;font-size:13px}
 #viewer .vhint{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;gap:18px;color:#cdbb9c;font-size:13px;text-shadow:0 1px 3px #000}
 #viewer .vhint kbd{margin-inline-end:6px}#viewer .vclose{color:inherit;text-decoration:none;pointer-events:auto}
-@media (max-width:900px){#viewer .vinfo{right:auto;left:50%;top:auto;bottom:70px;translate:-50% 0;width:86vw;text-align:center}#viewer .vb{max-height:18vh}}
+/* 12-10 使用者手機截圖「UI問題」：直立手機改成下半部一塊說明區（物品在上半部），說明可捲動、不壓到操作提示 */
+@media (max-width:900px) and (orientation:portrait){#viewer .vinfo{right:0;left:0;top:auto;bottom:0;translate:none;width:auto;padding:28px 7vw calc(78px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(14,10,7,.94) 78%,rgba(14,10,7,0));text-shadow:none;pointer-events:auto}#viewer .vt{font-size:20px;line-height:1.35}#viewer .vs{font-size:13px}#viewer .vb{margin-top:10px;font-size:14px;line-height:1.7;max-height:30vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}#viewer .vhint{gap:22px;font-size:12px;bottom:calc(16px + env(safe-area-inset-bottom))}}
+@media (max-width:900px) and (orientation:landscape){#viewer .vinfo{width:min(320px,38vw)}#viewer .vb{max-height:46vh;overflow-y:auto}}
 /* 左下角「?」：第一次互動後操作列收成這顆，點它或按 H 叫回來 */
 #help{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));width:30px;height:30px;border-radius:50%;border:1px solid rgba(251,243,228,.45);background:rgba(20,13,8,.3);color:#fbf3e4;font:500 15px/1 'Noto Sans TC';display:none;place-items:center;padding:0;z-index:7;opacity:.7}
 #help.on{display:grid}#help:hover{opacity:1}

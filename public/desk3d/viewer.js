@@ -41,12 +41,15 @@
     // 12-10 使用者：「若不打算做背面，就不要讓人可以翻到背面」→ 薄的東西（畫、月曆、標本盒、牆上的紙）只能在正面左右各約 50° 看；自動轉也只在這個範圍裡來回擺
     if (!dragging) { idle += dt; yaw += vyaw; vyaw *= Math.pow(.05, dt); if (idle > 2.5) { if (yawC !== null && Math.abs(yaw + dt * .25 * swing - yawC) > YAWLIM * .7) swing = -swing; yaw += dt * .25 * swing; } yaw = lim(yaw); }
     // 距離：整個外接球放進畫面（取直、橫視角較窄的那個）；寬螢幕時鏡頭往右移，物品落在左半、讓出右邊說明
-    const vh = cam.fov * Math.PI / 360, hh = Math.atan(Math.tan(vh) * cam.aspect * (innerWidth > 900 ? .62 : 1));
+    // 12-10 使用者手機截圖「UI問題」：直立手機時說明壓在物品上 → 物品放上半部（只用上面約 55% 的高度來放），說明在下半部
+    const port = innerHeight > innerWidth && innerWidth <= 900, side = !port;
+    const vh0 = cam.fov * Math.PI / 360, vh = port ? Math.atan(Math.tan(vh0) * .55) : vh0, hh = Math.atan(Math.tan(vh0) * cam.aspect * (side ? .62 : 1));
     const r = fitR / Math.sin(Math.min(vh, hh)) * 1.12 * dist, tgt = new T.Vector3(0, cY, 0);
-    const off = innerWidth > 900 ? -r * Math.tan(hh) * .55 : 0;
+    const off = side ? -r * Math.tan(hh) * .55 : 0, offY = port ? r * Math.tan(vh0) * .42 : 0;
     cam.position.set(tgt.x + r * Math.cos(pitch) * Math.sin(yaw), tgt.y + r * Math.sin(pitch), tgt.z + r * Math.cos(pitch) * Math.cos(yaw));
     cam.lookAt(tgt); cam.updateMatrixWorld();
     if (off) { const right = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); cam.position.addScaledVector(right, -off); }
+    if (offY) { const up = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1); cam.position.addScaledVector(up, -offY); }
     R.render(S, cam);
   }
   function open_(root, def, done) {

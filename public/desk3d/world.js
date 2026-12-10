@@ -704,10 +704,11 @@ G.buildWorld = () => {
   AU.radio.onChange = i => { W.radio.i = i; G.toast('♪ ' + AU.STATIONS[i].name); };   // 一首放完自動接下一首：轉盤狀態跟著
 
   // ---- 馬來貘 ----
-  const bed = G.node(group(S, -1.45, 0, -1.5), 'petbed');   // 貘的窩（模型另外一件）
-  const tp = G.node(group(S, -1.45, .078, -1.5, -.9), 'tapir');   // 12-09 晚 使用者：「跟畸形怪物一樣」→ 這裡不准再縮放（之前 1.72／1.72／1.95 非等比，臉壓扁、頭腳陷進窩邊）；大小、胖瘦一律在模型裡定（koros-3d/blender/assets/tapir.py 的 LEN），窩是配牠身長的橢圓（petbed.py） // 書桌左邊的角落（原本在書架前會擋路）
+  // 12-10 使用者：「馬來貘…應該體型放大一點」→ 模型 LEN .54→.66、窩外緣 .90×.68→1.02×.76；窩離窗牆只剩 3.6 公分 → 窩和貘一起往房內挪 4 公分
+  const bed = G.node(group(S, -1.45, 0, -1.46), 'petbed');   // 貘的窩（模型另外一件）
+  const tp = G.node(group(S, -1.45, .078, -1.46, -.9), 'tapir');   // 12-09 晚 使用者：「跟畸形怪物一樣」→ 這裡不准再縮放（之前 1.72／1.72／1.95 非等比，臉壓扁、頭腳陷進窩邊）；大小、胖瘦一律在模型裡定（koros-3d/blender/assets/tapir.py 的 LEN），窩是配牠身長的橢圓（petbed.py） // 書桌左邊的角落（原本在書架前會擋路）
   const cushM = M(0xc96f52, { roughness: 1 });
-  G.col(-1.84, -1.9, -1.06, -1.12);
+  G.col(-1.88, -1.92, -1.02, -1.0);   // 新窩外緣：x -1.885～-1.015、z -1.924～-.996
   const tBlack = M(0x29282a, { roughness: .9 }), tWhite = M(0xf1ede4, { roughness: .9 });
   const body = group(tp, 0, .03, 0);
   ball(.058, tBlack, body, -.055, .045, 0, 1.15, .78, 1);
@@ -720,6 +721,7 @@ G.buildWorld = () => {
   [[.07, -.04], [.07, .04], [-.08, -.035], [-.08, .035]].forEach(([x, z]) => ball(.017, tBlack, body, x, .008, z, 1.3, .55, 1));
   const zzzTex = G.tex('fx-zzz.webp');
   const zzz = new T.Sprite(new T.SpriteMaterial({ map: zzzTex, transparent: true, opacity: 0, depthWrite: false })); zzz.scale.set(.1, .1, 1); zzz.userData.keep = true; tp.add(zzz);
+  zzz.visible = false;   // 12-10 使用者：「馬來貘的 zzz 特效移除」→ 不顯示（只留打呼聲）
   W.tapir = { root: tp, body, head: thead, snout, poke: 0, n: 0, zzz, zk: 0, y0: .03 };
   G.node(tp, 'tapir', n => { if (n.Body) { W.tapir.body = n.Body; W.tapir.y0 = n.Body.position.y; } if (n.Head) W.tapir.head = n.Head; if (n.Snout) W.tapir.snout = n.Snout; });
   const tpDef = reg(tp, { id: 'tapir', zone: 'tapir', name: '馬來貘', verb: '戳一下', kind: 'use', use() { const tpr = W.tapir; tpr.poke = 1; tpr.kind = tpr.n++ % 3; tpr.zk = 1; AU.play(tpr.kind === 1 ? 'squeak' : 'huff', P(tp)); G.say('tapir'); } }).userData.def;
@@ -1296,6 +1298,7 @@ G.buildWorld = () => {
   }
   // 12-09：窗簾、捲簾、昆蟲標本盒那幾段程式不動（別的會話負責），登記後在這裡補 id／動詞：絲絨簾不能拉 → 只能檢視；標本盒掛牆 → 只能檢視
   (G.items || []).forEach(o => { const d = o.userData && o.userData.def; if (!d) return;
+    if (['窗簾', '捲簾'].includes(d.name) || ['window', 'door', 'switch'].includes(d.id)) d.noView = 1;   // 12-10 使用者：門窗、窗簾、開關這類房子本身的東西不開放檢視
     if (d.name === '窗簾' && !d.id) Object.assign(d, { id: 'velvet', zone: 'window' });   // 12-09 晚 使用者：窗簾要能拉
     else if (d.name === '捲簾' && !d.id) { const v0 = d.verb; Object.assign(d, { id: 'blind', zone: 'window' }); if (typeof v0 === 'function') d.verb = () => { const s = String(v0()); return /拉|放|關|下/.test(s) ? '拉下' : /收|捲|開|上/.test(s) ? '捲起' : s; }; }
     else if (d.name === '昆蟲標本盒' && !d.id) Object.assign(d, { id: 'specimen', zone: 'shelf', verb: '檢視', kind: 'view', card: undefined, use: undefined });
