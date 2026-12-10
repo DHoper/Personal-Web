@@ -163,24 +163,40 @@ const AU = (() => {
     rustle(p) { const d = at(p), t = now(); for (let i = 0; i < 8; i++) noise(d, t + i * r(.04, .1), r(.08, .16), r(3000, 7000), 1, 'bandpass', r(.06, .14)); },
     ui() { if (!ctx) return; const t = now(); tone(sfxBus, t, 1250, .05, 'sine', .07); },
     zip(p) { const d = at(p), t = now(); const n = noise(d, t, .3, 1500, 3, 'bandpass', .25, .02); n.fl.frequency.linearRampToValueAtTime(4000, t + .28); },
-    ignite(p) { const d = at(p), t = now(); const n = noise(d, t, .7, 260, .8, 'bandpass', .3, .15); n.fl.frequency.linearRampToValueAtTime(650, t + .55); },   // 壁爐點火：酒精燒起來那一下輕輕的「呼」
+    // 壁爐點火（12-10 深夜改燒柴）：劃火柴＝一下短促的擦刮（高頻帶通、往上掃）→ 火柴頭燒起來的「嗤」→ 引火的低低一聲「呼」
+    match(p) { const d = at(p), t = now(); const a = noise(d, t, .13, 2200, 2.5, 'bandpass', .32, .004); a.fl.frequency.linearRampToValueAtTime(4200, t + .12);
+      noise(d, t + .1, .45, 5200, 1.2, 'highpass', .1, .01); const b = noise(d, t + .35, .9, 220, .8, 'lowpass', .25, .25, .9); b.fl.frequency.linearRampToValueAtTime(520, t + 1.1); },
   };
-  /* ---------- 壁爐（生質酒精燃燒盒）：很輕的呼呼聲＝低頻帶通噪聲＋很慢的起伏；沒有木柴的劈啪（12-10 深夜） ---------- */
+  /* ---------- 壁爐（12-10 深夜改燒柴）：低低的燃燒聲（低通噪聲、慢慢起伏）＋木柴的劈啪（隨機的短促爆裂，偶爾一顆大一點的） ---------- */
   let fireS = null;
   function fire(p, on) {
     if (!ctx) return;
     if (!fireS) {
       const pn = panner(p, .7); pn.rolloffFactor = 1.6;
       const s = ctx.createBufferSource(); s.buffer = nbuf; s.loop = true;
-      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 240; f.Q.value = .7;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 170; lp.Q.value = .5;
       const m = ctx.createGain(); m.gain.value = 1;
-      const lfo = ctx.createOscillator(); lfo.frequency.value = .13; const lg = ctx.createGain(); lg.gain.value = .3; lfo.connect(lg); lg.connect(m.gain);
-      const lfo2 = ctx.createOscillator(); lfo2.frequency.value = .41; const lg2 = ctx.createGain(); lg2.gain.value = .12; lfo2.connect(lg2); lg2.connect(m.gain);
+      const lfo = ctx.createOscillator(); lfo.frequency.value = .21; const lg = ctx.createGain(); lg.gain.value = .35; lfo.connect(lg); lg.connect(m.gain);
+      const lfo2 = ctx.createOscillator(); lfo2.frequency.value = .9; const lg2 = ctx.createGain(); lg2.gain.value = .15; lfo2.connect(lg2); lg2.connect(m.gain);
       const g = ctx.createGain(); g.gain.value = 0;
-      s.connect(f); f.connect(lp); lp.connect(m); m.connect(g); g.connect(pn); s.start(); lfo.start(); lfo2.start(); fireS = { g };
+      s.connect(lp); lp.connect(m); m.connect(g); g.connect(pn); s.start(); lfo.start(); lfo2.start();
+      const cg = ctx.createGain(); cg.gain.value = 0; cg.connect(pn);      // 劈啪聲走自己的音量（熄火時一起淡掉）
+      fireS = { g, cg, on: false, timer: 0 };
+      const crackle = () => {
+        if (!fireS.on) { fireS.timer = 0; return; }
+        const t = now() + .01, big = Math.random() < .12, n = big ? 1 : 1 + (Math.random() * 3 | 0);
+        for (let i = 0; i < n; i++) {   // 一陣 1～3 顆，間隔幾十毫秒；大的那顆低一點、長一點
+          const tt = t + i * r(.015, .07);
+          noise(cg, tt, big ? r(.03, .06) : r(.006, .018), big ? r(700, 1400) : r(1800, 5200), big ? 1.2 : r(1.5, 4), 'bandpass', big ? r(.5, .8) : r(.15, .45), .001);
+        }
+        fireS.timer = setTimeout(crackle, r(60, 420) * (Math.random() < .15 ? 3 : 1));
+      };
+      fireS.crackle = crackle;
     }
-    fireS.g.gain.setTargetAtTime(on ? .09 : 0, now(), on ? .6 : .25);
+    fireS.on = on;
+    fireS.g.gain.setTargetAtTime(on ? .11 : 0, now(), on ? .8 : .4);
+    fireS.cg.gain.setTargetAtTime(on ? .22 : 0, now(), on ? 1.2 : .3);
+    if (on && !fireS.timer) fireS.timer = setTimeout(fireS.crackle, 600);
   }
   function play(name, p, a) { if (!ctx || !fx[name]) return; try { fx[name](p, a); } catch (e) { } }
 

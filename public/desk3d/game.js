@@ -85,7 +85,7 @@
   // 座位改成資料（2.5）：P.sit 存座位名稱；起身回到 rise、把那張椅子的碰撞框放回去
   const SEATS = {
     desk: { pos: [0, -.92], eye: 1.13, yaw: 0, turn: 1.3, down: 1.05, up: .9, rise: [0, -.42], col: () => G.chairCol, say: 'sit', before() { W.chair.position.z = -.82; } },
-    armchair: { pos: [-.85, .72], eye: 1.05, yaw: 1.55, turn: 1.3, down: .7, up: .9, rise: [-.05, .72], col: () => W.armCol, say: 'sitArm', reach: .95 },   // 12-10 深夜壁爐 A 案：椅子在 (-.75,.72) 面向左牆的火；起身往房間那邊站
+    armchair: { pos: [-1.25, .50], eye: 1.05, yaw: -.7, turn: 1.3, down: .7, up: .9, rise: [-.62, .50], col: () => W.armCol, say: 'sitArm', reach: .95 },   // 12-10 深夜 配置 v2：椅子回原本朝向、在 (-1.35,.50)；坐下看向窗和書桌，壁爐在左前方
   };
   let sitAt = 0;
   G.toggleSit = seat => {
@@ -331,8 +331,6 @@
     // 打字機輸入文字時只有 Esc 有作用：離開輸入框、回到坐著（2.4）
     if (e.target.tagName === 'INPUT') { if (e.code === 'Escape') { e.target.blur(); leave(false); } return; }
     keys.add(e.code);
-    // 讀文字面板：T 開關（拿在手上、看卡片時）
-    if (e.code === 'KeyT' && (state === 'inspect' || state === 'card')) { readToggle(); return; }
     if (e.code === 'KeyH' && state === 'play') { helpOn = !helpOn; return; }
     if (state === 'play') {
       if (e.code === 'KeyE') { if (MOUSE && !hover) return; interact(); }
@@ -489,7 +487,7 @@
     // 12-10 只用滑鼠：放回、文字這些右下已經有可以點的鈕，這裡不再重複列按鍵（原本兩排在 1280 寬、閱讀欄開著時疊在一起）
     if (MOUSE) return (d.book ? '<span><kbd>拖曳書頁</kbd>翻頁</span>' : '') + '<span><kbd>拖曳</kbd>轉動・<kbd style="margin-inline-start:8px">滾輪</kbd>遠近</span>';
     return (d.book ? '<span><kbd>拖曳書頁</kbd>翻頁</span>' : '') + '<span><kbd>拖曳</kbd>轉動・<kbd style="margin-inline-start:8px">滾輪</kbd>遠近</span><span class="sep"></span><span><kbd>E</kbd>放回</span>'
-      + (hasF ? `<span><kbd>F</kbd>${esc(fl)}</span>` : '') + (readHas(d) ? '<span><kbd>T</kbd>文字</span>' : '');
+      + (hasF ? `<span><kbd>F</kbd>${esc(fl)}</span>` : '');
   }
   // 物品的第二個動作（例：打字機拿在手上時，按 F 直接坐下來問答）
   function runSecond() {
@@ -576,7 +574,7 @@
     const btn = (id, k, t) => `<a class="k" href="#" data-act="${id}">${TOUCH ? '' : `<kbd>${k}</kbd>`}${esc(t)}</a>`;
     let h = '';
     if (kind === 'leave') h = (TOUCH ? '' : btn('leave', foc && foc.name === 'typewriter' ? 'Esc' : 'E', '離開'));
-    else if ((TOUCH || MOUSE) && d) { if (d.alt || (d.second && !(insp && insp.fromFocus))) h += btn('f', 'F', d.alt ? d.alt.label : d.second.label); if (readHas(d)) h += btn('t', 'T', '文字'); h += btn('put', 'E', '放回'); }   // 12-09 晚：只用滑鼠也要有鈕，不能還得按鍵盤
+    else if ((TOUCH || MOUSE) && d) { if (d.alt || (d.second && !(insp && insp.fromFocus))) h += btn('f', 'F', d.alt ? d.alt.label : d.second.label); h += btn('put', 'E', '放回'); }   // 12-09 晚：只用滑鼠也要有鈕，不能還得按鍵盤
     (extra || []).forEach(([t], i) => { h += `<a class="k" href="#" data-act="x${i}"><kbd>↗</kbd>${esc(t)}</a>`; });
     ui.act.innerHTML = h; ui.act._extra = extra || []; ui.act._fl = d && d.alt && kind !== 'leave' && /data-act="f"/.test(h) ? d.alt.label : undefined;
     pagerSync(kind !== 'leave' && d);
@@ -587,7 +585,7 @@
   }
   ui.act.addEventListener('click', e => {
     const a = e.target.closest('[data-act]'); if (!a) return; e.preventDefault(); e.stopPropagation(); const k = a.dataset.act;
-    if (k === 'leave') leave(false); else if (k === 'put') putBack(false); else if (k === 't') readToggle();
+    if (k === 'leave') leave(false); else if (k === 'put') putBack(false);
     else if (k === 'f') { if (insp && insp.def.second && !insp.fromFocus) runSecond(); else if (insp && insp.def.alt) insp.def.alt.run(); }
     else if (k[0] === 'x') { const x = (ui.act._extra || [])[+k.slice(1)]; if (x) x[1](); }
   });
@@ -618,7 +616,10 @@
     // 12-10 晚：書架的原文書副標跟書名一樣（Nicomachean Ethics 印兩次）→ 副標跟標題相同就不印
     return (vt ? `<p class="rvt">${esc(vt)}</p>` : '') + `<h3>${esc(ttl)}</h3>` + (c && c.sub && c.sub.trim() !== ttl.trim() ? `<p class="rsub">${esc(c.sub)}</p>` : '') + `<div class="rb">${(c && c.body) || ''}</div>` + pg;
   }
+  // 12-10 深夜 使用者：「我不太懂為啥一定要把文字額外做在旁邊？」「你可以先單純移除就好，書本那些的也是」→ 閱讀欄整個拿掉：index.html 的 #read 已刪（rd.el 是 null），
+  // 這裡一律不開；「文字」鈕、T 鍵也拿掉。拿在手上、走近看時只剩名稱＋一兩句旁白（viewer.js 的 #cap，沒有底色）
   function readShow(d, force) {
+    return;
     if (!rd.el || !d) return; rd.d = d;
     if (!readHas(d) && !force) { readHide(); return; }
     // 12-10 使用者：「那個讀文字到底是什麼鬼東西？」→ 原本先 readSync 再加 on，readSync 看到面板沒開就跳過，面板永遠是空的。先開再填
@@ -634,6 +635,7 @@
   G.readShow = d => readShow(d, true); G.readHide = () => readHide();
   function readHide() { if (!rd.el) return; rd.el.classList.remove('on'); rd.el.setAttribute('aria-hidden', 'true'); rd.d = null; document.body.classList.remove('reading'); }
   function readToggle() {
+    return;
     const d = insp ? insp.def : rd.d; if (!d) return;
     if (TOUCH) { rd.touchOn = !rd.touchOn; if (!rd.el.classList.contains('on')) { readShow(d, true); return; } }
     else { if (!rd.el.classList.contains('on')) { SET.readOff = 0; saveSet(); readShow(d, true); return; } SET.readOff = SET.readOff ? 0 : 1; saveSet(); }
@@ -666,7 +668,8 @@
     // 12-10 月曆：鏡頭正對下半張（日期格），整張日期格剛好放滿、看得清鉛筆字；滾輪可再拉近
     calendar: () => { const c = W.cal, s = W.calSize; c.updateMatrixWorld(); const q = c.getWorldQuaternion(new T.Quaternion()), ctr = c.localToWorld(new T.Vector3(0, -s.h * .5, .004)), n = new T.Vector3(0, 0, 1).applyQuaternion(q);
       const d = Math.max(.16, fitDist(s.w * 1.08, 1.06, s.h * 1.04)); return { pos: ctr.clone().add(n.multiplyScalar(d)), look: ctr }; },
-    corkboard: () => { const dz = innerWidth > 900 ? -.3 : 0, d = Math.min(3.6, Math.max(1.1, fitDist(1.36, 1.05, .6))); return { pos: new T.Vector3(-2.1 + d, 1.5, -1.0 + dz), look: new T.Vector3(-2.1, 1.5, -1.0 + dz) }; },
+    // 12-11：板子搬到閱讀區上方，位置改從板子本身算（舊的寫死座標會對到壁爐）；右邊沒有文字欄了，正對中間
+    corkboard: () => { const c = W.cork.getWorldPosition(new T.Vector3()), d = Math.min(3.6, Math.max(1.1, fitDist(1.26, 1.05, .6))); return { pos: new T.Vector3(c.x + d, c.y, c.z), look: c }; },
   };
   /* 走近看（固定、值得細看的東西：掛畫、地圖、標本、胸像…）：鏡頭的位置從外框算。
      靠牆的薄東西正對它朝房間的那一面；立體的從它的正面看。右邊（直式手機是下面）有名稱和說明，東西擺在沒被蓋住的那一塊中間 */
@@ -738,8 +741,8 @@
     if (best) return best.a;
     const fb = CONTENT.fallback || ['']; return G.fillText(fb[Math.min(misses++, fb.length - 1)]);   // 第一次沒對到用第一句，之後用第二句
   }
-  // 答案同步顯示在題目欄下方（可選取、電話是可點的連結）
-  const twa = $('twa');
+  // 12-10 深夜 使用者：「就在物體上看不行？」→ 回答只打在紙上，題目欄下方不再印一次（#twa 已從 index.html 拿掉；下面照舊寫進這個空殼，什麼都不會出現）
+  const twa = { textContent: '', innerHTML: '' };
   function twaHtml(a) { let h = esc(a).replace(/\n/g, '<br>'); if (OWNER.hasPhone()) h = h.split(esc(OWNER.phone())).join(G.phoneHtml().replace(/^<p class="tel">|<\/p>$/g, '')); return h; }
   let typing = null;
   function ask(q) {
@@ -905,8 +908,9 @@
   $('pResume').addEventListener('click', () => { AU.play('ui'); lock(); if (noLock) setState('play'); });
   // 「房間裡」：照位置列；選了只送到那裡站好、面向那一區，不自動拿起或打開東西（2.7）
   const QUICK = [
-    ['書桌', { sit: 'desk' }], ['打字機', { sit: 'desk', then: () => focus('typewriter') }], ['軟木板', { at: [-.95, -.75, Math.PI / 2, 0], then: () => focus('corkboard') }],
-    ['書架', { at: [.95, -.55, -Math.PI / 2, -.25] }], ['閱讀角與電話', { at: [-.82, .35, Math.PI / 2, 0] }], ['矮櫃', { at: [-.75, 1.0, Math.PI, 0] }], ['門邊', { at: [1.1, 1.2, Math.PI, 0] }]];
+    ['書桌', { sit: 'desk' }], ['打字機', { sit: 'desk', then: () => focus('typewriter') }], ['軟木板', { at: [-.62, .86, Math.PI / 2, .05], then: () => focus('corkboard') }],
+    // 12-10 深夜 配置 v2：軟木板移到扶手椅上方、貘窩在爐床前、扶手椅換位置 → 軟木板、閱讀角、矮櫃三個站位跟著改（舊站位會站進貘窩或扶手椅）
+    ['書架', { at: [.95, -.55, -Math.PI / 2, -.25] }], ['閱讀角與電話', { at: [-.66, .90, 1.8, -.25] }], ['矮櫃', { at: [-.62, 1.15, Math.PI, 0] }], ['門邊', { at: [1.1, 1.2, Math.PI, 0] }]];
   $('quick').innerHTML = QUICK.map((q, i) => `<button data-i="${i}">${q[0]}</button>`).join('');
   $('quick').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; AU.play('ui'); const q = QUICK[+b.dataset.i][1];

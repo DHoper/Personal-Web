@@ -108,13 +108,12 @@ body.mouse #cross{display:none}
 #viewer.on .vdim{opacity:1}
 #viewer canvas{position:absolute;inset:0;width:100%;height:100%}
 /* 名稱＋一兩句說明：拿在手上（閱讀欄沒開時）、走近看時顯示。寬螢幕在右邊；直式手機在下面一層暗色漸層（浮在上面，不擠東西） */
-#cap{position:fixed;right:6vw;top:50%;translate:0 -50%;width:min(340px,32vw);z-index:6;color:#f3e8d6;pointer-events:none;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.85);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+#cap{position:fixed;right:6vw;top:50%;translate:0 -50%;width:min(340px,32vw);z-index:6;color:#f3e8d6;pointer-events:none;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.95),0 0 18px rgba(0,0,0,.85);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
 #cap.on{opacity:1;visibility:visible}
 #cap .vt{font:600 26px "Noto Serif TC",serif;letter-spacing:.04em}
 #cap .vb{margin-top:18px;color:#e6dac6;font-size:15px;line-height:1.75;max-height:52vh;overflow:hidden;white-space:pre-line}
 #cap .vb:empty{display:none}
-#cap.panel{top:0;bottom:0;right:0;translate:none;width:min(420px,38vw);box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:0 5vw 0 64px;background:linear-gradient(to left,rgba(14,10,7,.9) 72%,rgba(14,10,7,0));text-shadow:none}
-@media (max-width:900px) and (orientation:portrait){#cap{right:0;left:0;top:auto;bottom:0;translate:none;width:auto;padding:30px 7vw calc(64px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(14,10,7,.9) 70%,rgba(14,10,7,0));text-shadow:none}#cap.panel{top:auto;width:auto;display:block;padding:30px 7vw calc(64px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(14,10,7,.9) 70%,rgba(14,10,7,0))}#cap .vt{font-size:20px;line-height:1.35}#cap .vb{margin-top:8px;font-size:14px;line-height:1.7;max-height:22vh}
+@media (max-width:900px) and (orientation:portrait){#cap{right:0;left:0;top:auto;bottom:0;translate:none;width:auto;padding:30px 7vw calc(64px + env(safe-area-inset-bottom))}#cap .vt{font-size:20px;line-height:1.35}#cap .vb{margin-top:8px;font-size:14px;line-height:1.7;max-height:22vh}
   body:has(#pager.on) #cap{padding-bottom:calc(150px + env(safe-area-inset-bottom))}}
 @media (max-width:900px) and (orientation:landscape){#cap{width:min(320px,38vw)}#cap .vb{max-height:46vh}}
 /* 左下角「?」：第一次互動後操作列收成這顆，點它或按 H 叫回來 */
@@ -203,103 +202,12 @@ body.hinting[data-state=play] #say{bottom:calc(44px + var(--hint-h,22px) + env(s
 #hint .mv.nudge{color:#fff;text-shadow:0 0 10px rgba(255,236,200,.75),0 1px 3px #000}
 #hint .mv.nudge kbd{border-color:#fff;background:rgba(60,44,28,.7)}
 body[data-state=play] #hint:not(.on){opacity:0}
-/* 拿在手上時底部那一條放在讀文字面板左邊的範圍內 */
-@media (min-width:701px){body.reading[data-state=inspect] #hint,body.reading[data-state=card] #hint{left:calc((100vw - min(420px,38vw)) / 2)}body.reading #act{right:calc(min(420px,38vw) + 28px)}}
 /* 12-10 只用滑鼠、拿著東西：操作說明靠左、按鈕靠右，不會撞在一起；視窗窄又開著閱讀欄時說明往上疊一排 */
 @media (min-width:701px){body.mouse[data-state=inspect] #hint{left:calc(28px + env(safe-area-inset-left));translate:0 0}}
-@media (min-width:701px) and (max-width:1100px){body.mouse.reading[data-state=inspect] #hint{bottom:calc(66px + env(safe-area-inset-bottom))}}
-@media (max-width:700px){body.reading #act{top:calc(70px + env(safe-area-inset-top))}}
 
-/* 讀文字面板（2.6）：桌機右側一欄、手機底部，都是浮在畫面上的深色半透明層（12-10 晚 使用者：「這怎還在 右側紙」→ 桌機的米色紙底拿掉，跟手機、提示同一套深色） */
-#read{position:fixed;top:0;right:0;bottom:0;width:min(420px,38vw);z-index:11;display:none;background:linear-gradient(to left,rgba(14,10,7,.9) 78%,rgba(14,10,7,0));color:#f1e8d6;font:400 17px/1.85 'Noto Serif TC',serif;transition:translate .28s ease-out}
-#read.on{display:block}
-#read.off{translate:calc(100% - 34px) 0}
-#read .rtog{position:absolute;left:0;top:0;bottom:0;width:34px;border:0;background:none;color:rgba(241,232,214,.55);font:500 13px 'Noto Sans TC';writing-mode:vertical-rl;letter-spacing:.2em;padding:0;cursor:pointer}
-#read .rtog:hover{color:#fbf3e4}
-#read.off{background:linear-gradient(to left,rgba(14,10,7,.55),rgba(14,10,7,0))}
-#read .rin{position:absolute;inset:0 0 0 34px;overflow:auto;padding:12vh 30px 30px 18px;user-select:text;-webkit-user-select:text}
-@media (pointer:fine){#read,#read *{cursor:auto!important}#read a,#read button{cursor:pointer!important}}
-#read .rvt{color:#8a7f70;font-size:14px;margin:0 0 14px;white-space:pre-line}
-#read h3{margin:0 0 6px;font:900 22px/1.4 'Noto Serif TC',serif}
-#read .rsub{color:#6b6257;font-size:14px;margin:0 0 12px}
-#read .rb p{margin:0 0 .7em}#read .rb .hand{font-family:'LXGW WenKai TC',serif;font-size:19px}
-#read .rb ul{margin:0 0 .8em;padding-left:1.1em}#read .rb .tag{color:#8a7f70;font-size:14px}
-#read .rpg{margin-top:18px;color:#8a7f70;font:12px 'Courier Prime',monospace}
-#read a{color:#a3362c}
-/* 12-10 履歷內容進閱讀欄（resume.js）：標題 h4、小標 h5、清單、標籤，一層一層分開 */
-#read .rb>h4{margin:1.5em 0 .5em;padding-bottom:.3em;border-bottom:1px solid rgba(90,60,30,.28);font:900 18.5px/1.45 'Noto Serif TC',serif}
-#read .rb>h4:first-child{margin-top:.2em}
-#read .rb h5{margin:1.25em 0 .35em;font:700 12.5px/1.4 'Noto Sans TC',sans-serif;letter-spacing:.14em;color:#8a5a3a}
-#read .rb .lead{font-size:1.06em;font-weight:700;line-height:1.75}
-#read .rb .q{margin:1.1em 0 .15em;font-weight:900;font-size:1.04em;line-height:1.55}
-#read .rb .q+.tag{margin-bottom:.45em}
-#read .rb ol{margin:0 0 .8em;padding-left:1.4em}#read .rb li{margin:0 0 .3em}
-#read .rb .items li{margin-bottom:.7em}#read .rb .items{list-style:none;padding-left:0}
-#read .rb .items b{display:block}#read .rb .items span{display:block;font-size:.93em;line-height:1.7;opacity:.82}
-#read .rb .items li{padding-left:.8em;border-left:2px solid rgba(138,90,58,.45)}
-#read .rb dl{display:grid;grid-template-columns:max-content 1fr;gap:.3em 1em;margin:0 0 .9em}
-#read .rb dt{color:#8a7f70;font:500 13px/2.3 'Noto Sans TC',sans-serif;white-space:nowrap}#read .rb dd{margin:0}
-#read .rb .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 .6em}
-#read .rb .chips span{padding:0 .6em;border:1px solid rgba(90,60,30,.4);border-radius:3px;font:500 13px/1.95 'Noto Sans TC',sans-serif}
-#read .rb .chips.o span{border-style:dashed;opacity:.75}
-#read .rb img{display:block;width:100%;height:auto;margin:.3em 0 1em;border:1px solid rgba(60,40,20,.25)}
-#read .rb .lk{overflow-wrap:anywhere}
-/* 筆電「作品」：一件一張卡 */
-#read .wcard{margin:0 0 1.6em;padding:0 0 1.2em;border-bottom:1px solid rgba(90,60,30,.3);scroll-margin-top:12px}
-#read .wcard:last-child{border-bottom:0}
-#read .wcard h4{margin:0 0 .15em;font:900 20px/1.45 'Noto Serif TC',serif}
-#read .wcard h4+.tag{margin-bottom:.8em}
-#read .wcard .lead{font-size:1em;font-weight:400}
-/* 個人檔案（資料夾）：卷宗樣式的欄位表，左欄欄位名、右欄值、列與列之間細線 */
-#read .rb .file{gap:0;margin:0 0 1.2em;border-bottom:1px solid rgba(90,60,30,.3)}
-#read .rb .file dt,#read .rb .file dd{border-top:1px solid rgba(90,60,30,.3);padding:.55em 0}
-#read .rb .file dt{padding-right:1.2em;line-height:2.42;letter-spacing:.06em}
-#read .rb .file dd>*{margin-top:0}#read .rb .file dd>:last-child{margin-bottom:0}#read .rb .file dd p{margin-bottom:.5em}
-/* 知識卡（書架頂層工作筆記）：HTML 由 resume.js 的 knowledgeCardHtml 產生，class 都是 kcard 開頭 */
-#read .kcard{margin:.3em 0 1em;padding:18px 18px 15px;border:1px solid rgba(90,60,30,.38);border-radius:4px;background:rgba(255,255,255,.34)}
-#read .kcard .kcard-title{margin:0 0 .55em;padding:0;border:0;font:900 20px/1.45 'Noto Serif TC',serif}
-#read .kcard .kcard-gist{margin:0 0 .95em;padding-left:.8em;border-left:3px solid #a3362c;font-weight:700;line-height:1.7}
-#read .kcard .kcard-points{margin:0 0 .95em;padding-left:1.4em}#read .kcard .kcard-points li{margin:0 0 .45em;line-height:1.7}
-#read .kcard .kcard-used{margin:0;padding-top:.75em;border-top:1px dashed rgba(90,60,30,.42);font-size:.92em;line-height:1.7}
-#read .kcard .kcard-label{display:block;font:700 12px/1.7 'Noto Sans TC',sans-serif;letter-spacing:.14em;color:#8a5a3a}
-/* 深色層的配色（桌機、手機共用；原本只有手機有） */
-#read .rvt,#read .rsub,#read .rpg,#read .rb .tag{color:rgba(241,232,214,.62)}
-#read h3,#read .rb>h4,#read .wcard h4,#read .kcard .kcard-title{color:#fbf3e4}
-#read a{color:#e9b07a}
-#read .rb>h4{border-bottom-color:rgba(241,232,214,.28)}
-#read .rb h5,#read .kcard .kcard-label{color:#e9b07a}#read .rb dt{color:rgba(241,232,214,.62)}
-#read .rb .chips span{border-color:rgba(241,232,214,.42)}#read .rb .items li{border-left-color:rgba(233,176,122,.55)}
-#read .rb img{border-color:rgba(241,232,214,.25)}
-#read .rb .file,#read .rb .file dt,#read .rb .file dd,#read .wcard{border-color:rgba(241,232,214,.26)}
-#read .kcard{border-color:rgba(241,232,214,.34);background:rgba(255,255,255,.06)}
-#read .kcard .kcard-gist{border-left-color:#e9b07a}#read .kcard .kcard-used{border-top-color:rgba(241,232,214,.34)}
 .tel a{font:700 17px 'Courier Prime',monospace;letter-spacing:.04em}
 button.copy{margin-inline-start:10px;padding:2px 10px;min-height:28px;border:1px solid currentColor;border-radius:6px;background:none;color:inherit;font:500 12.5px 'Noto Sans TC';opacity:.75}
 button.copy:hover{opacity:1}
-@media (max-width:700px){
-  /* 12-10 使用者：米色小卡「超醜」→ 手機上改成畫面下方一層暗色字幕（跟檢視的說明同一種），沒有卡片、沒有收合條；收起＝整個不見 */
-  #read{top:auto;left:0;width:auto;height:auto;max-height:50vh;box-shadow:none;border-radius:0;background:linear-gradient(to top,rgba(14,10,7,.9) 72%,rgba(14,10,7,0));color:#f1e8d6;font-size:15.5px;line-height:1.8}
-  #read.off{display:none}
-  #read .rtog{display:none}
-  #read .rin{position:relative;inset:auto;max-height:50vh;margin-top:0;padding:56px 24px calc(84px + env(safe-area-inset-bottom))}
-  #read .rvt,#read .rsub,#read .rpg,#read .rb .tag{color:rgba(241,232,214,.62)}
-  #read h3{font-size:19px;color:#fbf3e4}
-  #read a{color:#e9b07a}
-  #read .rb>h4{font-size:17px;color:#fbf3e4;border-bottom-color:rgba(241,232,214,.28)}
-  #read .rb h5{color:#e9b07a}#read .rb dt{color:rgba(241,232,214,.62)}
-  #read .rb .chips span{border-color:rgba(241,232,214,.42)}#read .rb .items li{border-left-color:rgba(233,176,122,.55)}
-  #read .rb img{border-color:rgba(241,232,214,.25)}
-  /* 閱讀時底部的操作提示（拖曳、轉動…）讓開，不然跟最後幾行字疊在一起；拿著書時下方有翻頁鈕，字再多留一段 */
-  body.reading #hint{opacity:0!important}
-  body:has(#pager.on) #read .rin{padding-bottom:calc(160px + env(safe-area-inset-bottom));-webkit-mask:linear-gradient(to bottom,#000 calc(100% - 176px),transparent calc(100% - 146px));mask:linear-gradient(to bottom,#000 calc(100% - 176px),transparent calc(100% - 146px))}
-  /* 翻書時下面多一排翻頁鈕，看得到字的地方只剩兩百像素 → 文字層加高，補回被翻頁鈕佔掉的那一段 */
-  body:has(#pager.on) #read,body:has(#pager.on) #read .rin{max-height:62vh}
-  #read .rb .file,#read .rb .file dt,#read .rb .file dd{border-color:rgba(241,232,214,.26)}
-  #read .wcard{border-bottom-color:rgba(241,232,214,.26)}#read .wcard h4{font-size:18px;color:#fbf3e4}
-  #read .kcard{border-color:rgba(241,232,214,.34);background:rgba(255,255,255,.06);padding:15px 15px 13px}
-  #read .kcard .kcard-title{font-size:18px;color:#fbf3e4}#read .kcard .kcard-gist{border-left-color:#e9b07a}
-  #read .kcard .kcard-used{border-top-color:rgba(241,232,214,.34)}#read .kcard .kcard-label{color:#e9b07a}
-}
 #pager{display:none}
 body.touch #pager.on{display:flex;position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));width:max-content;white-space:nowrap;transform:translateX(-50%);z-index:12;gap:14px;align-items:center;color:#fbf3e4;font:500 13px 'Noto Sans TC'}
 body.touch #pager .k{min-height:44px;padding:0 18px;display:flex;align-items:center;border-radius:22px;background:rgba(22,15,10,.72);border:1px solid rgba(251,243,228,.35);backdrop-filter:blur(4px);color:#fbf3e4;text-decoration:none;font-size:15px}
@@ -308,7 +216,6 @@ body.touch #pager .pn{min-width:44px;text-align:center;text-shadow:0 1px 3px #00
 </style>
 <div id="act"></div>
 <div id="hint"></div>
-<aside id="read" aria-live="polite" aria-hidden="true"><button class="rtog" type="button" aria-label="收起或展開文字（T）">收起</button><div class="rin"></div></aside>
 
 <style>
 /* 打字機問答：像一張放在打字機旁的問題清單 */
@@ -333,10 +240,6 @@ body.touch #pager .pn{min-width:44px;text-align:center;text-shadow:0 1px 3px #00
 #twq:focus{outline:none}
 #twform .k{font-size:14px;text-shadow:none;cursor:pointer}
 /* 答案同步顯示在題目欄下方：可選取、電話可點（2.5） */
-#twa{margin-top:12px;max-height:22vh;overflow:auto;color:#fbf3e4;font:400 15px/1.75 'Noto Serif TC',serif;white-space:normal;user-select:text;-webkit-user-select:text}
-#twa:empty{display:none}
-#twa a{color:#e8c48a}#twa .tel a{font-size:15px}
-@media (pointer:fine){#twa,#twa *{cursor:auto!important}#twa a,#twa button,#twlook{cursor:pointer!important}}
 #twlook{border:1px solid rgba(243,232,214,.4);border-radius:8px;padding:4px 12px;min-height:32px;background:none;color:#f3e8d6;font:500 14px 'Noto Sans TC'}
 #twlook:hover{border-color:#fff}
 body.touch #twlook{min-height:44px}
@@ -346,7 +249,7 @@ body.touch #twgo kbd{display:none}
 body.touch #twgo::after{content:' ›'}
 @media (max-height:500px){#tw .wrap{padding-top:5vh}#say{font-size:15px}}
 </style>
-<div id="tw"><div class="wrap"><div id="twlist"></div><form id="twform"><input id="twq" placeholder="問問關於房間主人的事…" autocomplete="off" maxlength="60" enterkeyhint="send"><span class="k" id="twgo"><kbd>Enter</kbd>問</span><span class="k"><kbd>Esc</kbd>離開</span></form><div id="twa" aria-live="polite"></div></div></div>
+<div id="tw"><div class="wrap"><div id="twlist"></div><form id="twform"><input id="twq" placeholder="問問關於房間主人的事…" autocomplete="off" maxlength="60" enterkeyhint="send"><span class="k" id="twgo"><kbd>Enter</kbd>問</span><span class="k"><kbd>Esc</kbd>離開</span></form></div></div>
 
 <style>
 /* 暫停選單：左邊選項，右邊內容 */
