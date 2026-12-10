@@ -591,24 +591,82 @@ G.buildWorld = () => {
   // 對折的報紙：上半張以中線為軸
   const np = onDesk(-.24, -1.92, -.06);   // 12-10 筆電往前移 → 報紙退到原本筆電的位置（桌面左後）   // 12-09：前緣約 -1.17 不出桌緣；跟資料夾隔約 6 公分、跟打字機右緣隔約 5 公分
   const npTex = G.texFrom(npC), npW = .3, npH = .4;
-  const npBackC = canvas(256, 340, (g, w, h) => { g.fillStyle = '#ece3cf'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(60,50,40,.35)'; for (let c = 0; c < 4; c++) for (let y = 24; y < h - 20; y += 9) g.fillRect(14 + c * 60, y, 50 * (Math.random() * .3 + .7), 3); });
-  const npBack = G.texFrom(npBackC);
-  const npBot = new T.Mesh(new T.PlaneGeometry(npW, npH / 2), M(0xffffff, { map: npTex.clone(), roughness: .95, side: T.DoubleSide }));
-  npBot.material.map.repeat.set(1, .5); npBot.material.map.needsUpdate = true;
-  npBot.rotation.x = -Math.PI / 2; npBot.position.set(0, .0012, npH / 4); npBot.receiveShadow = npBot.castShadow = true; np.add(npBot);
-  const npHinge = group(np, 0, .0012, 0);
-  const npTopF = new T.Mesh(new T.PlaneGeometry(npW, npH / 2), M(0xffffff, { map: npTex.clone(), roughness: .95 }));
-  npTopF.material.map.repeat.set(1, .5); npTopF.material.map.offset.set(0, .5); npTopF.material.map.needsUpdate = true;
-  npTopF.rotation.x = -Math.PI / 2; npTopF.position.set(0, 0, -npH / 4); npTopF.castShadow = true; npHinge.add(npTopF);
-  const npTopB = new T.Mesh(new T.PlaneGeometry(npW, npH / 2), M(0xffffff, { map: npBack, roughness: .95 }));
-  npTopB.rotation.x = Math.PI / 2; npTopB.position.set(0, -.0004, -npH / 4); npHinge.add(npTopB);
-  W.np = { fold: 1, target: 1, hinge: npHinge };
-  W.anim.push(dt => { const f = W.np; f.fold += (f.target - f.fold) * Math.min(1, dt * 4); f.hinge.rotation.x = f.fold * (Math.PI - .02); f.hinge.position.y = .0012 + f.fold * .002; });   // 12-10 使用者：摺起來是往後摺、還穿模 → 上半張往上（拿著時朝自己）摺過來，不再穿過桌面和後面的東西
+  // 背面（摺好時朝上的那一面）：原本是純色底加幾排橫條，摺好時整面就是它，看起來像白卡 → 跟正面同一張報紙底、同一種印刷字塊，排成五欄加一個圖框
+  const npBackC = canvas(G.LOW ? 512 : 1024, G.LOW ? 340 : 680, (g, cw) => { const w = 1024, h = 680, im = G.IMG['np-page.webp']; g.scale(cw / w, cw / w);
+    if (im) g.drawImage(im, 645 * im.width / 1024, 300 * im.height / 1360, 160 * im.width / 1024, 300 * im.height / 1360, 0, 0, w, h); else { g.fillStyle = '#ece3cf'; g.fillRect(0, 0, w, h); }
+    [[0, 0, 46, 0, w, h], [w, 0, w - 46, 0, w, h], [0, 0, 0, 46, w, h]].forEach(([x0, y0, x1, y1]) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(120,92,56,.13)'); gr.addColorStop(1, 'rgba(120,92,56,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });   // 紙邊舊一點（下緣是摺痕，不加）
+    g.fillStyle = 'rgba(70,60,50,.2)'; g.fillRect(232, 232, 364, 212); g.strokeStyle = 'rgba(42,38,34,.45)'; g.lineWidth = 1.5; g.strokeRect(232, 232, 364, 212);   // 圖框放中間、不畫報頭線：摺過來時這一面對讀的人是倒的，版面不分上下才不會看起來放反
+    for (let i = 0; i < 5; i++) { const x = 44 + i * 188, mid = i === 1 || i === 2; npGreek(g, x, 60, mid ? 204 : 644, 172, 911 + i * 77, 26, 15); if (mid) npGreek(g, x, 476, 644, 172, 377 + i * 59, 26, 15);
+      if (i) { g.fillStyle = 'rgba(42,38,34,.28)'; if (i === 2) { g.fillRect(x - 9, 44, 1, 172); g.fillRect(x - 9, 460, 1, 188); } else g.fillRect(x - 9, 44, 1, 604); } } });
+  const npBack = G.texFrom(npBackC, { rep: [-1, 2] }); npBack.offset.x = 1;   // 整張紙貼兩次（上下半張各一次）；左右反過來貼：從背面看才不是鏡像
+  // 12-10 使用者：「對折的光影處理好」→ 原本是兩張平面繞一條軸轉（中線是硬直角、整張一樣亮、兩半之間沒有影子），改成一張會彎的紙：
+  // - 中線那一小段（弧長 π×1.6mm）彎成圓弧，摺好時是半圓的摺脊，上半張蓋在下半張上面、開口那一邊貼下去（只留 0.6mm 縫）
+  // - 摺的位置偏 2mm（真的報紙很少對得剛好）：摺好時下半張在開口那邊多露出 4mm，上面有上半張邊緣的細影
+  // - 內側明暗用頂點色算：每一點看得到多少天空（被另一半擋掉多少），所以摺痕最暗、越靠開口越亮，跟著角度變；直射光照常由場景的燈算
+  //   （頂點色是在線性空間相乘 → 先照「看起來的亮度」算，再轉 2.2 次方）
+  // - 攤開時不是全平：留 3° 多的折角，中線留一道淡摺痕（頂點色）
+  // - 影子圖解析度照不出 1～3mm 高的影子（normalBias 2cm）→ 桌面上的貼地影另外用一片軟邊影子貼圖，拿起來就淡出
+  const npGeo = new T.BufferGeometry(), npGeoB = new T.BufferGeometry();
+  const npS = (() => {
+    const Y0 = .0012, R0 = .0016, S0 = Math.PI * R0, TC = npH / 2 + .002, LB = TC - S0 / 2, LT = npH - TC - S0 / 2, TH0 = .06, TH1 = Math.PI + (2 * R0 - .0006) / LT, NA = G.LOW ? 4 : 8;
+    // 沿紙長的取樣點 t（0＝下半張的開口邊，npH＝上半張的開口邊）：開口邊與摺痕附近密、中間疏（陰影變化集中在這兩處）
+    const ends = G.LOW ? [0, .002, .0045, .012, .05] : [0, .001, .002, .003, .0045, .0065, .01, .02, .05], near = G.LOW ? [.03, .008, 0] : [.05, .025, .012, .005, .002, 0];
+    const ts = [].concat(ends, [LB / 2], near.map(v => LB - v));
+    for (let i = 1; i <= NA; i++) ts.push(LB + S0 * i / NA);
+    near.slice(0, -1).reverse().forEach(v => ts.push(LB + S0 + v)); ts.push(LB + S0 + LT / 2); ends.slice().reverse().forEach(v => ts.push(npH - v));
+    const xs = [-npW / 2, -npW / 2 + .02, npW / 2 - .02, npW / 2], NR = ts.length, NC = xs.length, n = NR * NC;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), colF = new Float32Array(n * 3), colB = new Float32Array(n * 3), idx = [];
+    ts.forEach((t, i) => xs.forEach((x, j) => { const k = i * NC + j; pos[k * 3] = x; uv[k * 2] = (x + npW / 2) / npW; uv[k * 2 + 1] = t / npH;
+      const c = Math.pow(1 - .07 * Math.max(0, 1 - Math.abs(t - TC) / .0012), 2.2); colB[k * 3] = colB[k * 3 + 1] = colB[k * 3 + 2] = c;   // 背面（摺脊外側）：只有一道很淡的摺痕
+      if (i < NR - 1 && j < NC - 1) idx.push(k, k + 1, k + NC, k + 1, k + NC + 1, k + NC); }));
+    const aPos = new T.BufferAttribute(pos, 3), aNor = new T.BufferAttribute(nor, 3), aUv = new T.BufferAttribute(uv, 2), aCol = new T.BufferAttribute(colF, 3);
+    [npGeo, npGeoB].forEach(g => { g.setAttribute('position', aPos); g.setAttribute('normal', aNor); g.setAttribute('uv', aUv); g.setIndex(idx); });
+    npGeo.setAttribute('color', aCol); npGeoB.setAttribute('color', new T.BufferAttribute(colB, 3));
+    const st = { last: -1, zMin: 0, zMax: TC,
+      set(fold) {
+        if (Math.abs(fold - st.last) < 1e-4) return false; st.last = fold;
+        const th = TH0 + (TH1 - TH0) * fold, R = S0 / th, phi = Math.max(0, Math.PI - th), cp = Math.cos(phi), sp = Math.sin(phi);
+        const zA = S0 / 2 - R * Math.sin(th), yA = Y0 + R * (1 - Math.cos(th)); let zMin = 1e9;
+        for (let i = 0; i < NR; i++) { const t = ts[i]; let z, y, a;
+          if (t <= LB) { z = TC - t; y = Y0; a = 0; }
+          else if (t < LB + S0) { a = th * (t - LB) / S0; z = S0 / 2 - R * Math.sin(a); y = Y0 + R * (1 - Math.cos(a)); }
+          else { const s = t - LB - S0; a = th; z = zA - s * Math.cos(th); y = yA + s * Math.sin(th); }
+          if (z < zMin) zMin = z;
+          // 這一點看得到多少天空：另一半從摺痕伸出去 Lo 長、張開 phi；從這點看它的開口邊在仰角 α，α 到摺痕那一側全被擋住 → 可見比例 (1−cos α)/2
+          // 另一半邊緣的高度至少算 1.5mm（半影）：摺好時多露出來的那 4mm 上才有一道看得到的細影
+          const d = Math.abs(t - TC), Lo = t < TC ? npH - TC : TC, ex = Lo * cp - d, ey = Math.max(Lo * sp, .0015), vis = (1 - ex / Math.hypot(ex, ey)) / 2;
+          const crease = 1 - .14 * Math.max(0, 1 - d / .0012), ny = Math.cos(a), nz = Math.sin(a);
+          for (let j = 0; j < NC; j++) { const k = (i * NC + j) * 3, side = (j === 0 || j === NC - 1) ? .3 * sp : 0;   // 左右兩邊是開的，靠邊多進一點光
+            pos[k + 1] = y; pos[k + 2] = z; nor[k] = 0; nor[k + 1] = ny; nor[k + 2] = nz;
+            const c = Math.pow((1 - .78 * (1 - (vis + (1 - vis) * side))) * crease, 2.2); colF[k] = colF[k + 1] = colF[k + 2] = c; } }
+        aPos.needsUpdate = aNor.needsUpdate = aCol.needsUpdate = true;
+        npGeo.computeBoundingBox(); npGeo.computeBoundingSphere(); npGeoB.boundingBox = npGeo.boundingBox; npGeoB.boundingSphere = npGeo.boundingSphere;
+        st.zMin = zMin; return true; } };
+    return st; })();
+  const npFront = new T.Mesh(npGeo, M(0xffffff, { map: npTex, roughness: .95, vertexColors: true, shadowSide: T.DoubleSide }));
+  npFront.castShadow = npFront.receiveShadow = true; np.add(npFront);
+  const npRear = new T.Mesh(npGeoB, M(0xffffff, { map: npBack, roughness: .95, vertexColors: true, side: T.BackSide }));
+  npRear.receiveShadow = true; np.add(npRear);
+  // 桌面上的貼地影：九宮格一片（中間實、外圈淡出），大小跟著紙在桌面上佔的範圍；掛在桌面那一層，不跟著報紙被拿走
+  const npShC = canvas(32, 32, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); [[0, 1], [.25, .62], [.5, .3], [.75, .09], [1, 0]].forEach(([p, a]) => gr.addColorStop(p, `rgba(0,0,0,${a})`)); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
+  const npShGeo = new T.BufferGeometry(), npShPos = new Float32Array(48);
+  { const uvs = [], idx = [], q = [0, .5, .5, 1]; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { uvs.push(q[j], q[i]); if (i < 3 && j < 3) { const k = i * 4 + j; idx.push(k, k + 4, k + 1, k + 1, k + 4, k + 5); } }
+    npShGeo.setAttribute('position', new T.BufferAttribute(npShPos, 3)); npShGeo.setAttribute('uv', new T.BufferAttribute(new Float32Array(uvs), 2)); npShGeo.setIndex(idx); }
+  const npSh = new T.Mesh(npShGeo, new T.MeshBasicMaterial({ map: G.texFrom(npShC), transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  npSh.position.copy(np.position); npSh.rotation.y = np.rotation.y; np.parent.add(npSh);
+  const npShFit = () => { const IN = .003, OUT = .009, xs = [-npW / 2 - OUT, -npW / 2 + IN, npW / 2 - IN, npW / 2 + OUT], zs = [npS.zMin - OUT, npS.zMin + IN, npS.zMax - IN, npS.zMax + OUT];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const k = (i * 4 + j) * 3; npShPos[k] = xs[j]; npShPos[k + 1] = .0004; npShPos[k + 2] = zs[i]; }
+    npShGeo.attributes.position.needsUpdate = true; npShGeo.computeBoundingSphere(); };
+  const npHome = np.position.clone();
+  W.np = { fold: 1, target: 1 };
+  npS.set(1); npShFit();
+  W.anim.push(dt => { const f = W.np; f.fold += (f.target - f.fold) * Math.min(1, dt * 4); if (npS.set(f.fold)) npShFit();   // 12-10 使用者：摺起來是往後摺、還穿模 → 上半張往上（拿著時朝自己）摺過來，不再穿過桌面和後面的東西
+    const off = np.position.distanceTo(npHome), k = Math.min(1, Math.max(0, (off - .004) / .05)); npSh.material.opacity = .5 * (1 - k) * (1 - k); npSh.visible = k < 1; });
   reg(np, { id: 'newspaper', zone: 'desk', drawn: 1, name: '報紙', verb: '拿起', kind: 'inspect', inspect: { d: .5, s: 1, face: 1 },
     card: () => { const L = NP.lead || {}, wx = npWx(), NX = RS && RS.news(); return { t: NP.mast || '報紙', sub: '', body: (NX ? NX.html : `<p class="q">${esc(L.title)}</p>${ps(L.body)}` + (NP.items || []).map(it => `<p class="q">${esc(it.title)}</p>${ps(it.body)}`).join('')) + `<p class="tag">天氣　${esc(wx.label)}。${esc(wx.line)}</p><p class="tag">小廣告　${esc(NP.ad)}</p>` }; },
     onInspect() { W.np.target = 0; AU.play('paper', P(np)); }, onPut() { W.np.target = 1; }, alt: { label: '摺起來', key: 'F', run() { W.np.target = W.np.target ? 0 : 1; AU.play('paper', P(np)); } } });
   // 天氣欄跟著窗外：每 1.5 秒看一次，變了才重畫
-  { let wk = npWx().k, acc = 0; W.anim.push(dt => { acc += dt; if (acc < 1.5) return; acc = 0; const k = npWx().k; if (k === wk) return; wk = k; drawNews(); [npBot, npTopF].forEach(m => { m.material.map.needsUpdate = true; }); }); }
+  { let wk = npWx().k, acc = 0; W.anim.push(dt => { acc += dt; if (acc < 1.5) return; acc = 0; const k = npWx().k; if (k === wk) return; wk = k; drawNews(); npTex.needsUpdate = true; }); }
 
   // ---- 資料夾（自我介紹，可翻頁） ----
   // 12-09：封面原本是「畫了一本筆記本／活頁夾」的插圖貼在盒子上，看起來像兩本疊在一起穿模 → 改成真的材質：
@@ -1333,6 +1391,92 @@ G.buildWorld = () => {
   // 12-10 fc 轉使用者：門這面牆太擠（月曆夾在門框和畫之間、下面又是開關）→ 月曆搬到窗牆時鐘下面；《憂鬱 I》跟《巴別塔》中心線對齊（1.67）、靠過去留 14 公分
   const art = G.hasImg('art-melencolia.webp') ? hangArt(S, .01, 1.67, RZ - .012, Math.PI, 'art-melencolia.webp', .34, .34 * 1152 / 900, { mat: .035, fw: .03, fd: .028, frame: 0x3d2317 }) : group(S, .01, 1.62, RZ - .01, Math.PI);
   reg(art, { id: 'art.melencolia', zone: 'tapir', name: '杜勒《憂鬱 I》', verb: '檢視', kind: 'view' });
+  // 12-10 fc 轉使用者：門框和《憂鬱 I》之間、開關上方那片綠牆「可以再掛點小東西」→ 三件：
+  //   氣壓計、帕德嫩神廟舊明信片（兩件中心都對齊版畫中線 1.67）、門邊鑰匙掛板（明信片正下方、開關上方）
+  //   空牆 x .245（版畫外框）～ .775（門框外緣）；鑰匙最低 1.41，離開關上緣 1.31 還有 10 公分，手伸過去按開關不會碰到
+  {
+    const WZ = RZ - .006, PI = Math.PI;
+    // 程式的 brass 在牆邊被環境反光洗成米白 → 這三件用暗一點的舊黃銅
+    const brassW = M(0x5e4318, { metalness: .5, roughness: .42 }), walnut = M(0x4a3020, { map: woodTex, roughness: .5, color: 0x6a4a32 });
+    // ── 氣壓計：胡桃木圓殼＋黃銅錶圈、奶油色琺瑯錶面、玻璃，直徑 18 公分；錶面中央刻 AEOLUS（風神埃俄羅斯，管風的神）
+    const bar = group(S, .395, 1.67, WZ, PI);
+    const bR = .09;
+    { const cs = new T.Mesh(new T.CylinderGeometry(bR, bR * 1.03, .03, 48), walnut); cs.rotation.x = PI / 2; cs.position.z = .015; bar.add(cs); cs.castShadow = true; }
+    { const bz = new T.Mesh(new T.TorusGeometry(bR - .012, .0055, 12, 56), brassW); bz.position.z = .031; bar.add(bz); bz.castShadow = true; }
+    const dialT = G.texFrom(canvas(512, 512, (g, w) => {
+      const c = w / 2; g.fillStyle = '#efe6cf'; g.fillRect(0, 0, w, w);
+      const rg = g.createRadialGradient(c, c, 40, c, c, c); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(110,80,30,.22)'); g.fillStyle = rg; g.fillRect(0, 0, w, w);
+      g.strokeStyle = '#2a2420'; g.fillStyle = '#2a2420';
+      const A0 = PI * .75, A1 = PI * 2.25, ang = v => A0 + (A1 - A0) * (v - 28) / 3;   // 28～31 英寸汞柱，270° 弧
+      g.lineWidth = 2; g.beginPath(); g.arc(c, c, 205, A0, A1); g.stroke(); g.beginPath(); g.arc(c, c, 190, A0, A1); g.stroke();
+      for (let v = 28; v <= 31.0001; v += .05) { const a = ang(v), big = Math.abs(v * 2 - Math.round(v * 2)) < .01, r1 = big ? 172 : 190; g.lineWidth = big ? 3 : 1.4;
+        g.beginPath(); g.moveTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1); g.lineTo(c + Math.cos(a) * 205, c + Math.sin(a) * 205); g.stroke(); }
+      g.font = '600 26px "Noto Serif TC", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      [28, 29, 30, 31].forEach(v => { const a = ang(v); g.fillText(String(v), c + Math.cos(a) * 150, c + Math.sin(a) * 150); });
+      g.font = '600 25px Georgia, serif';
+      [['STORMY', 28.25], ['RAIN', 28.85], ['CHANGE', 29.5], ['FAIR', 30.15], ['VERY DRY', 30.75]].forEach(([s, v]) => { const a = ang(v); g.save(); g.translate(c + Math.cos(a) * 221, c + Math.sin(a) * 221); g.rotate(a + PI / 2); g.fillText(s, 0, 0); g.restore(); });
+      g.font = 'italic 600 30px Georgia, serif'; g.fillText('AEOLUS', c, c + 78); g.font = '500 15px Georgia, serif'; g.fillText('BAROMETER · COMPENSATED', c, c + 108);
+      g.beginPath(); g.arc(c, c, 244, 0, PI * 2); g.lineWidth = 5; g.strokeStyle = '#8a6a32'; g.stroke();
+    }));
+    { const d = new T.Mesh(new T.CircleGeometry(bR - .016, 48), M(0xffffff, { map: dialT, roughness: .45 })); d.position.z = .0305; bar.add(d); }
+    // 指針：藍鋼指針跟著窗外天氣（12-10 文案會話提醒：雨夜指 FAIR 會對不上）；黃銅設定針留在昨天的位置（稍偏 CHANGE）
+    const hand = (len, w, col, a, z) => { const h = group(bar, 0, 0, z, 0); h.rotation.z = a; const m = new T.Mesh(new T.BoxGeometry(w, len, .0008), M(col, { metalness: .7, roughness: .3 })); m.position.y = len / 2 - .012; h.add(m); return h; };
+    const vA = v => -(PI * .75 + PI * 1.5 * (v - 28) / 3) - PI / 2;   // 畫布角度 → 本地旋轉（畫布 y 向下、這裡 y 向上）
+    const BARO = { sunny: 30.2, windy: 29.8, cloudy: 29.7, fog: 29.55, overcast: 29.35, rain: 28.9, storm: 28.35 };
+    const baroK = () => { const st = G.envState ? G.envState() : null; return (st && st.kind) || (G.WEATHER && G.WEATHER.now) || 'sunny'; };
+    const needle = hand(.064, .0016, 0x1d2433, vA(BARO[baroK()] || 29.85), .0325); hand(.05, .0012, 0xc9a256, vA(29.6), .0338);
+    { let acc = 0, tgt = needle.rotation.z; W.anim.push(dt => { acc += dt; if (acc > 1) { acc = 0; tgt = vA(BARO[baroK()] || 29.85); } needle.rotation.z += (tgt - needle.rotation.z) * Math.min(1, dt * .8); }); }   // 換天氣時指針慢慢轉過去
+    { const cap = new T.Mesh(new T.CylinderGeometry(.004, .004, .003, 16), brassW); cap.rotation.x = PI / 2; cap.position.z = .035; bar.add(cap); }
+    { const gl = new T.Mesh(new T.CircleGeometry(bR - .014, 48), new T.MeshStandardMaterial({ color: 0xffffff, roughness: .04, metalness: 0, transparent: true, opacity: .1, depthWrite: false })); gl.position.z = .0355; bar.add(gl); }
+    reg(bar, { id: 'wall.barometer', zone: 'door', name: '氣壓計', verb: '檢視', kind: 'view' });
+
+    // ── 鑰匙掛板：胡桃木板＋三個黃銅鉤；左鉤一串兩把鑰匙、右鉤一個皮革吊牌掛一把，中間空著
+    const kr = group(S, .66, 1.52, WZ, PI);
+    rbox(.17, .055, .016, .004, walnut, kr, 0, 0, .008);
+    [-.06, .06].forEach(x => { const s = new T.Mesh(new T.CylinderGeometry(.0035, .0035, .002, 12), brassW); s.rotation.x = PI / 2; s.position.set(x, .016, .0165); kr.add(s); });   // 固定螺絲
+    const nickel = M(0x5c5b58, { metalness: .55, roughness: .38 }), brassK = M(0x6e5220, { metalness: .5, roughness: .4 });
+    const hooks = [-.055, 0, .055].map(x => {
+      const h = group(kr, x, -.008, .016, 0);
+      const st = new T.Mesh(new T.CylinderGeometry(.0026, .0026, .026, 10), brassW); st.rotation.x = PI / 2; st.position.z = .013; h.add(st);
+      const up = new T.Mesh(new T.CylinderGeometry(.0024, .0024, .012, 10), brassW); up.position.set(0, .006, .026); h.add(up);
+      const tip = new T.Mesh(new T.SphereGeometry(.0038, 12, 8), brassW); tip.position.set(0, .013, .026); h.add(tip);
+      h.traverse(o => { if (o.isMesh) o.castShadow = true; }); return h;
+    });
+    const key = (p, m, len, rz) => {   // 一把鑰匙：圓頭（環）＋桿＋齒，從掛點往下垂
+      const k = group(p, 0, 0, 0, 0); k.rotation.z = rz;
+      const bow = new T.Mesh(new T.TorusGeometry(.0085, .0032, 8, 20), m); bow.position.y = -.011; k.add(bow);
+      const sh = new T.Mesh(new T.BoxGeometry(.0042, len, .0022), m); sh.position.y = -.0195 - len / 2; k.add(sh);
+      [[.004, .006], [.0035, .004], [.0042, .007], [.003, .005]].forEach(([w, h], i) => { const t = new T.Mesh(new T.BoxGeometry(w, h, .0022), m); t.position.set(.0035 + w / 2 - .001, -.026 - len * .45 - i * .0065, 0); k.add(t); });
+      k.traverse(o => { if (o.isMesh) o.castShadow = true; }); return k;
+    };
+    { const ring = group(hooks[0], 0, .002, .026, 0);   // 鑰匙圈掛在鉤子上
+      const r = new T.Mesh(new T.TorusGeometry(.012, .0012, 6, 28), nickel); r.position.y = -.011; r.rotation.y = .25; ring.add(r);
+      const hang = group(ring, 0, -.022, 0, 0); key(hang, brassK, .036, .12); key(hang, nickel, .028, -.16); }
+    { const f = group(hooks[2], 0, .002, .026, 0);
+      const loop = new T.Mesh(new T.TorusGeometry(.005, .0018, 6, 16), M(0x3a2418, { roughness: .7 })); loop.position.y = -.004; f.add(loop);
+      const tag = rbox(.018, .046, .0035, .0016, M(0x4a2614, { roughness: .6 }), f, 0, -.031, 0); tag.castShadow = true;
+      const kh = group(f, 0, -.055, 0, 0); key(kh, brassK, .032, .05); }
+    reg(kr, { id: 'wall.keys', zone: 'door', name: '鑰匙掛板', verb: '檢視', kind: 'view' });
+
+    // ── 明信片（中心也在 1.67，跟版畫、氣壓計排成一條線）：一八九〇年代 Photoglob 彩色照相版（photochrom）〈Athènes. Parthénon〉（美國國會圖書館，公有領域），黃銅圖釘釘在掛板上方
+    const pcImg = G.hasImg('postcard-parthenon.webp') ? G.tex('postcard-parthenon.webp').image : null;
+    const pcT = G.texFrom(canvas(740, 524, (g, w, h) => {
+      g.fillStyle = '#e9dfc6'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${120 + rnd(-20, 20)},${95 + rnd(-20, 20)},60,${rnd(.02, .07)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)); }
+      const m = 22, ih = h - m - 58;
+      if (pcImg) g.drawImage(pcImg, m, m, w - m * 2, ih); else { g.fillStyle = '#9a8a6a'; g.fillRect(m, m, w - m * 2, ih); }
+      g.strokeStyle = 'rgba(60,45,25,.35)'; g.lineWidth = 1; g.strokeRect(m, m, w - m * 2, ih);
+      g.fillStyle = '#3a2e22'; g.font = 'italic 500 25px Georgia, serif'; g.textBaseline = 'middle'; g.fillText('Athènes. — Le Parthénon', m + 4, h - 30);
+      const eg = g.createLinearGradient(0, 0, w, h); eg.addColorStop(0, 'rgba(120,90,40,.10)'); eg.addColorStop(.5, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(120,90,40,.16)'); g.fillStyle = eg; g.fillRect(0, 0, w, h);
+    }));
+    const pc = group(S, .655, 1.67, WZ, PI);
+    { const PW = .148, PH = .105, gm = new T.PlaneGeometry(PW, PH, 10, 8), pp = gm.attributes.position;
+      for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i), t = Math.max(0, -y / PH * 2), cx = Math.abs(x) / (PW / 2); pp.setZ(i, .0008 + t * t * .003 * (.5 + .5 * cx * cx)); }   // 下緣離牆、兩角翹一點
+      gm.computeVertexNormals();
+      const card = new T.Mesh(gm, M(0xffffff, { map: pcT, roughness: .82, side: T.DoubleSide })); card.rotation.z = -.035; card.castShadow = true; card.receiveShadow = true; pc.add(card);
+      const pin = new T.Mesh(new T.CylinderGeometry(.0055, .0058, .0022, 18), brassW); pin.rotation.x = PI / 2; pin.position.set(-.002, PH / 2 - .008, .0022); pc.add(pin); pin.castShadow = true; }
+    reg(pc, { id: 'wall.postcard', zone: 'door', name: '明信片', verb: '檢視', kind: 'view' });
+  }
   // 月曆：今天紅圈；CONTENT.calendar.day 那一號每個月都有一個淡淡的鉛筆圈，旁邊一行小字（12-10：跟相框無關）
   // 12-10：每月圈一天的鉛筆圈拿掉。有 note 就用鉛筆小字寫在本月 18 號那一格（固定一天，跟今天無關）；沒有 note 整張不寫字
   const calNote = C.calendar && filled(C.calendar.note) ? C.calendar.note : '', calDay = calNote ? 18 : 0;
@@ -1559,7 +1703,7 @@ G.buildWorld = () => {
   // 常讀的書：扉頁（書名磨掉的就空著）；有寫 why／note 的才多一頁
   function shelfPages(b) {
     b = b || {}; const t = filled(b.t) ? b.t : '';
-    const pg = [{ draw: t ? G.pageText([{ gap: 200 }, { t, size: 40, weight: 900, center: 1 }]) : null, html: t ? `<p><b>${esc(t)}</b></p>` : '' }];
+    const pg = [{ draw: t ? G.pageText([{ gap: 200 }, { t, size: 40, weight: 900, center: 1 }]) : null, html: '' }];   // 12-10 晚：扉頁的書名閱讀欄標題已經有，內文不再印一次
     if (filled(b.why) || filled(b.note)) pg.push({ draw: G.pageText([...(filled(b.why) ? [{ t: b.why, size: 27, lh: 1.7, after: 30 }] : []), ...(filled(b.note) ? [{ t: b.note, size: 24, lh: 1.6, font: FONT.hand, color: PENCIL }] : [])]), html: ps([filled(b.why) ? b.why : '', filled(b.note) ? b.note : '']) });
     else pg.push({ html: '' });
     return pg;

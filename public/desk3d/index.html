@@ -211,12 +211,13 @@ body[data-state=play] #hint:not(.on){opacity:0}
 @media (min-width:701px) and (max-width:1100px){body.mouse.reading[data-state=inspect] #hint{bottom:calc(66px + env(safe-area-inset-bottom))}}
 @media (max-width:700px){body.reading #act{top:calc(70px + env(safe-area-inset-top))}}
 
-/* 讀文字面板（2.6）：桌機右側紙色面板；手機底部抽屜（收起時只剩一條「讀文字 ▴」） */
-#read{position:fixed;top:0;right:0;bottom:0;width:min(420px,38vw);z-index:11;display:none;background:#f4ecdb;color:#2a2622;box-shadow:-10px 0 30px rgba(0,0,0,.35);font:400 17px/1.85 'Noto Serif TC',serif;transition:translate .28s ease-out}
+/* 讀文字面板（2.6）：桌機右側一欄、手機底部，都是浮在畫面上的深色半透明層（12-10 晚 使用者：「這怎還在 右側紙」→ 桌機的米色紙底拿掉，跟手機、提示同一套深色） */
+#read{position:fixed;top:0;right:0;bottom:0;width:min(420px,38vw);z-index:11;display:none;background:linear-gradient(to left,rgba(14,10,7,.9) 78%,rgba(14,10,7,0));color:#f1e8d6;font:400 17px/1.85 'Noto Serif TC',serif;transition:translate .28s ease-out}
 #read.on{display:block}
 #read.off{translate:calc(100% - 34px) 0}
-#read .rtog{position:absolute;left:0;top:0;bottom:0;width:34px;border:0;background:linear-gradient(to right,rgba(90,60,30,.12),transparent);color:#6b6257;font:500 13px 'Noto Sans TC';writing-mode:vertical-rl;letter-spacing:.2em;padding:0;cursor:pointer}
-#read .rtog:hover{color:#2a2622}
+#read .rtog{position:absolute;left:0;top:0;bottom:0;width:34px;border:0;background:none;color:rgba(241,232,214,.55);font:500 13px 'Noto Sans TC';writing-mode:vertical-rl;letter-spacing:.2em;padding:0;cursor:pointer}
+#read .rtog:hover{color:#fbf3e4}
+#read.off{background:linear-gradient(to left,rgba(14,10,7,.55),rgba(14,10,7,0))}
 #read .rin{position:absolute;inset:0 0 0 34px;overflow:auto;padding:12vh 30px 30px 18px;user-select:text;-webkit-user-select:text}
 @media (pointer:fine){#read,#read *{cursor:auto!important}#read a,#read button{cursor:pointer!important}}
 #read .rvt{color:#8a7f70;font-size:14px;margin:0 0 14px;white-space:pre-line}
@@ -262,6 +263,17 @@ body[data-state=play] #hint:not(.on){opacity:0}
 #read .kcard .kcard-points{margin:0 0 .95em;padding-left:1.4em}#read .kcard .kcard-points li{margin:0 0 .45em;line-height:1.7}
 #read .kcard .kcard-used{margin:0;padding-top:.75em;border-top:1px dashed rgba(90,60,30,.42);font-size:.92em;line-height:1.7}
 #read .kcard .kcard-label{display:block;font:700 12px/1.7 'Noto Sans TC',sans-serif;letter-spacing:.14em;color:#8a5a3a}
+/* 深色層的配色（桌機、手機共用；原本只有手機有） */
+#read .rvt,#read .rsub,#read .rpg,#read .rb .tag{color:rgba(241,232,214,.62)}
+#read h3,#read .rb>h4,#read .wcard h4,#read .kcard .kcard-title{color:#fbf3e4}
+#read a{color:#e9b07a}
+#read .rb>h4{border-bottom-color:rgba(241,232,214,.28)}
+#read .rb h5,#read .kcard .kcard-label{color:#e9b07a}#read .rb dt{color:rgba(241,232,214,.62)}
+#read .rb .chips span{border-color:rgba(241,232,214,.42)}#read .rb .items li{border-left-color:rgba(233,176,122,.55)}
+#read .rb img{border-color:rgba(241,232,214,.25)}
+#read .rb .file,#read .rb .file dt,#read .rb .file dd,#read .wcard{border-color:rgba(241,232,214,.26)}
+#read .kcard{border-color:rgba(241,232,214,.34);background:rgba(255,255,255,.06)}
+#read .kcard .kcard-gist{border-left-color:#e9b07a}#read .kcard .kcard-used{border-top-color:rgba(241,232,214,.34)}
 .tel a{font:700 17px 'Courier Prime',monospace;letter-spacing:.04em}
 button.copy{margin-inline-start:10px;padding:2px 10px;min-height:28px;border:1px solid currentColor;border-radius:6px;background:none;color:inherit;font:500 12.5px 'Noto Sans TC';opacity:.75}
 button.copy:hover{opacity:1}

@@ -208,8 +208,10 @@ const AU = (() => {
     lyric(k);
   }
   /* 12-10 使用者：「手機版不該不在前台背景還有聲音」→ 切到別的 App／分頁／鎖螢幕：整個音訊停住，回來再接著放 */
+  // 12-10 晚 使用者：「非移動裝置版應該要可以背景有聲音」→ 只有觸控手機／平板切到背景才停；電腦切分頁、縮小視窗照樣播
+  const BG_MUTE = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
   function onVis() {
-    if (!ctx) return;
+    if (!ctx || !BG_MUTE) return;
     if (document.hidden) { ctx.suspend(); if (rEl && !rEl.paused) { rEl.pause(); rEl._bg = 1; } }
     else { ctx.resume(); if (rEl && rEl._bg) { rEl._bg = 0; if (rStation >= 0) rEl.play().catch(() => { }); } }
   }

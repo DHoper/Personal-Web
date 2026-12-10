@@ -611,7 +611,9 @@
     const c = readCard(d), vt = window.viewTextFor ? window.viewTextFor(d) : '';
     let pg = '';
     if (d.book && d.pages && d.pages.count) { const t = d.pages.page(), n = d.pages.count * 2; pg = `<p class="rpg">${Math.min(n, t * 2 + 1)}–${Math.min(n, t * 2 + 2)}／${n}</p>`; }
-    return (vt ? `<p class="rvt">${esc(vt)}</p>` : '') + `<h3>${esc((c && c.t) || d.title || d.name || '')}</h3>` + (c && c.sub ? `<p class="rsub">${esc(c.sub)}</p>` : '') + `<div class="rb">${(c && c.body) || ''}</div>` + pg;
+    const ttl = (c && c.t) || d.title || d.name || '';
+    // 12-10 晚：書架的原文書副標跟書名一樣（Nicomachean Ethics 印兩次）→ 副標跟標題相同就不印
+    return (vt ? `<p class="rvt">${esc(vt)}</p>` : '') + `<h3>${esc(ttl)}</h3>` + (c && c.sub && c.sub.trim() !== ttl.trim() ? `<p class="rsub">${esc(c.sub)}</p>` : '') + `<div class="rb">${(c && c.body) || ''}</div>` + pg;
   }
   function readShow(d, force) {
     if (!rd.el || !d) return; rd.d = d;
