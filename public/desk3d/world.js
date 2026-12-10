@@ -355,7 +355,7 @@ G.buildWorld = () => {
   const P = (o) => G.wp(o);
 
   // ---- 檯燈 ----
-  const lamp = onDesk(.58, -1.62, .35);   // 12-10 使用者：「穿模了」→ 原本 (.31,-1.78) 的上臂和燈頭伸進拉上的窗簾（布在 z -1.97～-1.66）；往右前挪到桌面右後，整支燈都在布前面。燈頭轉向桌面（原本 -.4 伸進窗台，窗簾拉上會穿過燈罩）；改這個角度要同步窗簾段的 LAMP_*
+  const lamp = onDesk(.58, -1.60, .41);   // 12-10 使用者：「穿模了」→ 原本 (.31,-1.78) 伸進拉上的窗簾；挪到桌面右後。12-10 晚「壓太低了不合理」→ lamp.glb 照雙臂檯燈重擺：下臂近直立約 49cm、上臂往前微下、燈頭角度不變，燈泡離桌面約 39cm；轉 .41 讓燈頭朝桌面中間（lt）。肘關節最後面約 z -1.66，拉上的布在 -1.83～-1.70，不要再往後退
   cyl(.085, .095, .025, brass, lamp, 0, .0125, 0); cyl(.03, .04, .03, brass, lamp, 0, .04, 0);
   const a1 = cyl(.009, .009, .34, brass, lamp, 0, .2, 0); a1.rotation.z = .35; a1.position.x = -.06;
   const j1 = ball(.016, brass, lamp, -.12, .36, 0);
@@ -365,8 +365,8 @@ G.buildWorld = () => {
   const bulbM = new T.MeshBasicMaterial({ color: 0x8a7f6a });
   ball(.026, bulbM, head, 0, -.08, 0);
   const lampLight = new T.SpotLight(0xffc98a, 0, 3.4, 1.05, .55, 1.3);
-  lampLight.position.set(0, -.08, 0); lampLight.castShadow = true; lampLight.shadow.mapSize.set(1024, 1024); lampLight.shadow.bias = -.0006; head.add(lampLight);
-  const lt = new T.Object3D(); S.add(lt); lt.position.set(.12, TOPY, -1.42); lampLight.target = lt; lampLight.angle = .85; lampLight.penumbra = .6;   // 12-09：光圈收窄，對準桌面中間（打字機與筆電之間）
+  lampLight.position.set(0, -.08, 0); lampLight.castShadow = true; lampLight.shadow.mapSize.set(1024, 1024); lampLight.shadow.bias = -.0006; lampLight.shadow.normalBias = .005; head.add(lampLight);   // normalBias：夜晚開燈時桌墊、筆電、紙上一圈圈細條紋（影子自己打到自己）→ 查影子時沿表面法線退 5 公釐；試過 4 公釐就消掉，影子沒有跟東西脫開
+  const lt = new T.Object3D(); S.add(lt); lt.position.set(.12, TOPY, -1.42); lampLight.target = lt; lampLight.angle = .7; lampLight.penumbra = .6;   // 12-09：光圈收窄，對準桌面中間（打字機與筆電之間）；12-10 晚燈泡從 20 拉高到 39cm → 角度 .85→.7，光圈大小跟原本差不多、不灑到椅子
   W.lamp = { light: lampLight, bulb: bulbM };
   G.node(lamp, 'lamp', n => { const b = n.Bulb || n.Head; if (b) { b.add(lampLight); lampLight.position.set(0, 0, 0); } if (n.Bulb && n.Bulb.isMesh) { n.Bulb.material = bulbM; n.Bulb.castShadow = false; } });   // 燈泡不投影：聚光燈就在燈泡球心，投影會把自己的光整個擋掉（12-09 夜晚桌面全暗）
   // 12-09：檯燈只管自己亮不亮；時間與天氣改到選單「窗外」（env.js）
