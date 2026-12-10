@@ -48,7 +48,8 @@ window.VIEWTEXT = {
   laptop: '筆電的螢幕亮著，在這個滿是舊東西的房間裡特別顯眼。',
   'sticky.a': '',
   frame: '一個立著的木相框，裡面是一張舊照片。',
-  newspaper: '一份摺好的《書桌日報》。角落的填字遊戲填到一半，鉛筆字跡很輕。',
+  newspaper: () => { const C = typeof CONTENT !== 'undefined' ? CONTENT : null, m = C && C.newspaper && typeof C.newspaper.mast === 'string' && !C.newspaper.mast.startsWith('【') ? C.newspaper.mast.trim() : '';   // 報名讀 data.js newspaper.mast；沒填就不寫報名
+    return (m ? '一份摺好的《' + m + '》。' : '一份摺好的報紙。') + '角落的填字遊戲填到一半，鉛筆字跡很輕。'; },
   folder: '皮面資料夾，四邊車線，封面的燙金字已經磨淡。',
   notebook: '一本攤開的筆記本，紙頁微微泛黃，停在待辦那一頁。',
   envelope: '一只拆開過的信封，紅蠟封口裂成兩半，收件人寫著 Koros。',
@@ -100,6 +101,13 @@ window.VIEWTEXT = {
   'art.formosa': '十八世紀法國製圖師貝林畫的福爾摩沙。西岸寫滿了地名，東岸幾乎是空的。',   // 對過 a/art-formosa-bellin.webp：toute cette côte est très peu connue
   calendar: '一本掛在牆上的月曆，整個月只有一天旁邊用鉛筆寫了字。',   // 對應 data.js calendar.note（有寫字）；note 清空的話這句要改
   switch: '',
+  // 門框右邊牆上的三件掛件（world.js wall.*，12-10 建模）：細節對過程式裡畫的
+  // 氣壓計的藍色指針跟著窗外天氣走（world.js BARO／baroK，同一套判斷）；金色設定針固定不動，不寫。認不得的天氣就不寫指針方向
+  'wall.barometer': () => { const G = window.G, st = G && G.envState ? G.envState() : null, k = (st && st.kind) || (G && G.WEATHER && G.WEATHER.now) || 'sunny';
+    const at = { sunny: '指著 FAIR', windy: '停在 CHANGE 和 FAIR 之間', cloudy: '停在 CHANGE 和 FAIR 之間', fog: '指著 CHANGE', overcast: '剛過 CHANGE，偏向 RAIN', rain: '指著 RAIN', storm: '指著 STORMY' }[k];
+    return (at ? '一只胡桃木殼的氣壓計，藍色的指針' + at + '。' : '一只胡桃木殼的氣壓計，黃銅框，奶白的錶盤。') + '盤面印著 AEOLUS，希臘的風神。'; },
+  'wall.keys': '一塊胡桃木的鑰匙掛板，三個黃銅鉤，中間那個空著。',
+  'wall.postcard': '一張舊明信片，黃銅圖釘釘著，邊角微微翹起。上面是雅典的帕德嫩神殿。',
   door: '四格鑲板的門，黃銅門把，握上去是涼的。你是從這裡進來的。',
   coatrack: '衣帽架上，大衣、圍巾和帽子都還掛著。',
   hallshelf: '牆上一座胡桃木壁架，托架捲成渦卷。上面一盞防風油燈，三本平放的精裝書。',
