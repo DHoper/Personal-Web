@@ -713,7 +713,7 @@ G.buildWorld = () => {
   // ---- 鉛筆 + 筆筒 ----
   const pencilM = [0x2f4a3a, 0xb98a3a, 0x3c5a7a, 0x7a3b33].map(c => M(c, { roughness: .5 })), woodTip = M(0xd9b083, { roughness: .8 }), lead = M(0x2a2622);
   const makePencil = (p, col) => { const g = group(p); cyl(.0045, .0045, .16, col, g, 0, 0, 0, 6); cyl(.0045, .0005, .022, woodTip, g, 0, .091, 0, 6); cyl(.0012, .0003, .006, lead, g, 0, .104, 0, 6); cyl(.0048, .0048, .012, brass, g, 0, -.083, 0, 10); cyl(.0046, .0046, .01, M(0xe58f8f), g, 0, -.094, 0, 10); return g; };
-  const cup = G.node(onDesk(.10, -1.93), 'pencil_cup');   // 12-09：筆電右緣和檯燈座左緣之間
+  const cup = G.node(onDesk(.05, -1.70), 'pencil_cup');   // 12-10 使用者：「筆筒位置很怪」→ 原本 (.10,-1.93) 孤零零貼在桌子後緣；移到筆電後面、躺著的鉛筆旁邊、檯燈左邊，跟文具湊在一起
   cyl(.036, .032, .1, M(0x8fa8b4, { roughness: .3, metalness: .1, transparent: true, opacity: .55 }), cup, 0, .05, 0);
   for (let i = 0; i < 4; i++) { const pp = makePencil(cup, pencilM[i]); pp.position.set(Math.cos(i * 1.6) * .015, .1, Math.sin(i * 1.6) * .015); pp.rotation.set(Math.sin(i * 2) * .18, 0, Math.cos(i * 2) * .18); }
   reg(cup, { id: 'pencilcup', zone: 'desk', name: '筆筒', verb: '拿起', kind: 'inspect', inspect: { d: .38, s: 1.3 } });
