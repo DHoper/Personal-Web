@@ -5,6 +5,7 @@
   const T = THREE;
   let R = null, S = null, cam = null, pivot = null, open = false, raf = 0, last = 0;
   let yawC = null, swing = 1, yaw = .6, pitch = .25, dist = 1, vyaw = 0, dragging = false, px = 0, py = 0, idle = 0, fitR = .3, cY = .15, onClose = null;
+  let r0 = 1, shX = 0, shY = 0, swingC = null, fr = {}, cls = 'any', curId = '', box8 = [];
   const el = document.createElement('div'); el.id = 'viewer';
   const TOUCHV = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
   el.innerHTML = '<canvas></canvas><div class="vinfo"><div class="vt"></div><div class="vs"></div><div class="vb"></div></div>' +
@@ -38,21 +39,67 @@
     cv.addEventListener('contextmenu', e => { e.preventDefault(); close(); });   // 右鍵一律是返回
   }
   const YAWLIM = .9, lim = v => yawC === null ? v : Math.max(yawC - YAWLIM, Math.min(yawC + YAWLIM, v));
+  /* ---------- 初始構圖（12-10 使用者：「物件被檢視時的初始大小與位置也請都個別優化調整」） ----------
+     一打開的角度、大小、位置：先照外形分類取預設（CLS），再用 VIEW 表逐件覆寫；沒寫的欄位就用分類的預設。
+     欄位：yaw   鏡頭繞到物品的哪一邊（弧度；0＝正面，正值＝往物品的右邊繞。靠牆的薄東西是相對它朝房間那一面）
+           pitch 俯角（弧度；0＝平視，1.35＝幾乎正上方）
+           fill  佔可用畫面的比例（可用畫面＝扣掉說明文字那一塊；不寫＝寬螢幕高 .7、寬 .78，直式手機高、寬都 .72）
+           dx,dy 在畫面上再移一點（可用畫面半寬、半高的比例；+右 +上）
+           spin  0＝放著不自動轉
+     大小不是用外接球估，是把外框八個角實際投影到畫面上量（扁的、長的東西才不會小到一點或切邊） */
+  const CLS = {
+    any: { yaw: .6, pitch: .22 },          // 一般立體的東西：斜前方、稍微俯視
+    tall: { yaw: .5, pitch: .12 },         // 高的（立燈、衣帽架）：幾乎平視，才看得到全身
+    flat: { yaw: 0, pitch: 1.05 },         // 平躺的薄東西（紙、卡片、地毯）：從上面看正面，不要只露邊
+    wall: { yaw: .3, pitch: .08 },         // 靠牆的薄東西（畫、月曆、軟木板）：正面稍微偏一點
+    book: { yaw: .3, pitch: .95 },         // 書（在自己的座標裡都是平躺、封面朝上）：從上面看封面
+  };
+  const VIEW = {
+    rug: { yaw: .45, pitch: .7 },                    // 地毯：斜上方，看得到花紋也有遠近
+    drawer: { yaw: .5, pitch: .5 },                  // 抽屜：俯視多一點，看得到裡面
+    'drawer.magnifier': { yaw: 1, pitch: 1 },        // 放大鏡：轉成斜的，不要直直一條
+    'drawer.ribbon': { pitch: .6 },                  // 扁的盒子類：俯視多一點，看蓋子
+    'drawer.usb': { pitch: .5 },
+    inkpad: { pitch: .55 },
+    pencils: { yaw: .35, pitch: .55 },
+    frame: { yaw: .3, pitch: .12 },                  // 桌上相框、小畫框：正面為主
+    smallframe: { yaw: .3, pitch: .1 },
+    envelope: { yaw: .15, pitch: .85 },              // 信封、電話簿：平放的，從上面看正面
+    addrbook: { yaw: .3, pitch: .9 },
+  };
+  const pick = def => { if (!def) return null; return VIEW[def.id] || (def.name && VIEW[def.name]) || null; };
+  const v3 = new T.Vector3(), tgt = new T.Vector3();
+  function pose(yw, pt, r) { tgt.set(0, cY, 0); cam.position.set(tgt.x + r * Math.cos(pt) * Math.sin(yw), tgt.y + r * Math.sin(pt), tgt.z + r * Math.cos(pt) * Math.cos(yw)); cam.lookAt(tgt); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); }
+  // 外框八個角現在在畫面上的範圍（像素；原點在畫面中心，+右 +上）
+  function rectNow() { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const c of box8) { v3.copy(c).project(cam); const x = v3.x * innerWidth / 2, y = v3.y * innerHeight / 2; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { x0, x1, y0, y1 }; }
+  // 可用畫面（像素，原點左上）：寬螢幕說明在右邊 → 用它左邊那一塊；直式手機說明在下面 → 用它上面（面板最上面兩成是漸層，可以疊一點）
+  function avail() { const W = innerWidth, H = innerHeight, b = el.querySelector('.vinfo').getBoundingClientRect(), bottom = b.width > W * .7;
+    return bottom ? { x0: 0, x1: W, y0: 40, y1: Math.max(H * .4, b.top + b.height * .2), side: false } : { x0: W * .05, x1: Math.max(W * .45, b.left - 24), y0: 20, y1: H - 60, side: true }; }
+  function fit() {
+    if (!box8.length) return;
+    const a = avail(), aw = (a.x1 - a.x0) / 2, ah = (a.y1 - a.y0) / 2, fw = fr.fill || (a.side ? .78 : .72), fh = fr.fill || (a.side ? .7 : .72), rMin = fitR * 1.1;
+    let r = fitR * 4;
+    for (let i = 0; i < 10; i++) { pose(yaw, pitch, r); const q = rectNow(); r = Math.max(rMin, r * Math.max((q.x1 - q.x0) / (2 * aw * fw), (q.y1 - q.y0) / (2 * ah * fh))); }
+    // 轉到別的角度也不能超出可用畫面（靠牆的薄東西只會在正面附近轉）
+    for (let j = 1; j < 8; j++) { const yw = yawC !== null ? yawC + (j - 4) * YAWLIM / 4 : yaw + j * Math.PI / 4; pose(yw, pitch, r); const q = rectNow(), k = Math.max((q.x1 - q.x0) / (2 * aw), (q.y1 - q.y0) / (2 * ah)); if (k > 1) r *= k; }
+    pose(yaw, pitch, r); const q = rectNow(), ppm = innerHeight / 2 / Math.tan(cam.fov * Math.PI / 360) / r;   // 在物品那個距離，一公尺是幾個像素
+    const wantX = (a.x0 + a.x1) / 2 - innerWidth / 2 + (fr.dx || 0) * aw, wantY = innerHeight / 2 - (a.y0 + a.y1) / 2 + (fr.dy || 0) * ah;
+    r0 = r; shX = (wantX - (q.x0 + q.x1) / 2) / ppm / r; shY = (wantY - (q.y0 + q.y1) / 2) / ppm / r;
+  }
+  // 自動測試用：現在的構圖（外框在畫面上的範圍、可用畫面、佔比）
+  function dbg() { if (!open) return null; const a = avail(), q = rectNow(), W = innerWidth, H = innerHeight, x0 = q.x0 + W / 2, x1 = q.x1 + W / 2, y0 = H / 2 - q.y1, y1 = H / 2 - q.y0;
+    return { id: curId, cls, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), rect: [x0, y0, x1, y1].map(Math.round), avail: [a.x0, a.y0, a.x1, a.y1].map(Math.round), fw: +((x1 - x0) / (a.x1 - a.x0)).toFixed(3), fh: +((y1 - y0) / (a.y1 - a.y0)).toFixed(3), size: box8.length ? [box8[7].x * 2, box8[7].y, box8[7].z * 2].map(v => +v.toFixed(3)) : null }; }
   function size() { const w = innerWidth, h = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   function frame(t) {
     raf = requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t;
     // 12-10 使用者：「若不打算做背面，就不要讓人可以翻到背面」→ 薄的東西（畫、月曆、標本盒、牆上的紙）只能在正面左右各約 50° 看；自動轉也只在這個範圍裡來回擺
-    if (!dragging) { idle += dt; yaw += vyaw; vyaw *= Math.pow(.05, dt); if (idle > 2.5) { if (yawC !== null && Math.abs(yaw + dt * .25 * swing - yawC) > YAWLIM * .7) swing = -swing; yaw += dt * .25 * swing; } yaw = lim(yaw); }
-    // 距離：整個外接球放進畫面（取直、橫視角較窄的那個）；寬螢幕時鏡頭往右移，物品落在左半、讓出右邊說明
-    // 12-10 使用者手機截圖「UI問題」：直立手機時說明壓在物品上 → 物品放上半部（只用上面約 55% 的高度來放），說明在下半部
-    const port = innerHeight > innerWidth && innerWidth <= 900, side = !port;
-    const vh0 = cam.fov * Math.PI / 360, vh = port ? Math.atan(Math.tan(vh0) * .55) : vh0, hh = Math.atan(Math.tan(vh0) * cam.aspect * (side ? .62 : 1));
-    const r = fitR / Math.sin(Math.min(vh, hh)) * 1.12 * dist, tgt = new T.Vector3(0, cY, 0);
-    const off = side ? -r * Math.tan(hh) * .55 : 0, offY = port ? r * Math.tan(vh0) * .42 : 0;
-    cam.position.set(tgt.x + r * Math.cos(pitch) * Math.sin(yaw), tgt.y + r * Math.sin(pitch), tgt.z + r * Math.cos(pitch) * Math.cos(yaw));
-    cam.lookAt(tgt); cam.updateMatrixWorld();
-    if (off) { const right = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); cam.position.addScaledVector(right, -off); }
-    if (offY) { const up = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1); cam.position.addScaledVector(up, -offY); }
+    if (!dragging) { idle += dt; yaw += vyaw; vyaw *= Math.pow(.05, dt); if (idle > 2.5 && fr.spin !== 0) { const sc = yawC !== null ? yawC : swingC, sl = yawC !== null ? YAWLIM * .7 : .3; if (sc !== null && Math.abs(yaw + dt * .25 * swing - sc) > sl) swing = Math.sign(sc - yaw) || 1; yaw += dt * (swingC !== null ? .12 : .25) * swing; } yaw = lim(yaw); }
+    // 距離與位置：打開時算好的 r0（fit()），滾輪／雙指只乘上 dist；畫面上的平移跟距離等比，放大縮小時東西留在原地
+    const r = r0 * dist; pose(yaw, pitch, r);
+    cam.position.addScaledVector(v3.setFromMatrixColumn(cam.matrixWorld, 0), -shX * r).addScaledVector(v3.setFromMatrixColumn(cam.matrixWorld, 1), -shY * r);
+    // 近遠裁切面跟著距離走：大件（地毯）在手機上要退到 6 公尺外，近裁切面還留在 1 公分的話，差 0.2 公釐的兩層會互相閃（地毯面變成一片粉紅）
+    const nr = Math.max(.01, (r - fitR * 1.2) * .6), fa = r + fitR * 6;
+    if (Math.abs(cam.near - nr) > nr * .05 || Math.abs(cam.far - fa) > fa * .05) { cam.near = nr; cam.far = fa; cam.updateProjectionMatrix(); }
     R.render(S, cam);
   }
   function open_(root, def, done) {
@@ -72,7 +119,11 @@
     cp.visible = true;   // 12-10：拿在手上時按「檢視」，原物會先被藏起來（不然兩邊各畫一份），複製出來的這份跟著變成看不見 → 檢視畫面是空的
     cp.traverse(o => { o.layers.set(0); if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (o.isLight) o.visible = false; });
     pivot.add(cp); cp.updateMatrixWorld(true);
-    const box = new T.Box3(); cp.traverse(o => { if (o.isMesh && o.visible) { o.geometry.computeBoundingBox && !o.geometry.boundingBox && o.geometry.computeBoundingBox(); box.expandByObject(o); } });
+    // 外框只算真的畫得出來的網格：自己和上層都沒被藏起來、材質不是隱形的（原本 expandByObject 會把底下藏起來的替代零件、點擊用的隱形板也算進去：地毯算成 1 公尺高、盆栽算成 1 公尺寬，東西就只剩小小一個）
+    const box = new T.Box3(), tb = new T.Box3(), shown = o => { for (let p = o; p && p !== pivot; p = p.parent) if (!p.visible) return false; return [].concat(o.material).some(m => m && m.visible !== false && !(m.transparent && m.opacity <= .02)); };
+    cp.traverse(o => { if (!(o.isMesh && o.geometry && shown(o))) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      if (o.isInstancedMesh) { const im = new T.Matrix4(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, im); box.union(tb.copy(o.geometry.boundingBox).applyMatrix4(im.premultiply(o.matrixWorld))); } }   // 一次畫很多份的（地毯流蘇）：每一份各自算
+      else box.union(tb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); });
     if (box.isEmpty()) box.setFromObject(cp);
     const c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3());
     cp.position.set(-c.x, -box.min.y, -c.z);                               // 底部放在展示台上、置中
@@ -88,7 +139,14 @@
       const wp = root.getWorldPosition(new T.Vector3()), inward = new T.Vector3(-wp.x, 0, -wp.z).normalize().applyQuaternion(root.getWorldQuaternion(new T.Quaternion()).invert());
       yawC = thinZ ? (inward.z >= 0 ? 0 : Math.PI) : (inward.x >= 0 ? Math.PI / 2 : -Math.PI / 2);
     }
-    yaw = yawC === null ? .6 : yawC + .35; pitch = .22; dist = 1; vyaw = 0; idle = 0;
+    // 初始構圖：先照外形分類取預設，再用 VIEW 表逐件覆寫
+    const flat = sz.y < .22 * Math.min(sz.x, sz.z);
+    cls = def && def.book ? 'book' : yawC !== null ? 'wall' : flat ? 'flat' : sz.y > 1.6 * Math.max(sz.x, sz.z) ? 'tall' : 'any';
+    curId = (def && def.id) || '';
+    fr = Object.assign({}, CLS[cls], pick(def));
+    swingC = cls === 'flat' || fr.swing ? (fr.yaw || 0) : null;
+    yaw = (yawC !== null ? yawC : 0) + (fr.yaw || 0); pitch = fr.pitch; dist = 1; vyaw = 0; idle = 0;
+    box8 = []; for (let i = 0; i < 8; i++) box8.push(new T.Vector3((i & 1 ? .5 : -.5) * sz.x, i & 2 ? sz.y : 0, (i & 4 ? .5 : -.5) * sz.z));
     const card = def && def.card ? def.card() : null;
     // 12-09 使用者：檢視只配一兩句簡短、典雅的說明（viewtext.js），不放長篇卡片內容
     // 12-09：說明用物件 id 找（viewtext.js 的 viewTextFor），名稱只拿來顯示
@@ -96,7 +154,7 @@
     el.querySelector('.vt').textContent = nm || (card && card.t) || '';
     el.querySelector('.vs').textContent = '';
     el.querySelector('.vb').textContent = (window.viewTextFor ? window.viewTextFor(def) : '') || (def && def.view && def.view.text) || '';
-    onClose = done; open = true; el.classList.add('on'); size(); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+    onClose = done; open = true; el.classList.add('on'); size(); fit(); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
     window.AU && AU.play && AU.play('ui');
   }
   /* 12-10 手機記憶體：這張畫布是另一個 WebGL 繪圖內容，看過的每件東西的貼圖都會在這裡再傳一份，原本關掉檢視也不釋放
@@ -111,7 +169,7 @@
     if (R.resetState) R.resetState(); else if (R.state && R.state.reset) R.state.reset();
   }
   function close() { if (!open) return; open = false; el.classList.remove('on'); cancelAnimationFrame(raf); try { freeGpu(); } catch (e) { console.warn('釋放檢視貼圖時出錯（不影響）', e); } while (pivot.children.length) pivot.remove(pivot.children[0]); const f = onClose; onClose = null; if (f) f(); }
-  addEventListener('resize', () => { if (open) size(); });
+  addEventListener('resize', () => { if (open) { size(); fit(); } });
   addEventListener('keydown', e => { if (open && (e.code === 'Escape' || e.code === 'KeyV' || e.code === 'KeyE')) { e.preventDefault(); e.stopImmediatePropagation(); close(); } }, true);
-  G.viewItem = open_; G.viewClose = close; G.viewOpen = () => open;
+  G.viewItem = open_; G.viewClose = close; G.viewOpen = () => open; G.viewDbg = dbg;
 })();
