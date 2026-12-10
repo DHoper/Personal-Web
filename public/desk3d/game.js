@@ -14,7 +14,7 @@
 
   /* ---------- 載入 ---------- */
   // 12-09 載入優化：拿掉程式已經沒在用的圖（舊 2D 書封／書頁 bk-*、nb-*、pf-*，舊軟木板 cork-board，ui-indexcard，herbarium-2）
-  const imgs = ['np-page.webp', 'specimen-board.webp', 'specimen-atlas.webp', 'specimen-height.webp', 'frame-wood.webp', 'frame-wood-n.webp', 'book-cloth.webp', 'book-cloth-n.webp', 'book-leather.webp', 'book-leather-n.webp', 'book-buckram.webp', 'book-buckram-n.webp', 'book-linen.webp', 'book-linen-n.webp', 'book-rib.webp', 'book-rib-n.webp', 'book-board.webp', 'book-board-n.webp', 'book-calf.webp', 'book-calf-n.webp', 'book-morocco.webp', 'book-morocco-n.webp', 'book-aged.webp', 'book-aged-n.webp', 'book-pages.webp', 'book-pages-n.webp','postcard-front.webp', 'postcard-back.webp', 'fr-back.webp', 'stamp-album.webp', 'cork-real.webp', 'rug.webp', 'rug-n.webp', 'paper.webp', 'art-landscape.webp', 'art-babel.webp', 'art-melencolia.webp', 'art-formosa-bellin.webp', 'herbarium-3.webp', 'specimen-insects.webp', 'stamp-tapir.webp', 'ui-pinnote.webp', 'ui-sticky.webp', 'fx-zzz.webp', 'fx-steam.webp', 'out-day.webp', 'out-night.webp', 'view-day.webp', 'view-night.webp'];
+  const imgs = ['np-page.webp', 'specimen-board.webp', 'specimen-atlas.webp', 'specimen-height.webp', 'frame-wood.webp', 'frame-wood-n.webp', 'book-cloth.webp', 'book-cloth-n.webp', 'book-leather.webp', 'book-leather-n.webp', 'book-buckram.webp', 'book-buckram-n.webp', 'book-linen.webp', 'book-linen-n.webp', 'book-rib.webp', 'book-rib-n.webp', 'book-board.webp', 'book-board-n.webp', 'book-calf.webp', 'book-calf-n.webp', 'book-morocco.webp', 'book-morocco-n.webp', 'book-aged.webp', 'book-aged-n.webp', 'book-pages.webp', 'book-pages-n.webp','postcard-front.webp', 'postcard-back.webp', 'postcard-parthenon.webp', 'fr-back.webp', 'stamp-album.webp', 'cork-real.webp', 'rug.webp', 'rug-n.webp', 'paper.webp', 'art-landscape.webp', 'art-babel.webp', 'art-melencolia.webp', 'art-formosa-bellin.webp', 'herbarium-3.webp', 'specimen-insects.webp', 'stamp-tapir.webp', 'ui-pinnote.webp', 'ui-sticky.webp', 'fx-zzz.webp', 'fx-steam.webp', 'out-day.webp', 'out-night.webp', 'view-day.webp', 'view-night.webp'];
   for (let i = 0; i < 41; i++) imgs.push(`sp/${String(i).padStart(2, '0')}.webp`);
   // 12-09：個人照片、作品截圖已拿掉；業主在 data.js 填了檔名才載入。12-10：作品截圖與個人網站截圖的檔名問 resume.js（RESUME.preload）
   { const fill = s => typeof s === 'string' && /\.(webp|png|jpe?g)$/i.test(s) && !/^【/.test(s);
@@ -727,7 +727,9 @@
   function finishTyping() { if (!typing) return; const p = G.wp(W.tw.root); AU.play('carriage', p); W.tw.off = 0; G.drawPaper(typing.q, typing.a); twa.innerHTML = twaHtml(typing.a); typing = null; }
   function stopTyping(clear) { if (typing && !clear) { G.drawPaper(typing.q, typing.a); twa.innerHTML = twaHtml(typing.a); } typing = null; if (clear) twa.textContent = ''; }
   function updateTyping(dt) {
-    if (W.tw && W.tw.carriage) {
+    // 12-10 晚 使用者：「打字時看起來是破損，零件沒實際切好、只是硬拆」→ typewriter.glb 的滑架是從整塊模型硬切出來的，一移動就露出切口；
+    // 建模重切（補切口、補機身底下的滑軌）之前先不移動滑架，W.tw.carriageOk 由重切好的模型設 true
+    if (W.tw && W.tw.carriage && W.tw.carriageOk) {
       const c = W.tw.carriage.position, tx = W.tw.x0 + (W.tw.off || 0), d = tx - c.x;
       if (d > .004) { W.tw.cv = Math.min((W.tw.cv || 0) + dt * 2.2, .55, Math.sqrt(2 * 3 * d) + .02); c.x = Math.min(tx, c.x + W.tw.cv * dt); }
       else { W.tw.cv = 0; c.x += d * (1 - Math.exp(-dt * 45)); }
