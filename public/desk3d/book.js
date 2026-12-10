@@ -408,7 +408,14 @@
       wear: G.bookMat(Object.assign({ color: mix(o.color, '#d3c8b2', .1), rough: Math.min(1, rough + .06), skin, ao }, so)),
     });
     const cc = ao ? mk() : (covCache[vk + o.color] || (covCache[vk + o.color] = mk()));
-    const front = G.bookMat(Object.assign({ map: G.texFrom(fc), mask: fm && lin(G.texFrom(fm)), rough, skin, ao }, so));
+    // 低效模式（12-10）：封面平常用縮成一半的圖（書立在架上幾乎看不到封面，原圖每本佔 2.5 MB 顯示記憶體），拿起來或單獨檢視時才換回原圖（front.userData.hi），放回去再放掉
+    const half = cv => cv && G.canvas(cv.width >> 1, cv.height >> 1, (g, w, h) => { g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, w, h); });
+    const fT = G.texFrom(G.LOW ? half(fc) : fc), fmT = fm && lin(G.texFrom(G.LOW ? half(fm) : fm));
+    const front = G.bookMat(Object.assign({ map: fT, mask: fmT, rough, skin, ao }, so));
+    if (G.LOW) { let hi = null; front.userData.hi = on => {
+      if (on) { if (!hi) hi = [G.texFrom(fc), fm && lin(G.texFrom(fm))]; front.map = hi[0]; if (hi[1]) front.roughnessMap = front.metalnessMap = hi[1]; }
+      else { front.map = fT; if (fmT) front.roughnessMap = front.metalnessMap = fmT; if (hi) { hi[0].dispose(); if (hi[1]) hi[1].dispose(); } }
+    }; }
     const spine = G.bookMat(Object.assign({ map: G.texFrom(sc), mask: sm && lin(G.texFrom(sm)), rough, skin, ao }, so));
     if (!headMats.length) [['#8a2a22', '#e9dcc0'], ['#2f4a3a', '#e9dcc0'], ['#27384f', '#ece4d0'], ['#6a5a2a', '#efe6cf']].forEach(([a, b]) => {
       const t = G.texFrom(G.canvas(8, 64, g => { for (let y = 0; y < 64; y += 8) { g.fillStyle = a; g.fillRect(0, y, 8, 4); g.fillStyle = b; g.fillRect(0, y + 4, 8, 4); } }));
@@ -523,7 +530,14 @@ G.makeBook = o => {
 
   /* ---- 狀態 ---- */
   let spread = 0, target = 0, openK = 0, openT = 0, turn = null;
-  const flipTex = t => { if (!t) return blankTex; const c = t.clone(); c.needsUpdate = true; c.wrapS = T.RepeatWrapping; c.repeat.x = -1; c.offset.x = 1; return c; };
+  // 翻過去那一面用左右相反的貼圖；每一頁只做一張、之後重複用（原本每翻一次、滑鼠每掃過書角一次就多一張，不會收回）
+  const flips = new Map();
+  const flipTex = t => { if (!t) return blankTex; let c = flips.get(t); if (c) return c; c = t.clone(); c.needsUpdate = true; c.wrapS = T.RepeatWrapping; c.repeat.x = -1; c.offset.x = 1; flips.set(t, c); return c; };
+  // 12-10 手機：放回去以後把書頁在顯示卡上的那一份放掉（畫布還在，下次翻開會自己再傳上去，畫面一樣）
+  // 等書完全合上（頁面不再畫）才放；中途又被拿起來就不放
+  root.userData.freeGpu = () => { const go = n => { if (openT) return; if ((openK > .01 || turn) && n < 40) return setTimeout(() => go(n + 1), 150); pageTex.forEach(t => t.dispose()); flips.forEach(t => t.dispose()); }; go(0); };
+  // 低效模式：封面換原圖／換回小圖（見 G.bookLook）
+  root.userData.coverHi = on => { if (L && L.front && L.front.userData.hi) L.front.userData.hi(on); };
   function setStacks(p) { // p = 左邊已翻過的頁數比例
     const bL = Math.max(.0008, B * p), bR = Math.max(.0008, B - bL);
     rBlock.scale.y = bR / B; rBlock.position.y = ct + bR / 2; rTop.position.set(bcx, ct + bR + .0004, 0);

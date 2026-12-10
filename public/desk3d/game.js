@@ -416,7 +416,7 @@
   let cardRoot = null;
   function interact() {
     const r = hover; if (!r) return; const d = r.userData.def; _pk = -1e9;   // 用過東西後（開抽屜、東西藏起來）下一格重新判斷準星，不沿用快取
-    helpSeen();
+    hintDid('use');
     if (d.kind === 'view') return;   // 12-09 晚 使用者：點一下不檢視，檢視只走 V／檢視鈕
     if (d.kind === 'use') { d.use(); return; }
     if (d.kind === 'inspect') return inspect(r);
@@ -428,10 +428,11 @@
   function openView(r) {
     if (r && r.userData.def && r.userData.def.noView) return;   // 12-10 使用者：「門窗這種東西 就不用開放檢視了吧」
     if (!r || !G.viewItem) return;
-    helpSeen();
+    hintDid('view');
     // 拿在手上時手上的東西藏起來（不然主畫面和檢視畫布會各畫一份）；關掉後回到原本的狀態，鍵盤關掉的直接重新鎖滑鼠
     const prev = state, held0 = prev === 'inspect' && insp ? insp.obj : null, back = () => {
       if (held0) held0.visible = true;
+      if (d.pages && d.pages.coverHi && !(insp && insp.obj === r)) d.pages.coverHi(false);
       setState(prev);
       if (prev === 'play') lock();
       else if (prev === 'inspect' && insp) { showActions(insp.def); readShow(insp.def); }
@@ -440,6 +441,7 @@
     readHide(); hideActions(); ui.prompt.classList.remove('on');
     setState('view'); if (document.pointerLockElement) document.exitPointerLock();
     if (held0) held0.visible = false;
+    if (d.pages && d.pages.coverHi) d.pages.coverHi(true);
     try { G.viewItem(vr, d, back); } catch (e) { console.error('檢視失敗', e); try { G.viewClose(); } catch (e2) { } if (state === 'view') back(); }   // 出錯也不能卡在檢視狀態
   }
   G.openView = openView;
@@ -454,6 +456,7 @@
     insp = { obj, def: d, parent: obj.parent, pos: obj.position.clone(), quat: obj.quaternion.clone(), scl: obj.scale.clone(), q: new T.Quaternion(), vx: 0, vy: 0, zoom: 1, back: false, fromFocus };
     S.attach(obj);
     AU.play('pick', G.wp(obj)); setLayer(obj, 1); held++;
+    if (d.pages && d.pages.coverHi) d.pages.coverHi(true);   // 低效模式：封面換回原圖（book.js）
     { const o = d.inspect || {}; let w;
       let hh;
       if (d.book && obj.userData.size) { w = obj.userData.size.w * 2 * (innerWidth < innerHeight ? 1.22 : 1) + .03; /* 直式手機：翻開的書頁往上拱、離鏡頭近，看起來比書背那條線寬，多退一點才放得下整個跨頁 */ hh = obj.userData.size.h + .02; }
@@ -473,6 +476,8 @@
   function inspHint(d) {
     const hasF = !!(d.alt || (d.second && !(insp && insp.fromFocus))), fl = d.alt ? d.alt.label : d.second ? d.second.label : '';
     if (TOUCH) return d.book ? '<span><kbd>點書頁</kbd>翻頁</span><span><kbd>雙指</kbd>遠近</span>' : '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span>';
+    // 12-10 只用滑鼠：放回、文字這些右下已經有可以點的鈕，這裡不再重複列按鍵（原本兩排在 1280 寬、閱讀欄開著時疊在一起）
+    if (MOUSE) return (d.book ? '<span><kbd>拖曳書頁</kbd>翻頁</span>' : '') + '<span><kbd>拖曳</kbd>轉動・<kbd style="margin-inline-start:8px">滾輪</kbd>遠近</span>';
     return (d.book ? '<span><kbd>拖曳書頁</kbd>翻頁</span>' : '') + '<span><kbd>拖曳</kbd>轉動・<kbd style="margin-inline-start:8px">滾輪</kbd>遠近</span><span class="sep"></span><span><kbd>E</kbd>放回</span>'
       + (hasF ? `<span><kbd>F</kbd>${esc(fl)}</span>` : '') + (readHas(d) ? '<span><kbd>T</kbd>文字</span>' : '');
   }
@@ -517,7 +522,9 @@
       tmpV.copy(i.pos).applyMatrix4(i.parent.matrixWorld);
       i.parent.getWorldQuaternion(tmpQ2); tmpQ.copy(tmpQ2).multiply(i.quat);
       obj.position.lerp(tmpV, k); obj.quaternion.slerp(tmpQ, k); obj.scale.lerp(i.scl, k);
-      if (obj.position.distanceTo(tmpV) < .003) { i.parent.attach(obj); obj.position.copy(i.pos); obj.quaternion.copy(i.quat); obj.scale.copy(i.scl); returning.splice(j, 1); AU.play('place', G.wp(obj)); setLayer(obj, 0); held = Math.max(0, held - 1); }
+      if (obj.position.distanceTo(tmpV) < .003) { i.parent.attach(obj); obj.position.copy(i.pos); obj.quaternion.copy(i.quat); obj.scale.copy(i.scl); returning.splice(j, 1); AU.play('place', G.wp(obj)); setLayer(obj, 0); held = Math.max(0, held - 1);
+        if ((TOUCH || G.LOW) && i.def.pages && i.def.pages.freeGpu) i.def.pages.freeGpu();
+        if (i.def.pages && i.def.pages.coverHi && !(insp && insp.obj === obj)) i.def.pages.coverHi(false); }   // 手機：書放回去，書頁佔的顯示記憶體放掉（book.js）
     }
   }
   // 物品寬度 w（公尺）要完整放進畫面時，鏡頭至少要多遠
@@ -817,17 +824,26 @@
   let lastInput = performance.now(), stateAt = performance.now(), firstPlay = true;
   ['keydown', 'mousemove', 'mousedown', 'wheel'].forEach(ev => addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true }));
   // 操作列只說按鍵、不指方向；C 蹲低不列（按鍵保留）（2.2）
-  const HINTS_T = { play: '<span><kbd>點地板</kbd>走過去</span><span><kbd>拖曳</kbd>看</span><span><kbd>雙指</kbd>拉近</span><span><kbd>點東西</kbd>選取</span><span><kbd>長按</kbd>檢視</span>', inspect: '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span>', focus: '<span><kbd>點</kbd>選擇</span><span><kbd>雙指</kbd>遠近</span><span><kbd>✕</kbd>離開</span>', card: '<span><kbd>✕</kbd>離開</span>', view: '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span><span><kbd>✕</kbd>關閉</span>' };
-  const HINTS = { play: '<span class="mv"><kbd>W A S D</kbd>走動</span><span><kbd>滑鼠</kbd>看</span><span><kbd>E</kbd>互動</span><span><kbd>V</kbd>檢視</span><span><kbd>Esc</kbd>選單</span>', inspect: '', focus: '<span><kbd>滑鼠</kbd>點選</span><span><kbd>滾輪</kbd>遠近</span><span><kbd>E</kbd>離開</span>', card: '<span><kbd>E</kbd>離開</span><span><kbd>右鍵</kbd>返回</span>' };
-  const HINTS_M = { play: '<span class="mv"><kbd>點地板</kbd>走過去</span><span><kbd>拖曳</kbd>看</span><span><kbd>點東西</kbd>互動</span><span><kbd>滾輪</kbd>拉近</span><span><kbd>右上 ☰</kbd>選單</span>', inspect: '', focus: '<span><kbd>點</kbd>選擇</span><span><kbd>滾輪</kbd>遠近</span><span><kbd>右鍵</kbd>離開</span>', card: '<span><kbd>右鍵</kbd>離開</span>' };
-  const hintFor = s => s === 'play' && P.sit ? (TOUCH || MOUSE ? '<span><kbd>點地板</kbd>起身</span>' : '<span><kbd>空白鍵</kbd>起身</span>') : s === 'inspect' && insp ? inspHint(insp.def) : ((MOUSE && HINTS_M[s]) || (TOUCH ? HINTS_T : HINTS)[s] || '');
-  // 第一次互動之前操作列一直半透明顯示；之後收成左下角的「?」，按 H 或點它叫回來
-  let helpUsed = false, helpOn = false;
-  function helpSeen() { if (!helpUsed) { helpUsed = true; helpOn = false; } }
+  const HINTS_T = { play: [['walk', '<kbd>點地板</kbd>走過去'], ['look', '<kbd>拖曳</kbd>看'], ['zoom', '<kbd>雙指</kbd>拉近'], ['use', '<kbd>點東西</kbd>選取'], ['view', '<kbd>長按</kbd>檢視']], inspect: '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span>', focus: '<span><kbd>點</kbd>選擇</span><span><kbd>雙指</kbd>遠近</span><span><kbd>✕</kbd>離開</span>', card: '<span><kbd>✕</kbd>離開</span>', view: '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span><span><kbd>✕</kbd>關閉</span>' };
+  const HINTS = { play: [['walk', '<kbd>W A S D</kbd>走動'], ['look', '<kbd>滑鼠</kbd>看'], ['use', '<kbd>E</kbd>互動'], ['view', '<kbd>V</kbd>檢視'], ['menu', '<kbd>Esc</kbd>選單']], inspect: '', focus: '<span><kbd>滑鼠</kbd>點選</span><span><kbd>滾輪</kbd>遠近</span><span><kbd>E</kbd>離開</span>', card: '<span><kbd>E</kbd>離開</span><span><kbd>右鍵</kbd>返回</span>' };
+  const HINTS_M = { play: [['walk', '<kbd>點地板</kbd>走過去'], ['look', '<kbd>拖曳</kbd>看'], ['use', '<kbd>點東西</kbd>互動'], ['zoom', '<kbd>滾輪</kbd>拉近'], ['menu', '<kbd>右上 ☰</kbd>選單']], inspect: '', focus: '<span><kbd>點</kbd>選擇</span><span><kbd>滾輪</kbd>遠近</span><span><kbd>右鍵</kbd>離開</span>', card: '<span><kbd>右鍵</kbd>離開</span>' };
+  /* 走動時的操作列（12-10 改）：每個動作做過一次，那一格就淡出；全部做過、或在房間裡待滿 30 秒，整排收成左下角的「?」，按 H 或點它叫回來（叫回來時每格都在）。
+     原本整排要等到第一次互動才收，手機直式排成兩行，會跟旁白疊在一起。旁白在操作列還在時往上讓位（index.html 的 body.hinting #say） */
+  const hintDone = new Set(), hintFade = new Map(); let helpUsed = false, helpOn = false, playSec = 0;
+  const playCells = () => (MOUSE ? HINTS_M : TOUCH ? HINTS_T : HINTS).play;
+  const playHint = () => playCells().filter(c => helpOn || !hintDone.has(c[0]) || hintFade.has(c[0])).map(c => `<span class="${c[0] === 'walk' ? 'mv' : ''}${!helpOn && hintFade.has(c[0]) ? ' done' : ''}">${c[1]}</span>`).join('');
+  function hintDid(k) {
+    if (helpUsed || hintDone.has(k) || !playCells().some(c => c[0] === k)) return;
+    hintDone.add(k); hintFade.set(k, performance.now() + 650);
+    if (playCells().every(c => hintDone.has(c[0]))) setTimeout(() => { helpUsed = true; }, 650);
+  }
+  const hintFor = s => s === 'play' && P.sit ? (TOUCH || MOUSE ? '<span><kbd>點地板</kbd>起身</span>' : '<span><kbd>空白鍵</kbd>起身</span>') : s === 'play' ? playHint() : s === 'inspect' && insp ? inspHint(insp.def) : ((MOUSE && HINTS_M[s]) || (TOUCH ? HINTS_T : HINTS)[s] || '');
+  function helpSeen() { }   // 舊的「第一次互動就整排收起」拿掉了，呼叫的地方留著不動
   $('help') && $('help').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); helpOn = !helpOn; });
   $('help') && $('help').addEventListener('mousedown', e => e.stopPropagation());
-  let hintKey = '';
+  let hintKey = '', hintLook = null, hinting = false, hintH0 = '';
   function setState(s) {
+    if (s === 'pause') hintDid('menu');
     if (s !== state) stateAt = performance.now();
     state = s; document.body.dataset.state = s; ui.hint.innerHTML = hintKey = hintFor(s);
     ui.hud.classList.toggle('on', s === 'play');
@@ -845,7 +861,7 @@
   function enter(mode) {
     if (!TOUCH) { SET.mouse = mode === 'mouse' ? 1 : 0; saveSet(); }
     setMouseMode(SET.mouse); const sm = $('sMouse'); if (sm) sm.checked = !!SET.mouse; if (G.paintMouse) G.paintMouse();
-    AU.init(); AU.setEnv({ windowOpen: false }); G.envAudio(); if (!entered) { entered = true; setTimeout(() => G.say('enter'), 1400); } if (W.snorePos) AU.startSnore(W.snorePos); AU.play('ui'); lock(); if (noLock) setState('play');
+    AU.init(); AU.setEnv({ windowOpen: false }); G.envAudio(); if (!entered) { entered = true; setTimeout(() => G.say('enter'), 1400); if (G.lowNoteLater) G.lowNoteLater(9000); } if (W.snorePos) AU.startSnore(W.snorePos); AU.play('ui'); lock(); if (noLock) setState('play');
   }
   setMouseMode(TOUCH ? 0 : SET.mouse);
   ui.enter.addEventListener('click', () => enter(TOUCH ? 'touch' : 'kb'));
@@ -886,6 +902,17 @@
   { const mb = $('pMouse'), paint = () => { mb.setAttribute('aria-pressed', SET.mouse ? 'true' : 'false'); mb.textContent = SET.mouse ? '只用滑鼠：開' : '只用滑鼠：關'; };
     if (mb) { paint(); mb.addEventListener('click', () => { SET.mouse = SET.mouse ? 0 : 1; saveSet(); setMouseMode(SET.mouse); paint(); AU.play('ui'); }); G.paintMouse = paint; } }
   if ($('sMouse')) bindChk('sMouse', 'mouse', () => setMouseMode(SET.mouse));
+  /* 低效模式（判定在 core.js）：上方提示一次（使用者自己在選單選的不提示）、選單裡的開關（只在觸控裝置或已經是低效時出現，電腦選單不變）。
+     切換要重新載入（貼圖大小是載入時決定的）；G.lowRuntime 是進房後發現太慢時當場切：先把解析度降到 1 倍，下次載入才連貼圖一起縮 */
+  { const note = $('lowNote'), pl = $('pLow'), ss = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { } return null; };
+    const paint = () => { if (!pl) return; pl.hidden = !(TOUCH || G.LOW); pl.textContent = G.LOW ? '畫面效果：低效' : '畫面效果：完整'; pl.setAttribute('aria-pressed', G.LOW ? 'true' : 'false'); };
+    const hide = () => { if (note && note.classList.contains('on')) { note.classList.remove('on'); ss('koros3d-lownote', G.LOW); } };
+    let gen = 0; const show = () => { if (!note || !G.LOW || G.LOW === 'user' || ss('koros3d-lownote') === G.LOW) return; gen++; note.classList.add('on'); };
+    const later = ms => { const g = gen; setTimeout(() => { if (g === gen) hide(); }, ms); };   // 過一陣子自己收；中途又跳出新的提示就不收那一則
+    if (note) { $('lowFull').addEventListener('click', () => G.lowSet(false)); $('lowOk').addEventListener('click', hide); }
+    if (pl) pl.addEventListener('click', () => { AU.play('ui'); G.lowSet(!G.LOW); });
+    G.lowNoteLater = later; G.lowRuntime = why => { if (G.LOW) return; G.LOW = G.lowInfo.reason = why; ss('koros3d-lowauto', why); R.setPixelRatio(1); resize(); applyShadows(); paint(); show(); later(12000); };
+    paint(); show(); }
   // 窗外：時間與天氣（不存起來，每次進來都照實際）
   const envT = $('envT'), envW = $('envW');
   envT.innerHTML = Object.entries(G.ENV_LABEL.time).map(([k, v]) => `<button data-k="${k}">${v}</button>`).join('');
@@ -895,7 +922,8 @@
   envW.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { AU.play('ui'); G.setWeather(b.dataset.k); } });
   new MutationObserver(() => { if (ui.pause.classList.contains('on')) G.envUI(); }).observe(ui.pause, { attributes: true, attributeFilter: ['class'] });
   G.envUI();
-  function applyShadows() { W.lamp.light.castShadow = !!SET.shadows; W.pendant.light.castShadow = !!SET.shadows; W.lights.sun.shadow.mapSize.set(SET.shadows ? 2048 : 1024, SET.shadows ? 2048 : 1024); if (W.lights.sun.shadow.map) { W.lights.sun.shadow.map.dispose(); W.lights.sun.shadow.map = null; } }
+  function applyShadows() { const on = !!SET.shadows && !G.LOW;   // 低效模式：只留太陽的影子（1024）
+    W.lamp.light.castShadow = on; W.pendant.light.castShadow = on; W.lights.sun.shadow.mapSize.set(on ? 2048 : 1024, on ? 2048 : 1024); if (W.lights.sun.shadow.map) { W.lights.sun.shadow.map.dispose(); W.lights.sun.shadow.map = null; } }
   applyShadows();
 
   /* ---------- 相機 ---------- */
@@ -972,8 +1000,16 @@
     PERF.el.textContent = `${fps.toFixed(0)} fps（實際畫）  ${state}\ncalls ${i.render.calls}  tris ${(i.render.triangles / 1e3).toFixed(0)}k\ngeo ${i.memory.geometries}  tex ${i.memory.textures}  prog ${i.programs ? i.programs.length : '-'}\ncpu ${(performance.now() - PERF.c0).toFixed(1)} ms／格`;
     PERF.n = 0; PERF.t0 = now;
   }
+  // 低效模式的速度判定（只在觸控裝置、沒有被強制指定時）：進房間 3 秒後量 5 秒，每格間隔的中位數超過 50 毫秒（不到 20 fps）→ 當場切低效
+  let fpsProbe = TOUCH && !G.LOW && !G.lowInfo.forced ? (() => { const ds = []; let p0 = 0; return (now, d) => {
+    if (!(state === 'play' || state === 'inspect' || state === 'focus') || document.hidden) return;
+    if (!p0) { p0 = now; return; } if (now - p0 < 3000) return;
+    if (d > 0 && d < 1000) ds.push(d);
+    if (now - p0 >= 8000) { fpsProbe = null; if (ds.length >= 8) { ds.sort((a, b) => a - b); G.lowInfo.frameMs = +ds[ds.length >> 1].toFixed(1); if (G.lowInfo.frameMs > 50) G.lowRuntime('fps'); } }
+  }; })() : null;
   function frame(now) {
     if (PERF) PERF.c0 = performance.now();
+    if (fpsProbe) fpsProbe(now, now - last);
     const dt = Math.max(0, Math.min(.05, (now - last) / 1000));   /* 時鐘倒退（分頁切換等）時 dt 不能是負的，否則閃電亮度會暴衝成全白 */ last = now; const t = (now - t0) / 1000;
     updatePlayer(dt); updateCamera(dt); updateInspect(dt); updateTyping(dt);
     W.anim.forEach(f => f(dt, t));
@@ -1016,10 +1052,19 @@
       // 走動：第一次互動前一直顯示，之後收成「?」（H 叫回來）；坐下後「空白鍵 起身」3 秒；拿在手上、看卡片：一直顯示；近看：4.5 秒
       const want = hintFor(state); if (want !== hintKey) { ui.hint.innerHTML = hintKey = want; }
       let showH = !!want;
+      if (state === 'play' && !P.sit && !helpUsed) {   // 做過的那一格淡出；看、拉近用鏡頭有沒有動來認
+        playSec += dt; if (playSec > 30) helpUsed = true;
+        if (P.vx || P.vz || P.target) hintDid('walk');
+        if (hintLook) { const dy = Math.abs(P.yaw - hintLook[0]) + Math.abs(P.pitch - hintLook[1]); if (dy < .5) hintLook[2] += dy; if (hintLook[2] > .35) hintDid('look'); hintLook[0] = P.yaw; hintLook[1] = P.pitch; } else hintLook = [P.yaw, P.pitch, 0];
+        if (Math.abs(viewZoom - 1) > .04) hintDid('zoom');
+        if (TOUCH && ui.prompt.classList.contains('on')) hintDid('use');
+      } else hintLook = null;
+      if (hintFade.size) hintFade.forEach((t, k) => { if (tNow > t) hintFade.delete(k); });
       if (state === 'play') showH = P.sit ? tNow - sitAt < 3000 : (!helpUsed || helpOn);
       else if (state === 'focus') showH = sinceState < 4500 && !(foc && foc.name === 'typewriter');
       else if (state === 'view' || state === 'pause' || state === 'title') showH = false;
       ui.hint.classList.toggle('on', showH);
+      { const hOn = showH && state === 'play' && !P.sit; if (hOn !== hinting || (hOn && hintKey !== hintH0)) { hinting = hOn; hintH0 = hintKey; document.body.classList.toggle('hinting', hOn); if (hOn) document.body.style.setProperty('--hint-h', ui.hint.offsetHeight + 'px'); } }
       // 進房 12 秒還沒走動，只把 WASD 那一格調亮
       if (state === 'play' && !P.sit) { const mv = ui.hint.querySelector('.mv'); if (mv) mv.classList.toggle('nudge', firstPlay && sinceState > 12000); }
       if (state === 'play' && (P.vx || P.vz)) firstPlay = false;

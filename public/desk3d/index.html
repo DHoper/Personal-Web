@@ -127,6 +127,12 @@ body.touch #help{width:44px;height:44px}
 #toast.on{opacity:1;translate:-50% 0}
 body.mouse #toast.song{left:auto;right:calc(72px + env(safe-area-inset-right));translate:0 -10px;text-align:right}
 body.mouse #toast.song.on{translate:0 0}
+/* 低效模式提示（12-10）：跟 #toast 同一套深色半透明；標題畫面就看得到，進房間幾秒後自己收 */
+#lowNote{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));translate:-50% -12px;width:max-content;max-width:min(92vw,560px);display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;justify-content:flex-end;padding:10px 12px 10px 16px;border-radius:12px;border:1px solid rgba(251,243,228,.35);background:rgba(20,13,8,.84);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fbf3e4;font:500 13.5px/1.6 'Noto Sans TC',sans-serif;letter-spacing:.02em;opacity:0;visibility:hidden;transition:opacity .35s,translate .35s,visibility 0s .35s;z-index:45;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+#lowNote.on{opacity:1;translate:-50% 0;visibility:visible;transition:opacity .35s,translate .35s}
+#lowNote span{flex:1 1 250px;text-align:left}
+#lowNote button{flex:none;min-height:36px;padding:5px 12px;border-radius:8px;border:1px solid rgba(251,243,228,.5);background:none;color:#fbf3e4;font:inherit}
+#lowNote #lowOk{border:0;padding:5px 8px;opacity:.75}
 #say{position:fixed;left:50%;width:max-content;bottom:64px;translate:-50% 8px;max-width:min(720px,86vw);text-align:center;color:#fbf3e4;font:500 19px/1.6 'Noto Serif TC',serif;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 6px rgba(0,0,0,.35);opacity:0;transition:opacity .5s,translate .5s;pointer-events:none;z-index:8}
 #say.on{opacity:1;translate:-50% 0}
 body[data-state=focus] #say,body[data-state=inspect] #say{bottom:auto;top:24px}
@@ -155,6 +161,7 @@ body.mouse .mI{cursor:pointer}
 <div id="resume" class="ov"><button>點一下回到房間</button></div>
 <button id="help" aria-label="操作說明（H）">?</button>
 <div id="toast"></div>
+<div id="lowNote" role="status"><span>這台裝置的記憶體較少，已切換為低效模式，畫面細節將簡化。建議使用電腦查看。</span><button id="lowFull">改用完整效果</button><button id="lowOk" aria-label="關閉">✕</button></div>
 <button class="mI" id="mExit" aria-label="離開">✕</button>
 <button class="mI" id="mMenu" aria-label="選單">☰</button>
 <style>
@@ -189,11 +196,19 @@ body.touch[data-state=focus] #say,body.touch[data-state=inspect] #say{top:calc(2
 #say{text-wrap:balance}
 #hint span.sep{width:1px;height:16px;background:rgba(239,228,210,.35)}
 #hint .mv{transition:color .4s,text-shadow .4s}
+/* 12-10：做過的那一格淡出；操作列還在時旁白往上讓位（--hint-h＝操作列實際高度，手機直式會排成兩行） */
+@keyframes hintOut{to{opacity:0}}
+#hint span.done{animation:hintOut .6s forwards}
+#say{transition:opacity .5s,translate .5s,bottom .35s}
+body.hinting[data-state=play] #say{bottom:calc(44px + var(--hint-h,22px) + env(safe-area-inset-bottom))}
 #hint .mv.nudge{color:#fff;text-shadow:0 0 10px rgba(255,236,200,.75),0 1px 3px #000}
 #hint .mv.nudge kbd{border-color:#fff;background:rgba(60,44,28,.7)}
 body[data-state=play] #hint:not(.on){opacity:0}
 /* 拿在手上時底部那一條放在讀文字面板左邊的範圍內 */
 @media (min-width:701px){body.reading[data-state=inspect] #hint,body.reading[data-state=card] #hint{left:calc((100vw - min(420px,38vw)) / 2)}body.reading #act{right:calc(min(420px,38vw) + 28px)}}
+/* 12-10 只用滑鼠、拿著東西：操作說明靠左、按鈕靠右，不會撞在一起；視窗窄又開著閱讀欄時說明往上疊一排 */
+@media (min-width:701px){body.mouse[data-state=inspect] #hint{left:calc(28px + env(safe-area-inset-left));translate:0 0}}
+@media (min-width:701px) and (max-width:1100px){body.mouse.reading[data-state=inspect] #hint{bottom:calc(66px + env(safe-area-inset-bottom))}}
 @media (max-width:700px){body.reading #act{top:calc(70px + env(safe-area-inset-top))}}
 
 /* 讀文字面板（2.6）：桌機右側紙色面板；手機底部抽屜（收起時只剩一條「讀文字 ▴」） */
@@ -366,7 +381,7 @@ body.touch #twgo::after{content:' ›'}
 #pause.envTab{background:linear-gradient(90deg,rgba(12,8,5,.94) 0,rgba(12,8,5,.78) 40%,rgba(12,8,5,.4) 72%,rgba(12,8,5,.15));-webkit-backdrop-filter:none;backdrop-filter:none;transition:background .3s}
 #pause.envTab #pbody{text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.6)}
 .envRow{display:grid;grid-template-columns:3em 1fr;align-items:center;gap:8px;margin:0 0 6px}.envRow .lb{font-size:12px;color:#a8977b;letter-spacing:.12em}
-#pnav #pMute,#pnav #pMouse{font-size:16px}#pnav #pMute[aria-pressed=true],#pnav #pMouse[aria-pressed=true]{opacity:1}#pnav #pMute[aria-pressed=true]::before,#pnav #pMouse[aria-pressed=true]::before{opacity:1}body.touch #pMouse{display:none}
+#pnav #pMute,#pnav #pMouse,#pnav #pLow{font-size:16px}#pnav #pMute[aria-pressed=true],#pnav #pMouse[aria-pressed=true],#pnav #pLow[aria-pressed=true]{opacity:1}#pnav #pMute[aria-pressed=true]::before,#pnav #pMouse[aria-pressed=true]::before,#pnav #pLow[aria-pressed=true]::before{opacity:1}#pnav #pLow[hidden]{display:none}body.touch #pMouse{display:none}
 @media(max-width:700px){#pause.envTab{background:rgba(12,8,5,.62)}}
 .ctl{font-size:15px;display:grid;grid-template-columns:auto 1fr;gap:14px 16px;align-items:center}
 .ctl kbd{justify-self:start}
@@ -393,7 +408,7 @@ body.touch #twgo::after{content:' ›'}
 <div id="pause" class="ov envTab"><div class="in">
   <h2>暫停</h2>
   <!-- 12-09 晚 使用者：不要分一堆選單，統一一個畫面；設定只留一顆靜音 -->
-  <nav id="pnav"><button id="pResume">回到房間</button><button id="pMute" aria-pressed="false">靜音</button><button id="pMouse" aria-pressed="false">只用滑鼠</button></nav>
+  <nav id="pnav"><button id="pResume">回到房間</button><button id="pMute" aria-pressed="false">靜音</button><button id="pMouse" aria-pressed="false">只用滑鼠</button><button id="pLow" aria-pressed="false" hidden>畫面效果：完整</button></nav>
   <div id="pbody">
     <h3>走到</h3><div id="quick"></div>
     <h3 class="sub">窗外</h3><p class="envNow" id="envNow"></p>

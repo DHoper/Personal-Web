@@ -4,7 +4,56 @@ const G = {};
   const T = THREE;
   G.T = T;
   const R = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, powerPreference: 'high-performance' });
-  R.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches ? 1.25 : 1.75));
+  /* ---------- 低效模式（12-10） ----------
+     記憶體少的手機自動切換：貼圖縮小、畫面解析度 1 倍、只留太陽的影子。電腦和記憶體夠的手機完全不變。
+     G.LOW＝'' （完整）或原因字串。判定順序：
+       1. 網址 ?lowpower=1／?lowpower=0（強制，不記住）
+       2. 使用者在選單或提示上選過的（localStorage koros3d-low：'1' 低效、'0' 完整）
+       3. 這個分頁剛才出過事（sessionStorage koros3d-lowauto）：顯示卡畫面遺失（ctx）、畫面太慢（fps）、整頁當掉重載（crash）
+       4. 裝置：只看觸控裝置。navigator.deviceMemory ≤ 2（12-10：6 GB 的 Android 回報 4，不能誤傷一般新手機；4 GB 那級靠顯示卡、太慢、當掉重載接手）；舊顯示卡（Adreno 5 字頭以下、Mali-T／Mali-4 字頭／G31／G51、PowerVR、軟體算圖）；貼圖上限 ≤ 4096；
+          iPhone 沒有 deviceMemory → 用螢幕點數認機型：短邊 ≤ 375 或 414 的都是 4 GB 以下（SE、8、X、XS、XR、11、12／13 mini），判低效；
+          390 的（12、13 是 4 GB，14 是 6 GB，分不出來）和更大的先用完整，真的當掉重載時由第 3 條接手。
+     當掉偵測（只在觸控裝置）：畫面看得到的期間 sessionStorage 留一個記號，正常離開、切到背景時清掉；載入時記號還在＝上一次是在看得到的時候死掉的。 */
+  const TOUCH0 = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
+  const store = (s, k, v) => { try { if (v === undefined) return s.getItem(k); if (v === null) s.removeItem(k); else s.setItem(k, v); } catch (e) { } return null; };
+  G.lowInfo = (() => {
+    const info = { reason: '', forced: false, touch: TOUCH0, mem: navigator.deviceMemory || 0, gpu: '', maxTex: R.capabilities.maxTextureSize, screen: [Math.min(screen.width, screen.height), Math.max(screen.width, screen.height)] };
+    try { const gl = R.getContext(), ex = gl.getExtension('WEBGL_debug_renderer_info'); info.gpu = String((ex && gl.getParameter(ex.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || ''); } catch (e) { }
+    const crashed = TOUCH0 && store(sessionStorage, 'koros3d-alive') === '1';
+    if (crashed) { store(sessionStorage, 'koros3d-lowauto', 'crash'); if (store(localStorage, 'koros3d-low') === '0') store(localStorage, 'koros3d-low', null); }   // 選了完整卻當掉 → 那個選擇作廢
+    const q = /[?&]lowpower=([01])/.exec(location.search), saved = store(localStorage, 'koros3d-low'), auto = store(sessionStorage, 'koros3d-lowauto');
+    const dev = () => {
+      if (!TOUCH0) return '';
+      if (info.mem && info.mem <= 2) return 'mem';
+      const g = info.gpu, ad = /Adreno[^0-9]*(\d{3})/i.exec(g);
+      if ((ad && +ad[1] < 600) || /Mali-(T|4\d\d|G31|G51)/i.test(g) || /PowerVR|SwiftShader|llvmpipe|Software/i.test(g)) return 'gpu';
+      if (info.maxTex <= 4096) return 'maxtex';
+      if (/iPhone|iPod/.test(navigator.userAgent) && (info.screen[0] <= 375 || info.screen[0] === 414)) return 'iphone';
+      return '';
+    };
+    if (q) { info.forced = true; info.reason = q[1] === '1' ? 'url' : ''; }
+    else if (saved === '1' || saved === '0') { info.forced = true; info.reason = saved === '1' ? 'user' : ''; }
+    else info.reason = auto || dev();
+    return info;
+  })();
+  G.LOW = G.lowInfo.reason;
+  G.lowSet = on => { store(localStorage, 'koros3d-low', on ? '1' : '0'); store(sessionStorage, 'koros3d-lowauto', null); store(sessionStorage, 'koros3d-alive', null); location.replace(location.pathname + location.search.replace(/([?&])lowpower=[01]&?/, '$1').replace(/[?&]$/, '') + location.hash); };
+  if (TOUCH0) {
+    const alive = on => store(sessionStorage, 'koros3d-alive', on ? '1' : null);
+    alive(!document.hidden);
+    addEventListener('pagehide', () => alive(false)); addEventListener('pageshow', () => alive(!document.hidden));
+    document.addEventListener('visibilitychange', () => alive(!document.hidden));
+  }
+  // 顯示卡畫面遺失（手機上多半是顯示記憶體不夠）→ 記下來，重新載入成低效模式；一分鐘內只重載一次，免得一直轉。
+  // 電腦上第一次只重新載入、維持完整（多半是休眠喚醒或驅動重置），同一個分頁再發生第二次才切低效
+  R.domElement.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    const n = (+store(sessionStorage, 'koros3d-ctxN') || 0) + 1; store(sessionStorage, 'koros3d-ctxN', String(n));
+    if (TOUCH0 || n >= 2) { store(sessionStorage, 'koros3d-lowauto', 'ctx'); if (store(localStorage, 'koros3d-low') === '0') store(localStorage, 'koros3d-low', null); }
+    const last = +store(sessionStorage, 'koros3d-ctxT') || 0; if (Date.now() - last < 60000) return;
+    store(sessionStorage, 'koros3d-ctxT', String(Date.now())); store(sessionStorage, 'koros3d-alive', null); setTimeout(() => location.reload(), 300);
+  });
+  R.setPixelRatio(G.LOW ? 1 : Math.min(devicePixelRatio, TOUCH0 ? 1.25 : 1.75));
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
   R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.0;
   R.physicallyCorrectLights = false; R.autoClear = false; R.shadowMap.autoUpdate = false;
@@ -24,7 +73,8 @@ const G = {};
       // 12-10 手機：a/ 裡長邊超過 1024 的圖（地毯、窗簾、星圖…）先縮成 1024 的畫布再用，iPhone 才吃得下（比例不變，用到原圖尺寸的地方都是算比例）
       const fin = im => { done++; onProg(done / list.length);
         const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
-        if (TOUCH_IMG && Math.max(iw, ih) > 1024) { try { const k = 1024 / Math.max(iw, ih), c = document.createElement('canvas'); c.width = Math.round(iw * k); c.height = Math.round(ih * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); im = c; } catch (e) { } }
+        const capA = G.LOW ? 768 : 1024;   // 低效模式再小一級
+        if ((TOUCH_IMG || G.LOW) && Math.max(iw, ih) > capA) { try { const k = capA / Math.max(iw, ih), c = document.createElement('canvas'); c.width = Math.round(iw * k); c.height = Math.round(ih * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); im = c; } catch (e) { } }
         IMG[n] = im; res(); };
       const load = (tries) => {
         const im = new Image(); im.decoding = 'async';
@@ -174,8 +224,9 @@ const G = {};
     // 手機（觸控）縮模型貼圖。12-10 使用者：「iOS 手機是否無法載入？」→ 全部貼圖解壓後約 1.8 GB，iPhone Safari 分頁吃不下就崩潰重載；
     // 原本用 createImageBitmap 的 resizeWidth 縮，但 Safari 不支援這個參數，回傳原尺寸 → 判定失敗、維持原圖，等於 iPhone 上完全沒縮。
     // 改用畫布縮（每個瀏覽器都能用）：顏色圖長邊上限 1024，法線、粗糙度、AO 這些上限 512；縮好轉成 ImageBitmap 後把畫布清掉（iOS 畫布總量另有上限）。桌機完全不動
-    if (TOUCH_DEV) {
-      const byImg = new Map();
+    // 低效模式：顏色圖 512、其他 256（手機完整模式的顯示記憶體約 560 MB，其中 450 MB 是這些模型貼圖 → 降到約 110 MB）
+    if (TOUCH_DEV || G.LOW) {
+      const byImg = new Map(), CAP_C = G.LOW ? 512 : 1024, CAP_O = G.LOW ? 256 : 512;
       scn.traverse(o => {
         if (!o.isMesh) return;
         [].concat(o.material).forEach(m => {
@@ -184,7 +235,7 @@ const G = {};
             const t = m[k];
             if (!t || !t.isTexture || t.isCubeTexture || t.isDataTexture || t.isVideoTexture) continue;   // r128 的 GLTFLoader 用 ImageBitmap 載圖時包成 CanvasTexture，不能拿 isCanvasTexture 排除
             const im = t.image; if (!im || !(im.width > 0)) continue;
-            const cap = (k === 'map' || k === 'emissiveMap') ? 1024 : 512;
+            const cap = (k === 'map' || k === 'emissiveMap') ? CAP_C : CAP_O;
             const e = byImg.get(im) || { ts: new Set(), cap: 0 }; e.ts.add(t); e.cap = Math.max(e.cap, cap); byImg.set(im, e);
           }
         });
@@ -208,7 +259,7 @@ const G = {};
 
   // 12-10 手機：模型全部換好後呼叫。被 glb 取代、藏起來的程式模型還留著自己的畫布貼圖（約 280 MB），沒有其他看得到的東西用到的就清掉
   G.releaseSwappedOut = () => {
-    if (!TOUCH_DEV) return 0;
+    if (!TOUCH_DEV && !G.LOW) return 0;
     const out = new Set(), used = new Set();
     G.S.traverse(o => { if (o.userData.swappedOut) o.traverse(x => out.add(x)); });
     const texOf = (o, f) => { if (o.isMesh) [].concat(o.material).forEach(m => { if (m) for (const k in m) { const t = m[k]; if (t && t.isTexture) f(t, m); } }); };
