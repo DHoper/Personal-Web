@@ -410,42 +410,104 @@ G.buildWorld = () => {
 
   // ---- 報紙：頭版＝最近在忙的一件事，內頁三則＝做過的事；天氣欄跟著窗外（選單換天氣就重畫） ----
   // 底圖 np-page.webp 左下（醫療儀器）、右下（手機畫面）兩格用同一張底圖的空白紙蓋掉，改放填字遊戲和杯印；白板圖是中性的，留著當頭版插圖
-  const NP = C.newspaper || {}, WXTXT = { sunny: '午後雲量略增，宜曬書。', cloudy: '入夜轉陰，無雨。', overcast: '濕氣重，紙張易軟。', rain: '出門攜傘，在家讀書。', storm: '午後尤烈，遠行宜緩。', fog: '遠處不可見，近處無妨。', windy: '門窗宜閉，紙張宜壓。' };   // 不重複上面的大字（晴、陰…），直接寫第二句
+  const NP = C.newspaper || {}, WXTXT = { sunny: '午後偶有雲。', cloudy: '傍晚轉陰。', overcast: '濕度偏高。', rain: '出門帶傘。', storm: '午後雨勢較大。', fog: '晨間視線不佳。', windy: '留意門窗。' };   // 不重複上面的大字（晴、陰…），直接寫第二句
   const npWx = () => { const st = G.envState ? G.envState() : null, k = (st && st.kind) || (G.WEATHER && G.WEATHER.now) || 'sunny'; return { k, label: (G.ENV_LABEL && G.ENV_LABEL.weather[k]) || '晴', line: WXTXT[k] || '' }; };
   const npC = canvas(1024, 1360);
-  const fillerCol = (g, x, y0, y1, cw) => { g.fillStyle = 'rgba(60,50,40,.28)'; for (let y = y0; y < y1; y += 15) g.fillRect(x, y, cw * (y % 4 ? .92 + Math.random() * .08 : .55), 5); };
+  // 12-10 使用者：「日報留白太多 且應該有今日日期」→ 版面重排（精修）：
+  // - 報頭兩側加報耳：左＝今天幾月幾日、星期、農曆；右＝今日天氣。報頭下那一條改成粗黑字：民國年月日、星期、第幾號、售價
+  // - 頭版內文從標題下面四欄依序排下去；排不滿的地方用「印刷字塊」填滿（一格一個字、有段落縮排和段尾短行），看起來是排好版的稿子，不是空格
+  // - 右邊直框：天氣、日出日落（台北，用日期算）、農民曆（農曆日期、宜忌）、潮汐；中下框與右下框：小廣告與分類廣告（杯印壓在上面）
+  // - 內頁三則、頭版標題與內文仍然是 data.js 的【填】，這裡不代寫；業主填了字就照字排，剩下的才補字塊
+  const NP_ADS = ['代客整理書架，分類上架。', '收購舊打字機色帶，廠牌不拘。', '修理座鐘、收音機，到府估價。'];
+  const NP_YI = ['會友', '訂盟', '出行', '納財', '修造', '安床', '開市', '入學', '栽種', '掃舍', '裁衣', '沐浴', '祭祀'], NP_JI = ['動土', '遠行', '開倉', '伐木', '詞訟', '移徙', '針灸'];
+  const NP_WEEK = '日一二三四五六', NP_NUM = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  const npLunar = d => {   // 農曆：瀏覽器內建的農曆換算；拿不到就不印
+    try { const p = new Intl.DateTimeFormat('zh-TW-u-ca-chinese', { year: 'numeric', month: 'long', day: 'numeric' }).formatToParts(d), get = t => (p.find(x => x.type === t) || {}).value;
+      const n = parseInt(get('day'), 10), m = get('month'); if (!n || !m) return null;
+      const day = n <= 10 ? '初' + NP_NUM[n] : n < 20 ? '十' + NP_NUM[n - 10] : n === 20 ? '二十' : n < 30 ? '廿' + NP_NUM[n - 20] : '三十';
+      return { n, text: m + day, year: /^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/.test(get('yearName') || '') ? get('yearName') : '' }; } catch (e) { return null; } };
+  const npSun = d => {   // 台北的日出日落（分鐘）：照日期算太陽赤緯與均時差
+    const rad = Math.PI / 180, lat = 25.04 * rad, N = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5), q = 2 * Math.PI / 365 * (N - 1);
+    const eq = 229.18 * (.000075 + .001868 * Math.cos(q) - .032077 * Math.sin(q) - .014615 * Math.cos(2 * q) - .040849 * Math.sin(2 * q));
+    const dec = .006918 - .399912 * Math.cos(q) + .070257 * Math.sin(q) - .006758 * Math.cos(2 * q) + .000907 * Math.sin(2 * q) - .002697 * Math.cos(3 * q) + .00148 * Math.sin(3 * q);
+    const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat) * Math.cos(dec)) - Math.tan(lat) * Math.tan(dec)) / rad, noon = 720 - 4 * 121.56 - eq + 480;
+    return [noon - 4 * ha, noon + 4 * ha]; };
+  const npHM = m => { m = Math.round(((m % 1440) + 1440) % 1440); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+  // 印刷字塊：一格一個字，段首縮兩格、段尾短行、偶爾空一格當標點；種子固定，重畫不會變樣。y 是基線
+  const npGreek = (g, x, y0, y1, cw, seed, lh = 26, em = 15) => {
+    let s = seed >>> 0; const R = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const n = Math.max(2, Math.floor(cw / em)); let left = 4 + ((R() * 7) | 0), first = true; g.fillStyle = 'rgba(52,44,36,.27)';
+    for (let y = y0; y <= y1; y += lh) { const last = left <= 0, cnt = last ? Math.max(3, ((R() * (n - 3)) | 0) + 3) : n;
+      for (let i = first ? 2 : 0; i < cnt; i++) { const u = R(), v = R(); if (u < .035) continue; g.fillRect(x + i * em + 1, y - em * (.58 + v * .1), em - 2, em * (.58 + v * .1)); }
+      first = last; left = last ? 4 + ((R() * 7) | 0) : left - 1; } };
+  // 把一段文字依序排進幾個欄（[x, 寬, 起始基線, 最低基線]），回傳排到第幾欄、下一行的基線
+  const npFlow = (g, str, cols, lh) => {
+    let ci = 0, y = cols[0][2];
+    String(str || '').split('\n').forEach(par => { let rest = par;
+      while (rest && ci < cols.length) { const [x, cw, , y1] = cols[ci], ls = G.wrap(g, rest, cw), room = Math.max(0, Math.floor((y1 - y) / lh) + 1), take = ls.slice(0, room);
+        take.forEach((l, i) => g.fillText(l, x, y + i * lh)); y += take.length * lh; rest = ls.slice(room).join('');
+        if (rest) { ci++; if (ci < cols.length) y = cols[ci][2]; } } });
+    return [ci, y]; };
   const drawNews = () => {
-    const g = npC.getContext('2d'), w = 1024, h = 1360, im = G.IMG['np-page.webp'];
+    const g = npC.getContext('2d'), w = 1024, h = 1360, im = G.IMG['np-page.webp'], INK = '#231f1b', BODY = '#3a332c', RED = '#a3362c';
     g.clearRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h);
     const sx = im.width / w, sy = im.height / h, patch = (x, y, pw, ph) => { g.drawImage(im, 645 * sx, 300 * sy, 160 * sx, 300 * sy, x, y, pw, ph); };
     patch(30, 1034, 268, 296); patch(818, 1028, 188, 302);
-    g.strokeStyle = 'rgba(42,38,34,.55)'; g.lineWidth = 1.5; g.strokeRect(36, 1040, 256, 284);
-    // 報頭
-    g.fillStyle = '#2a2622'; g.textAlign = 'center'; g.font = `900 92px ${FONT.serif}`; g.fillText(NP.mast || '', w / 2, 150);
-    const d = new Date(); g.font = `20px ${FONT.serif}`; g.fillStyle = '#5a5047'; g.fillText(`${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`, w / 2, 222); g.textAlign = 'left';
-    // 頭版標題（白板插圖下面）與內文（中間兩欄）
+    const rule = (x0, x1, y, a = .5, lw = 1.5) => { g.strokeStyle = `rgba(42,38,34,${a})`; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); };
+    const box = (x, y, bw, bh, a = .55) => { g.strokeStyle = `rgba(42,38,34,${a})`; g.lineWidth = 1.5; g.strokeRect(x, y, bw, bh); };
+    box(36, 1040, 256, 284);
+    const d = new Date(), wx = npWx(), lun = npLunar(d), day = Math.floor(d.getTime() / 864e5), wk = '星期' + NP_WEEK[d.getDay()];
+    // 報頭與兩側報耳
+    g.fillStyle = INK; g.textAlign = 'center'; g.font = `900 92px ${FONT.serif}`; g.fillText(NP.mast || '', w / 2, 150);
+    box(44, 66, 244, 114); g.font = `900 46px ${FONT.serif}`; g.fillText(`${d.getMonth() + 1} 月 ${d.getDate()} 日`, 166, 116);
+    g.font = `700 23px ${FONT.serif}`; g.fillText(wk, 166, 147); g.font = `17px ${FONT.serif}`; g.fillStyle = BODY; g.fillText(lun ? '農曆' + lun.text : `${d.getFullYear()} 年`, 166, 171);
+    box(736, 66, 244, 114); g.fillStyle = RED; g.font = `700 18px ${FONT.serif}`; g.fillText('今日天氣', 858, 91);
+    g.fillStyle = INK; g.font = `900 46px ${FONT.serif}`; g.fillText(wx.label, 858, 138); g.font = `17px ${FONT.serif}`; g.fillStyle = BODY; g.fillText(wx.line, 858, 168);
+    // 報頭下的日期列：粗黑字
+    g.fillStyle = INK; g.font = `700 19px ${FONT.serif}`; g.fillText(`第 ${day - 16800} 號`, w / 2, 222);
+    g.textAlign = 'left'; g.fillText(`中華民國 ${d.getFullYear() - 1911} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日　${wk}`, 48, 222);
+    g.textAlign = 'right'; g.fillText('零售每份 10 元', 988, 222); g.textAlign = 'left';
+    // 頭版標題（白板插圖下面）；內文從標題下四欄依序排，排不滿的補印刷字塊
     const L = NP.lead || {};
-    g.fillStyle = '#2a2622'; g.font = `900 34px ${FONT.serif}`; text(g, L.title || '', 44, 702, 560, 40, { max: 2 });
-    g.font = `21px ${FONT.serif}`; g.fillStyle = '#3a332c';
-    const lines = G.wrap(g, L.body || '', 142); lines.slice(0, 34).forEach((l, i) => g.fillText(l, i < 17 ? 216 : 377, 800 + (i % 17) * 31));
-    fillerCol(g, 522, 790, 1320, 96);
-    // 右欄：內頁三則
-    (NP.items || []).slice(0, 3).forEach((it, i) => { const y0 = 280 + i * 255; g.fillStyle = '#2a2622'; g.font = `900 25px ${FONT.serif}`; let y = text(g, it.title || '', 642, y0, 162, 31, { max: 2 }); g.font = `18px ${FONT.serif}`; g.fillStyle = '#3a332c'; text(g, it.body || '', 642, y + 8, 162, 26, { max: 6 }); });
-    // 右邊直框：天氣欄
-    const wx = npWx(); g.fillStyle = '#a3362c'; g.font = `700 22px ${FONT.serif}`; g.fillText('天氣', 842, 292);
-    g.fillStyle = '#2a2622'; g.font = `900 64px ${FONT.serif}`; g.fillText(wx.label, 842, 380); g.font = `19px ${FONT.serif}`; g.fillStyle = '#3a332c'; text(g, wx.line, 842, 420, 142, 28, { max: 4 });
-    fillerCol(g, 842, 540, 1000, 140);
-    // 左欄：短訊（印刷字，只當版面）
-    fillerCol(g, 44, 778, 1022, 150);
+    g.fillStyle = INK; g.font = `900 34px ${FONT.serif}`; text(g, L.title || '', 44, 702, 560, 40, { max: 2 });
+    g.font = `21px ${FONT.serif}`; g.fillStyle = BODY;
+    const cols = [[44, 147, 800, 1016], [216, 142, 800, 1016], [377, 130, 800, 1312], [522, 98, 800, 1312]];
+    let [ci, fy] = npFlow(g, L.body || '', cols, 31);
+    cols.forEach((c, i) => { if (i < ci) return; const y0 = i === ci ? fy + (fy > c[2] ? 6 : 0) : c[2]; if (y0 <= c[3]) npGreek(g, c[0], y0, c[3], c[1], 7 + i * 131, 27, i === 3 ? 14 : 15); });
+    // 中欄：內頁三則（各佔一格，字排完補字塊，格與格之間一條細線）
+    (NP.items || []).slice(0, 3).forEach((it, i) => { const y0 = 280 + i * 257, y1 = y0 + 214;
+      g.fillStyle = INK; g.font = `900 25px ${FONT.serif}`; let y = text(g, it.title || '', 642, y0, 162, 31, { max: 2 });
+      g.font = `18px ${FONT.serif}`; g.fillStyle = BODY; y = text(g, it.body || '', 642, y + 8, 162, 26, { max: 6 });
+      if (y + 8 <= y1) npGreek(g, 642, y + 8, y1, 162, 301 + i * 57, 24, 14);
+      if (i < 2) rule(642, 806, y1 + 16, .4, 1); });
+    // 右邊直框：天氣、日出日落、農民曆、潮汐
+    { const X = 842, XR = 984, sun = npSun(d), seed = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate();
+      const pick = (arr, k, n) => { const out = []; for (let i = 0; out.length < n && i < 40; i++) { const v = arr[(k * 7 + i * (k % 5 + 3)) % arr.length]; if (!out.includes(v)) out.push(v); } return out; };
+      const head = (t, y) => { g.fillStyle = RED; g.font = `700 22px ${FONT.serif}`; g.fillText(t, X, y); };
+      const row = (a, b, y) => { g.fillStyle = BODY; g.font = `19px ${FONT.serif}`; g.fillText(a, X, y); g.fillStyle = INK; g.font = `700 20px ${FONT.serif}`; g.textAlign = 'right'; g.fillText(b, XR, y); g.textAlign = 'left'; };
+      head('天氣', 292); g.fillStyle = INK; g.font = `900 64px ${FONT.serif}`; g.fillText(wx.label, X, 372); g.font = `19px ${FONT.serif}`; g.fillStyle = BODY; text(g, wx.line, X, 410, 142, 28, { max: 2 });
+      rule(X, XR, 462, .45, 1); row('日出', npHM(sun[0]), 496); row('日落', npHM(sun[1]), 528);
+      const len = Math.round(sun[1] - sun[0]); row('晝長', `${Math.floor(len / 60)}時${len % 60}分`, 560);
+      rule(X, XR, 584, .45, 1); head('農民曆', 618);
+      g.fillStyle = INK; g.font = `900 27px ${FONT.serif}`; g.fillText(lun ? lun.text : `${d.getMonth() + 1} 月 ${d.getDate()} 日`, X, 658);
+      g.fillStyle = BODY; g.font = `18px ${FONT.serif}`; g.fillText((lun && lun.year ? lun.year + '年　' : '') + wk, X, 688);
+      const yj = (t, arr, y) => { g.fillStyle = INK; g.font = `900 24px ${FONT.serif}`; g.fillText(t, X, y); g.fillStyle = BODY; g.font = `19px ${FONT.serif}`; arr.forEach((v, i) => g.fillText(v, X + 40 + (i % 2) * 52, y + Math.floor(i / 2) * 28)); };
+      yj('宜', pick(NP_YI, seed, 4), 730); yj('忌', pick(NP_JI, seed + 3, 2), 800);
+      rule(X, XR, 826, .45, 1); head('潮汐', 860);
+      const hi = (((lun ? lun.n : d.getDate()) - 1) % 15) * 49 + 620, tides = [[hi, '滿潮'], [hi + 745, '滿潮'], [hi + 372, '乾潮'], [hi - 372, '乾潮'], [hi + 1117, '乾潮'], [hi - 745, '滿潮']].filter(t => t[0] >= 0 && t[0] < 1440).sort((a, b) => a[0] - b[0]).slice(0, 4);
+      tides.forEach((t, i) => row(t[1], npHM(t[0]), 894 + i * 30)); }
     // 左下：填字遊戲填了一半，有一格是「貘」
     { const X = 54, Y = 1062, CS = 30, ROWS = 8, COLS = 7, black = [[0, 3], [1, 1], [1, 5], [2, 3], [3, 0], [3, 6], [4, 2], [5, 4], [6, 1], [6, 5], [7, 3]], fillIn = { '0,0': '貘', '0,1': '睡', '2,0': '鐘', '4,4': '雨', '5,1': '燈' };
       g.strokeStyle = '#2a2622'; g.lineWidth = 1.5;
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const x = X + c * CS, y = Y + r * CS; if (black.some(([a, b]) => a === r && b === c)) { g.fillStyle = '#2a2622'; g.fillRect(x, y, CS, CS); } else g.strokeRect(x, y, CS, CS); const ch = fillIn[`${r},${c}`]; if (ch) { g.fillStyle = '#3b3128'; g.font = `22px ${FONT.hand}`; g.fillText(ch, x + 4, y + 23); } }
       g.fillStyle = '#5a5047'; g.font = `16px ${FONT.serif}`; g.fillText('填字', X, Y - 6); }   // 放格子上方（放右邊會超出框線 12px）
-    // 中下框：小廣告
-    g.fillStyle = '#2a2622'; g.font = `700 20px ${FONT.serif}`; g.fillText('小廣告', 656, 1094); g.font = `19px ${FONT.serif}`; text(g, NP.ad || '', 656, 1132, 134, 28, { max: 6 });
-    // 右下角：一圈杯印（對到馬克杯）
-    g.strokeStyle = 'rgba(120,70,30,.32)'; g.lineWidth = 7; g.beginPath(); g.arc(905, 1180, 62, .3, 6.0); g.stroke(); g.lineWidth = 2; g.strokeStyle = 'rgba(120,70,30,.2)'; g.beginPath(); g.arc(905, 1180, 70, 1.2, 4.4); g.stroke();
+    // 中下框：小廣告（data.js 那一則＋一則分類廣告）；右下框：分類廣告兩則
+    const ads = [NP.ad || ''].concat(Array.isArray(NP.ads) && NP.ads.length ? NP.ads : NP_ADS);
+    const adBlock = (x, y, aw, list, fs, lh) => { list.forEach((t, i) => { if (!t) return; if (i) { rule(x + aw * .3, x + aw * .7, y - lh * .55, .45, 1); y += lh * .35; } g.fillStyle = BODY; g.font = `${fs}px ${FONT.serif}`; y = text(g, t, x, y, aw, lh, { max: 4 }) + lh * .55; }); };
+    g.fillStyle = INK; g.font = `700 21px ${FONT.serif}`; g.fillText('小廣告', 656, 1094); rule(656, 790, 1104, .5, 1); adBlock(656, 1136, 134, ads.slice(0, 2), 19, 28);
+    box(828, 1042, 170, 276); g.fillStyle = INK; g.font = `700 21px ${FONT.serif}`; g.fillText('分類廣告', 842, 1076); rule(842, 984, 1086, .5, 1); adBlock(842, 1118, 142, ads.slice(2, 4), 19, 28);
+    // 右下角：一圈杯印（對到馬克杯），壓在分類廣告上
+    g.strokeStyle = 'rgba(120,70,30,.3)'; g.lineWidth = 7; g.beginPath(); g.arc(912, 1206, 62, .3, 6.0); g.stroke(); g.lineWidth = 2; g.strokeStyle = 'rgba(120,70,30,.2)'; g.beginPath(); g.arc(912, 1206, 70, 1.2, 4.4); g.stroke();
   };
   drawNews();
   // 對折的報紙：上半張以中線為軸

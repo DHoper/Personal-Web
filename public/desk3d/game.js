@@ -36,7 +36,7 @@
     return { list, bufs };
   });
   // 字型只下載用得到的字：房間裡所有內容（data.js、viewtext.js）＋介面固定字
-  const allText = JSON.stringify([OWNER.name, OWNER.nick, OWNER.phone(), CONTENT, typeof VIEWTEXT !== 'undefined' ? VIEWTEXT : null]).replace(/[\x00-\x7f]/g, '') + '展開' + '書桌日報天氣晴陰雨風夜頻道表搖擺慢藍調午後巴薩讀文字收起放回翻面拿起檢視離開起身坐下走近看複製已鍵盤滑鼠只用進入房間裡窗外設定操作回到書架矮櫃門邊閱讀角電話軟木板打字機筆電待辦完空格鉛筆寫著我不在想問什麼就打紙上答案先留好了午後雲量略增宜曬多入轉無濕氣重張易軟有出攜傘家讀雷尤烈遠行緩晨霧處可見近妨強閉壓';
+  const allText = JSON.stringify([OWNER.name, OWNER.nick, OWNER.phone(), CONTENT, typeof VIEWTEXT !== 'undefined' ? VIEWTEXT : null]).replace(/[\x00-\x7f]/g, '') + '展開' + '書桌日報天氣晴陰雨風夜頻道表搖擺慢藍調午後巴薩讀文字收起放回翻面拿起檢視離開起身坐下走近看複製已鍵盤滑鼠只用進入房間裡窗外設定操作回到書架矮櫃門邊閱讀角電話軟木板打字機筆電待辦完空格鉛筆寫著我不在想問什麼就打紙上答案先留好了午後雲量略增宜曬多入轉無濕氣重張易軟有出攜傘家讀雷尤烈遠行緩晨霧處可見近妨強閉壓、。一丁七三丑丙中乙九乾二五亥今代份伐估修倉價元八六分初動十卯友告售四國土填壬子學安客寅小己巳市帶年床庚府座廠廣廿徙忌戊戌拘掃整星時晝曆會月期未栽每民汐沐浴滿潮灸燈牌理甲申癸盟睡祀祭移種第納舊舍色華落號衣裁訂訟詞貘財購辛辰農造酉針鐘長零音類，冬臘正閏';
   const fontJobs = ['900 40px "Noto Serif TC"', '600 40px "Noto Serif TC"', '400 40px "Noto Serif TC"', '400 30px "LXGW WenKai TC"', '700 30px "LXGW WenKai TC"', '400 20px "Courier Prime"', '700 20px "Courier Prime"'];
   const fontsP = Promise.race([Promise.all(fontJobs.map(f => document.fonts.load(f, allText).then(() => { pFont += 1 / fontJobs.length; prog(); }))), new Promise(r => setTimeout(r, 9000))]).catch(() => { });
   await Promise.all([G.loadImages(imgs, p => { pImg = p; prog(); }), fontsP]);
