@@ -603,7 +603,7 @@ G.buildWorld = () => {
   const npTopB = new T.Mesh(new T.PlaneGeometry(npW, npH / 2), M(0xffffff, { map: npBack, roughness: .95 }));
   npTopB.rotation.x = Math.PI / 2; npTopB.position.set(0, -.0004, -npH / 4); npHinge.add(npTopB);
   W.np = { fold: 1, target: 1, hinge: npHinge };
-  W.anim.push(dt => { const f = W.np; f.fold += (f.target - f.fold) * Math.min(1, dt * 4); f.hinge.rotation.x = -f.fold * (Math.PI - .02); f.hinge.position.y = .0012 + f.fold * .002; });
+  W.anim.push(dt => { const f = W.np; f.fold += (f.target - f.fold) * Math.min(1, dt * 4); f.hinge.rotation.x = f.fold * (Math.PI - .02); f.hinge.position.y = .0012 + f.fold * .002; });   // 12-10 使用者：摺起來是往後摺、還穿模 → 上半張往上（拿著時朝自己）摺過來，不再穿過桌面和後面的東西
   reg(np, { id: 'newspaper', zone: 'desk', drawn: 1, name: '報紙', verb: '拿起', kind: 'inspect', inspect: { d: .5, s: 1, face: 1 },
     card: () => { const L = NP.lead || {}, wx = npWx(), NX = RS && RS.news(); return { t: NP.mast || '報紙', sub: '', body: (NX ? NX.html : `<p class="q">${esc(L.title)}</p>${ps(L.body)}` + (NP.items || []).map(it => `<p class="q">${esc(it.title)}</p>${ps(it.body)}`).join('')) + `<p class="tag">天氣　${esc(wx.label)}。${esc(wx.line)}</p><p class="tag">小廣告　${esc(NP.ad)}</p>` }; },
     onInspect() { W.np.target = 0; AU.play('paper', P(np)); }, onPut() { W.np.target = 1; }, alt: { label: '摺起來', key: 'F', run() { W.np.target = W.np.target ? 0 : 1; AU.play('paper', P(np)); } } });

@@ -84,8 +84,8 @@
   const RAD = .22;
   // 座位改成資料（2.5）：P.sit 存座位名稱；起身回到 rise、把那張椅子的碰撞框放回去
   const SEATS = {
-    desk: { pos: [0, -.92], eye: 1.13, yaw: 0, turn: 1.3, rise: [0, -.42], col: () => G.chairCol, say: 'sit', before() { W.chair.position.z = -.82; } },
-    armchair: { pos: [-1.45, .3], eye: 1.05, yaw: -.7, turn: 1.3, rise: [-.82, .3], col: () => W.armCol, say: 'sitArm', reach: .95 },
+    desk: { pos: [0, -.92], eye: 1.13, yaw: 0, turn: 1.3, down: 1.05, up: .9, rise: [0, -.42], col: () => G.chairCol, say: 'sit', before() { W.chair.position.z = -.82; } },
+    armchair: { pos: [-1.45, .3], eye: 1.05, yaw: -.7, turn: 1.3, down: .7, up: .9, rise: [-.82, .3], col: () => W.armCol, say: 'sitArm', reach: .95 },
   };
   let sitAt = 0;
   G.toggleSit = seat => {
@@ -164,7 +164,7 @@
     if (state === 'play' && (locked || (noLock && drag))) {
       const k = .0022 * SET.sens / (G.viewZoom ? G.viewZoom() : 1); P.yaw -= e.movementX * k; P.pitch -= e.movementY * k * (SET.invert ? -1 : 1);
       P.pitch = Math.max(-1.45, Math.min(1.35, P.pitch));
-      if (P.sit) { const st = SEATS[P.sit]; P.yaw = Math.max(st.yaw - st.turn, Math.min(st.yaw + st.turn, P.yaw)); }
+      if (P.sit) { const st = SEATS[P.sit]; P.yaw = Math.max(st.yaw - st.turn, Math.min(st.yaw + st.turn, P.yaw)); P.pitch = Math.max(-st.down, Math.min(st.up, P.pitch)); }   // 12-10 使用者：坐著還能轉到不該看到的角度（低頭看到椅子本身）→ 坐著時上下也設範圍
       if (drag) drag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
     }
     if (state === 'inspect' && drag && insp) {
@@ -301,7 +301,8 @@
       tch.drag = 1; clearTimeout(tch.lp); tch.lx = t.clientX; tch.ly = t.clientY; if (drag) drag.moved += 99; return;
     }
     const dx = t.clientX - tch.lx, dy = t.clientY - tch.ly; tch.lx = t.clientX; tch.ly = t.clientY;
-    const k = state === 'play' ? 2.2 : 1;
+    // 12-10 使用者：手機翻轉物品太容易轉、一甩就繞好幾圈 → 拿在手上時觸控轉動放慢（電腦版不受影響）
+    const k = state === 'play' ? 2.2 : state === 'inspect' ? .75 : 1;
     onMove({ clientX: t.clientX, clientY: t.clientY, movementX: dx * k, movementY: dy * k });
   }, { passive: false });
   cv.addEventListener('touchend', e => {
@@ -309,7 +310,11 @@
     clearTimeout(tch.lp); if (tch.long) { tch = null; drag = null; return; }
     const still = !tch.drag, tap = still && evT(e) - tch.t0 < LONG_MS, x = still ? tch.x0 : tch.lx, y = still ? tch.y0 : tch.ly;
     if (state === 'play') { drag = null; if (tap) tapAt(x, y); else if (still) longView(tch); }   // 按著不動超過長按時間才放開、計時器卻還沒輪到：照長按算，不會變成沒反應
-    else onUp({ clientX: x, clientY: y, button: 0, target: cv });
+    else {
+      // 放開後的慣性設上限：最多再滑約 15°，不會甩一下就一直轉
+      if (insp) { const V = 12; insp.vx = Math.max(-V, Math.min(V, insp.vx || 0)); insp.vy = Math.max(-V, Math.min(V, insp.vy || 0)); }
+      onUp({ clientX: x, clientY: y, button: 0, target: cv });
+    }
     tch = null;
   }, { passive: false });
   addEventListener('touchcancel', () => { if (tch) { clearTimeout(tch.lp); tch = null; drag = null; } });   // 來電、系統手勢打斷：這一下不算
@@ -504,9 +509,8 @@
       const pw = innerWidth > 700 && rd.el && rd.el.classList.contains('on') ? (rd.el.classList.contains('off') ? 34 : rd.el.offsetWidth) / innerWidth : 0;
       const ht = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, off = -Math.max(pw * ht * insp.zoom, innerWidth > 900 ? .13 : 0);
       const dist = Math.max(o.d || .5, fitDist(insp.fit || .3, 1.12, insp.fitH || 0) + (insp.depth || 0) / 2, (insp.fit || .3) / 2 / (ht * Math.max(.4, 1 - pw)) * 1.12 + (insp.depth || 0) / 2);
-      // 12-10 手機：文字面板從下面蓋住約一半畫面 → 拿在手上的東西移到上面露出來的那塊中間，距離也拉遠一點讓它放得下
-      const pf = innerWidth <= 700 && rd.el && rd.el.classList.contains('on') ? (rd.el.classList.contains('off') ? 0 : rd.el.offsetHeight * .8) / innerHeight : 0;
-      const dd = dist / Math.max(.5, 1 - pf), up = pf * dd * Math.tan(cam.fov * Math.PI / 360);
+      // 12-10 晚 使用者：「手機檢視物品都很容易被擠到上面，下方文字不該擠到物件空間，應該是上浮一層」→ 手機的文字面板只浮在上層，拿在手上的東西不再往上推、不再退遠
+      const dd = dist, up = 0;
       tmpV.set(off * dd, up, -dd * insp.zoom).applyQuaternion(cam.quaternion).add(cam.position);
       if (insp.ctr) insp.c.lerp(tmpV, k); else obj.position.lerp(tmpV, k);
       if (!drag && (Math.abs(insp.vx) + Math.abs(insp.vy)) > .3) { rotQ(insp.vx * dt * 60, insp.vy * dt * 60); const f = Math.pow(.8, dt * 60); insp.vx *= f; insp.vy *= f; }
@@ -1108,5 +1112,5 @@
   ui.enter.disabled = false; ui.enter.textContent = TOUCH ? '進入' : '鍵盤＋滑鼠';
   try { ((SET.mouse && !TOUCH && enterM) || ui.enter).focus({ preventScroll: true }); } catch (e) { }   // 上次選的那顆預設聚焦
   document.body.classList.add('ready');
-  window.__G = { P, W, setState, inspect, focus, get state() { return state; }, interact, putBack, leave, ask, setTime: G.setTime, setWeather: G.setWeather, envState: G.envState };
+  window.__G = { P, W, setState, inspect, focus, get state() { return state; }, get insp() { return insp; },interact, putBack, leave, ask, setTime: G.setTime, setWeather: G.setWeather, envState: G.envState };
 })().catch(e => { const el = document.getElementById('err'); el.textContent = '載入時出了問題：' + e.message; el.style.display = 'block'; console.error(e); });
