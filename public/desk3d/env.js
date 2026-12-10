@@ -293,6 +293,84 @@ float rainL(vec2 p, float t, float sp) {
       if (win) win.traverse(ob => { if (!ob.isMesh) return; for (const m of [].concat(ob.material)) if (m && m.isMeshStandardMaterial && m.transparent && m.opacity < .5 && !m.userData.keepEnv) { m.userData.keepEnv = true; m.userData.op0 = m.opacity; } });
     };
 
+    /* ---------- 窗外近景樹＋玻璃映出室內（12-10 使用者：「窗外能不能更寫實」；花草會話的原型 koros-3d/tools/win_patch.js 接進來） ----------
+       1. 近景樹：一片透明底的樹（a/out-tree.webp）立在窗外 7.6 公尺；遠景照片在 34 公尺，人走動時兩者位移不同 → 有深度。葉子跟著風晃，亮度跟著天色，起霧下雨時褪成灰白
+       2. 玻璃：從房間中央拍一張小的環境圖（128），玻璃上照角度映出室內（方盒修正，家具位置才對）；白天幾乎看不到，晚上窗外一黑就映出燈。另疊一層很淡的灰塵
+       環境圖只在光線變了才重拍（天色、太陽、三盞燈、窗簾），至少隔 0.6 秒，變完再補拍一張（燈是漸亮的）。低效模式（弱手機）不開玻璃反射、樹不晃 */
+    const TOUCH_W = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
+    const tU = { uT: { value: 0 }, uWind: { value: 1 }, uHaze: { value: 0 } }, TREE_W = 10.5, TREE_H = TREE_W * 1658 / 2048;
+    const treeM = new T.MeshBasicMaterial({ transparent: true, alphaTest: .06, fog: false, side: T.DoubleSide });
+    treeM.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, tU);
+      // 整片跟著風慢慢擺（越高、離樹幹越遠擺越多），葉子再加一層細碎的抖動
+      sh.vertexShader = 'uniform float uT; uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n float swH = smoothstep(.3, 1., uv.y), swX = abs(uv.x - .62);\n transformed.x += uWind * swH * (.5 + swX) * (.035 * sin(uT * .7 + uv.y * 3.) + .018 * sin(uT * 1.9 + uv.x * 9.));\n transformed.y += uWind * swH * swX * .02 * sin(uT * 1.3 + uv.x * 7.);');
+      sh.fragmentShader = 'uniform float uT; uniform float uWind; uniform float uHaze;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+        'vec2 swUv = vUv + uWind * smoothstep(.3, .6, vUv.y) * .0016 * vec2(sin(uT * 2.3 + vUv.y * 90. + vUv.x * 40.), sin(uT * 1.7 + vUv.x * 110.));\n vec4 texelColor = texture2D( map, swUv ); texelColor = mapTexelToLinear( texelColor ); texelColor.rgb = mix( texelColor.rgb * vec3( 1.06, 1., .8 ), vec3( .62, .64, .52 ), .03 ); texelColor.rgb = mix( texelColor.rgb, vec3( .78, .8, .82 ), uHaze ); diffuseColor *= texelColor;');
+    };
+    treeM.customProgramCacheKey = () => 'koros-win-tree';
+    const tree = new T.Mesh(new T.PlaneGeometry(TREE_W, TREE_H, 20, 16), treeM);
+    tree.position.set(-6.9, -4.4 + TREE_H / 2, -7.6); tree.rotation.y = .2; tree.scale.x = -1; tree.frustumCulled = false; tree.renderOrder = -5; tree.castShadow = tree.receiveShadow = false;
+    tree.visible = false; tree.userData.noEdge = 1; S.add(tree);   // 圖載好才出現；不畫進後製的描邊圖（不然整片長方形的邊會被描出來）
+    new T.ImageLoader().load('a/out-tree.webp', im => {
+      let src = im;
+      if (TOUCH_W || G.LOW) { try { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * im.height / im.width); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); src = c; } catch (e) { } }   // 手機：縮成一半（原圖 2048 寬，顯示記憶體約 18 MB）
+      const tx = new T.Texture(src); tx.encoding = T.sRGBEncoding; tx.anisotropy = Math.min(8, G.R.capabilities.getMaxAnisotropy()); tx.needsUpdate = true;
+      treeM.map = tx; treeM.needsUpdate = true; tree.visible = true;
+    }, undefined, () => { });   // 圖抓不到就沒有近景樹，其他照常
+    const refl = { on: false, sheets: [], sig: '', last: -9, dirty: 0, due: [2, 6, 12] };
+    const reflInit = () => {
+      refl.on = true;
+      refl.rt = new T.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+      refl.cc = new T.CubeCamera(.05, 12, refl.rt); refl.cc.position.set(0, 1.45, 0); S.add(refl.cc);
+      const dc = document.createElement('canvas'); dc.width = dc.height = 512; const g = dc.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512);
+      let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 260; i++) { const x = r() * 512, y = r() * 512, q = 20 + r() * 90, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(255,255,255,' + (.015 + r() * .035) + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, q * 2, q * 2); }
+      for (let i = 0; i < 1400; i++) { g.fillStyle = 'rgba(255,255,255,' + (.05 + r() * .12) + ')'; g.fillRect(r() * 512, r() * 512, 1, 1); }   // 細塵點
+      for (let i = 0; i < 9; i++) { const x = r() * 512, y = r() * 300; g.strokeStyle = 'rgba(255,255,255,' + (.02 + r() * .03) + ')'; g.lineWidth = 1 + r() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 12, y + 60 + r() * 160); g.stroke(); }   // 雨水乾掉的痕
+      const dust = new T.CanvasTexture(dc); dust.wrapS = dust.wrapT = T.RepeatWrapping;
+      refl.U = { uEnv: { value: refl.rt.texture }, uDustT: { value: dust }, uRefl: { value: 0 }, uDust: { value: 0 }, uBoxMin: { value: new T.Vector3(-W.RX, 0, -W.RZ) }, uBoxMax: { value: new T.Vector3(W.RX, 2.7, W.RZ) }, uProbe: { value: refl.cc.position.clone() } };
+      refl.M = new T.ShaderMaterial({ uniforms: refl.U, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+        vertexShader: 'varying vec3 vWp; varying vec3 vWn;\nvoid main() { vec4 wp = modelMatrix * vec4(position, 1.); vWp = wp.xyz; vWn = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }',
+        fragmentShader: [
+          'uniform samplerCube uEnv; uniform sampler2D uDustT; uniform float uRefl, uDust; uniform vec3 uBoxMin, uBoxMax, uProbe; varying vec3 vWp; varying vec3 vWn;',
+          'void main() {',
+          '  vec3 V = normalize(vWp - cameraPosition), N = normalize(vWn); if (dot(N, V) > 0.) N = -N;',
+          '  vec3 Rv = reflect(V, N);',
+          '  vec3 a = (uBoxMax - vWp) / Rv, b = (uBoxMin - vWp) / Rv, m = max(a, b); float d = min(min(m.x, m.y), m.z);',   // 房間是個方盒：把反射方向修成「打到牆上的那一點」
+          '  vec3 env = textureCube(uEnv, vWp + Rv * d - uProbe, 1.5).rgb;',
+          '  float c = clamp(dot(-V, N), 0., 1.), fres = .05 + .95 * pow(1. - c, 5.);',
+          '  float inside = step(0., -V.z);',   // 只有從室內往外看才有室內的反射
+          '  vec3 col = env * fres * uRefl * inside;',
+          '  col += texture2D(uDustT, vWp.xy * .9).r * uDust * vec3(1., .97, .92);',
+          '  gl_FragColor = vec4(col, 1.);',
+          '  #include <encodings_fragment>',
+          '}'].join('\n') });
+    };
+    // 窗戶模型可能比這裡晚載入：定時找還沒掛反射片的玻璃（材質名 win_glass），掛一片同形狀的加色片（跟著窗扇一起動）
+    const reflAttach = () => { S.traverse(ob => { if (ob.isMesh && ob.material && ob.material.name === 'win_glass' && !ob.userData.refl) { ob.userData.refl = 1; const m = new T.Mesh(ob.geometry, refl.M); m.renderOrder = 6; m.castShadow = m.receiveShadow = false; m.userData.noEdge = 1; ob.add(m); refl.sheets.push(m); refl.sig = ''; } }); };
+    const reflCapture = () => { const vis = refl.sheets.map(m => m.visible), tv = tree.visible; refl.sheets.forEach(m => { m.visible = false; }); tree.visible = false;
+      try { refl.cc.update(G.R, S); } catch (e) { console.warn('拍玻璃反射用的室內環境圖時出錯（不影響）', e); } refl.sheets.forEach((m, i) => { m.visible = vis[i]; }); tree.visible = tv; };
+    const treeCol = new T.Color(); let fxT = 0, reflChk = 0;
+    const winFx = (dt, t, day, fl) => {
+      fxT += dt; tU.uT.value = fxT; tU.uWind.value = G.LOW ? 0 : .6 + 1.6 * cur.wind; tU.uHaze.value = Math.min(.4, cur.haze * .4);   // 近的樹霧要比遠景少（原本 .8，雨天近景樹比後面的遠景還白）
+      const b = ((.045 + .955 * day) * (1 - .45 * cur.dark) * .82) * (1 + 2 * fl);
+      treeM.color.copy(treeCol.setRGB(b * (1 - .1 * cur.grey) * (.75 + .25 * day), b * (1 - .06 * cur.grey) * (.85 + .15 * day), b));
+      if (G.LOW) { if (refl.on) refl.sheets.forEach(m => { m.visible = false; }); return; }   // 低效模式：不開玻璃反射
+      if (!refl.on) reflInit();
+      if ((reflChk -= dt) <= 0) { reflChk = 1.5; reflAttach(); }
+      if (!refl.sheets.length) return;
+      refl.U.uRefl.value = .04 + .4 * (1 - day);   // 原本 1.7：晚上整片玻璃變霧白的鏡子、窗外的樹看不到；.85 還是蓋掉窗外 → .4，室內只淡淡映著   // 晚上窗外黑，室內的反射才顯出來（白天不要調高：場景不是高動態，一強整個窗外就發白）
+      refl.U.uDust.value = .016 * day * (1 - .6 * cur.grey) + .006;
+      const s2 = [day.toFixed(2), cur.dark.toFixed(2), cur.sun.toFixed(1), W.lamp.on, W.pendant.on, !!(W.floorLamp && W.floorLamp.on), W.curtains[0].open.toFixed(1)].join();
+      let shoot = false;
+      if (s2 !== refl.sig) { refl.sig = s2; refl.dirty = .8; if (fxT - refl.last > .6) shoot = true; }
+      else if (refl.dirty > 0 && (refl.dirty -= dt) <= 0) shoot = true;
+      if (refl.due.length && fxT > refl.due[0]) { refl.due.shift(); shoot = true; }   // 進來後補拍幾次：模型陸續載入
+      if (shoot) { refl.last = fxT; reflCapture(); }
+    };
+    G.winFx = { tree, refl, capture: () => { if (refl.on) reflCapture(); } };   // 測試、調整用
+
     const sunPos = new T.Vector3(), cA = new T.Color(), cB = new T.Color(), cMoon = new T.Color().setHSL(.6, .35, .72), cFlash = new T.Color(.8, .85, 1), cClr = new T.Color(), cTmp = new T.Color();
     const sunBase = 2.1, camP = G.cam.position, DAY_FLOOR = .6;
     return (dt, t) => {
@@ -375,6 +453,8 @@ float rainL(vec2 p, float t, float sp) {
         const sash = W.window.sash; sash.updateMatrixWorld(); dropLow.position.set(0, 1.305 + (sash.position.y - W.window.y0), -RZ - .022);
         const b = .12 + .88 * day + .12 * W.lamp.k * dark + fl; dropM.color.setRGB(b * .95, b, b * 1.04);
       }
+      // 窗外近景樹、玻璃反射
+      winFx(dt, t, day, fl);
       // 曝光與手電筒
       G.envDark = dark;
       G.R.toneMappingExposure = 1.0 + dark * .25 + .1 * cur.grey * day;   // 陰雨天眼睛會適應一點，不要全部暗掉

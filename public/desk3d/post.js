@@ -107,7 +107,7 @@
     S.traverse(o => {
       if (!o.visible) return;
       const m = o.material;
-      if (o.isSprite || o.isPoints || o.isLine || (m && !Array.isArray(m) && m.transparent && m.opacity < .6)) skip.push(o);
+      if (o.isSprite || o.isPoints || o.isLine || o.userData.noEdge || (m && !Array.isArray(m) && m.transparent && m.opacity < .6)) skip.push(o);   // noEdge：窗外的樹片、玻璃反射片（env.js）
     });
   }
 
