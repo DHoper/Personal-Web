@@ -278,7 +278,8 @@
   const longView = me => { const r = pickFinger(me.x0, me.y0); if (r) { me.long = 1; picked = null; ui.prompt.classList.remove('on'); openView(r); } };
   cv.addEventListener('touchstart', e => {
     e.preventDefault();
-    if (e.touches.length === 2) { if (tch) { tch.pinch = tdist(e.touches); tch.drag = 1; clearTimeout(tch.lp); } return; }
+    // 12-10 使用者：「雙手指縮放時很容易讓物品旋轉或換視角」→ 第二指一落下就進入縮放：停掉轉動慣性，之後到全部手指離開前都不當拖曳
+    if (e.touches.length === 2) { if (tch) { tch.pinch = tdist(e.touches); tch.pinched = 1; tch.drag = 1; clearTimeout(tch.lp); if (insp) insp.vx = insp.vy = 0; } return; }
     const t = e.touches[0]; tch = { x0: t.clientX, y0: t.clientY, lx: t.clientX, ly: t.clientY, t0: evT(e), drag: 0 };
     // 長按 450ms：直接檢視指著的東西（熟手用）
     if (state === 'play') {
@@ -295,6 +296,7 @@
   cv.addEventListener('touchmove', e => {
     e.preventDefault(); if (!tch) return;
     if (e.touches.length === 2) { const d = tdist(e.touches); if (tch.pinch) zoomBy((tch.pinch / d - 1) * .9); tch.pinch = d; tch.drag = 1; clearTimeout(tch.lp); return; }
+    if (tch.pinched) return;   // 縮放後先放開一指：剩下那指不轉東西、不轉視角（原本會從舊位置算位移，畫面一跳）
     const t = e.touches[0];
     if (!tch.drag) {
       if (Math.hypot(t.clientX - tch.x0, t.clientY - tch.y0) < TAP_SLOP) return;
@@ -308,6 +310,8 @@
   cv.addEventListener('touchend', e => {
     e.preventDefault(); if (!tch || e.touches.length) return;
     clearTimeout(tch.lp); if (tch.long) { tch = null; drag = null; return; }
+    // 縮放結束：不算點擊（原本可能被當成點空白處、把手上的東西放回去），也不留慣性
+    if (tch.pinched) { if (state === 'inspect' && insp && drag && drag.page && drag.page.started) { insp.def.pages.dragEnd(); pagerSync(insp.def); } if (insp) insp.vx = insp.vy = 0; tch = null; drag = null; return; }
     const still = !tch.drag, tap = still && evT(e) - tch.t0 < LONG_MS, x = still ? tch.x0 : tch.lx, y = still ? tch.y0 : tch.ly;
     if (state === 'play') { drag = null; if (tap) tapAt(x, y); else if (still) longView(tch); }   // 按著不動超過長按時間才放開、計時器卻還沒輪到：照長按算，不會變成沒反應
     else {

@@ -25,9 +25,12 @@
     S.userData.key = key;
     const floor = new T.Mesh(new T.CircleGeometry(1, 64), new T.ShadowMaterial({ opacity: .28 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.visible = false; S.add(floor); S.userData.floor = floor;   // 12-09 使用者：不要背景隔開 → 透明疊在房間上，不畫地面影子圓盤
     pivot = new T.Group(); S.add(pivot);
-    cv.addEventListener('pointerdown', e => { dragging = true; px = e.clientX; py = e.clientY; vyaw = 0; idle = 0; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener('pointermove', e => { if (!dragging) return; const dx = e.clientX - px, dy = e.clientY - py; px = e.clientX; py = e.clientY; yaw = lim(yaw - dx * .008); pitch = Math.max(-.2, Math.min(1.35, pitch + dy * .006)); vyaw = -dx * .008; });
-    cv.addEventListener('pointerup', () => { dragging = false; });
+    // 12-10 使用者：「雙手指縮放時很容易讓物品旋轉」→ 兩指各自發 pointermove、互相搶 px/py 變成大幅轉動；第二指落下就只縮放，全部手指離開前不轉
+    const pts = new Set(); let multi = 0, dragId = -1;
+    cv.addEventListener('pointerdown', e => { pts.add(e.pointerId); vyaw = 0; idle = 0; if (pts.size > 1) { multi = 1; dragging = false; return; } if (multi) return; dragging = true; dragId = e.pointerId; px = e.clientX; py = e.clientY; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => { if (!dragging || multi || e.pointerId !== dragId) return; const dx = e.clientX - px, dy = e.clientY - py; px = e.clientX; py = e.clientY; yaw = lim(yaw - dx * .008); pitch = Math.max(-.2, Math.min(1.35, pitch + dy * .006)); vyaw = -dx * .008; });
+    const ptUp = e => { pts.delete(e.pointerId); dragging = false; if (!pts.size) multi = 0; else vyaw = 0; };
+    cv.addEventListener('pointerup', ptUp); cv.addEventListener('pointercancel', ptUp);
     cv.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(.45, Math.min(2.6, dist * (1 + e.deltaY * .0012))); idle = 0; }, { passive: false });
     let pinch = 0; cv.addEventListener('touchmove', e => { if (e.touches.length === 2) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); if (pinch) dist = Math.max(.45, Math.min(2.6, dist * pinch / d)); pinch = d; } }, { passive: true });
     cv.addEventListener('touchend', () => { pinch = 0; });
