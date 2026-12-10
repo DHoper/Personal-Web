@@ -395,7 +395,8 @@ G.buildWorld = () => {
     for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), t = (pa.getY(i) + .1375) / .275; pa.setZ(i, -.038 * t * t + .0035 * (x / .105) ** 2 * t); }
     pg.computeVertexNormals(); paper.geometry.dispose(); paper.geometry = pg; }
   W.tw = { root: tw, carriage, paper, spaceBar, x0: 0 };
-  G.node(tw, 'typewriter', n => { if (n.Carriage) { W.tw.carriage = n.Carriage; W.tw.x0 = n.Carriage.position.x; } if (n.Paper) { n.Paper.material = paper.material; W.tw.paper = n.Paper; } else { tw.attach(paper); paper.visible = true; W.tw.paper = paper; } if (n.Keys) W.twKeys = n.Keys.children.slice(); });
+  // 12-10 晚：typewriter.glb 照真打字機重切（滑架＝滾筒＋旋鈕＋換行拉桿＋紙架；機身補後上蓋＋滑軌、滑架補車架底板、滾筒補實心膠輥），滑架移 0～9cm 不露洞 → 恢復移動
+  G.node(tw, 'typewriter', n => { if (n.Carriage) { W.tw.carriage = n.Carriage; W.tw.x0 = n.Carriage.position.x; W.tw.carriageOk = true; } if (n.Paper) { n.Paper.material = paper.material; W.tw.paper = n.Paper; } else { tw.attach(paper); paper.visible = true; W.tw.paper = paper; } if (n.Keys) W.twKeys = n.Keys.children.slice(); });
   // 12-09 使用者：紙上文字分布很怪（粗大字擠在上緣、下面一大片空白）→ 照真的打字機排：打字機字體、一般字級、
   // 最新的一行停在滾筒正上方，打得越多整張往上捲（上面超出紙就被捲走看不到）；墨色每行略有深淺
   const PW = 768, PH = 1000, LMARG = 70, TW = 628, LH = 52, PLATEN = PH - 64;
