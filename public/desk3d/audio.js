@@ -169,7 +169,9 @@ const AU = (() => {
   /* ---------- 收音機：放老唱片（songs.js 的 SONGS，五首 1916～1925 有人聲的公有領域錄音） ----------
      12-10 使用者：「我記得不是有推一版有人聲的歌曲嗎」→ 原本即時合成的爵士換成 2D 書桌版那批真錄音＋逐句中譯歌詞字幕
      聲音走 <audio> → MediaElementSource → 收音機濾波 → 3D 定位（聲音從收音機出來）；檔案按下去才載，不拖慢進場 */
-  const SL = typeof SONGS !== 'undefined' ? SONGS : [];
+  // 12-10 晚 使用者：「第一首歌預設是斯瓦尼」→ 打開收音機先放 Swanee，其餘照 songs.js 原本的順序接在後面（songs.js 跟 2D 版共用，不動它）
+  const SL0 = typeof SONGS !== 'undefined' ? SONGS : [], SW = SL0.findIndex(s => /^Swanee$/i.test(s.t));
+  const SL = SW > 0 ? [SL0[SW], ...SL0.slice(0, SW), ...SL0.slice(SW + 1)] : SL0;
   const STATIONS = SL.map(s => ({ name: `${s.zh}　${s.a}（${s.y}）`, song: s }));
   let rBus = null, rStation = -1, rEl = null, lyrEl = null, lyrK = -2;
   function radioChain() {
