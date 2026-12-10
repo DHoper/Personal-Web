@@ -222,6 +222,6 @@ const G = {};
   G.cols = [];
   G.col = (x1, z1, x2, z2) => G.cols.push([Math.min(x1, x2), Math.min(z1, z2), Math.max(x1, x2), Math.max(z1, z2)]);
 
-  G.toast = (msg, ms = 2600) => { const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(G.toast.t); G.toast.t = setTimeout(() => el.classList.remove('on'), ms); };
+  G.toast = (msg, ms = 2600, sub) => { const el = document.getElementById('toast'); el.textContent = msg; el.classList.toggle('song', !!sub); if (sub) { const s = document.createElement('small'); s.textContent = sub; el.appendChild(s); } el.classList.add('on'); clearTimeout(G.toast.t); G.toast.t = setTimeout(() => el.classList.remove('on'), ms); };
   G.wp = o => o.getWorldPosition(new T.Vector3()).toArray();
 })();

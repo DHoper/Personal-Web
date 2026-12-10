@@ -14,11 +14,11 @@
 
   /* ---------- 載入 ---------- */
   // 12-09 載入優化：拿掉程式已經沒在用的圖（舊 2D 書封／書頁 bk-*、nb-*、pf-*，舊軟木板 cork-board，ui-indexcard，herbarium-2）
-  const imgs = ['np-page.webp', 'specimen-board.webp', 'specimen-atlas.webp', 'specimen-height.webp', 'frame-wood.webp', 'frame-wood-n.webp', 'book-cloth.webp', 'book-cloth-n.webp', 'book-leather.webp', 'book-leather-n.webp', 'book-buckram.webp', 'book-buckram-n.webp', 'book-linen.webp', 'book-linen-n.webp', 'book-rib.webp', 'book-rib-n.webp', 'book-board.webp', 'book-board-n.webp', 'book-calf.webp', 'book-calf-n.webp', 'book-morocco.webp', 'book-morocco-n.webp', 'book-aged.webp', 'book-aged-n.webp', 'book-pages.webp', 'book-pages-n.webp','postcard-front.webp', 'postcard-back.webp', 'fr-back.webp', 'stamp-album.webp', 'cork-real.webp', 'rug.webp', 'rug-n.webp', 'paper.webp', 'art-landscape.webp', 'art-aristotle.webp', 'art-melencolia.webp', 'art-formosa-bellin.webp', 'herbarium-3.webp', 'specimen-insects.webp', 'stamp-tapir.webp', 'ui-pinnote.webp', 'ui-sticky.webp', 'fx-zzz.webp', 'fx-steam.webp', 'out-day.webp', 'out-night.webp', 'view-day.webp', 'view-night.webp'];
+  const imgs = ['np-page.webp', 'specimen-board.webp', 'specimen-atlas.webp', 'specimen-height.webp', 'frame-wood.webp', 'frame-wood-n.webp', 'book-cloth.webp', 'book-cloth-n.webp', 'book-leather.webp', 'book-leather-n.webp', 'book-buckram.webp', 'book-buckram-n.webp', 'book-linen.webp', 'book-linen-n.webp', 'book-rib.webp', 'book-rib-n.webp', 'book-board.webp', 'book-board-n.webp', 'book-calf.webp', 'book-calf-n.webp', 'book-morocco.webp', 'book-morocco-n.webp', 'book-aged.webp', 'book-aged-n.webp', 'book-pages.webp', 'book-pages-n.webp','postcard-front.webp', 'postcard-back.webp', 'fr-back.webp', 'stamp-album.webp', 'cork-real.webp', 'rug.webp', 'rug-n.webp', 'paper.webp', 'art-landscape.webp', 'art-babel.webp', 'art-melencolia.webp', 'art-formosa-bellin.webp', 'herbarium-3.webp', 'specimen-insects.webp', 'stamp-tapir.webp', 'ui-pinnote.webp', 'ui-sticky.webp', 'fx-zzz.webp', 'fx-steam.webp', 'out-day.webp', 'out-night.webp', 'view-day.webp', 'view-night.webp'];
   for (let i = 0; i < 41; i++) imgs.push(`sp/${String(i).padStart(2, '0')}.webp`);
-  // 12-09：個人照片、作品截圖已拿掉；業主在 data.js 填了檔名（相框照片、小冊截圖、筆電截圖）才載入
+  // 12-09：個人照片、作品截圖已拿掉；業主在 data.js 填了檔名才載入。12-10：作品截圖與個人網站截圖的檔名問 resume.js（RESUME.preload）
   { const fill = s => typeof s === 'string' && /\.(webp|png|jpe?g)$/i.test(s) && !/^【/.test(s);
-    [CONTENT.frame && CONTENT.frame.photo, CONTENT.laptop && CONTENT.laptop.shot, ...(CONTENT.works || []).map(w => w.shot)].forEach(s => { if (fill(s) && !imgs.includes(s)) imgs.push(s); }); }
+    [CONTENT.frame && CONTENT.frame.photo, ...(typeof RESUME !== 'undefined' ? RESUME.preload() : [])].forEach(s => { if (fill(s) && !imgs.includes(s)) imgs.push(s); }); }
   // 進度條：圖片＋字型 30%，模型 70%（下載 56%＋擺上 14%）。模型佔總量九成，所以給它大部分
   const MP = { n: 0, got: 0, put: 0 };
   let pImg = 0, pFont = 0; const prog = () => { const m = MP.n ? (MP.got * .8 + MP.put * .2) / MP.n : 0; ui.bar.style.width = ((pImg * .7 + pFont * .3) * 30 + m * 70).toFixed(1) + '%'; };
@@ -177,19 +177,21 @@
         else if (pd.blocked) spin(e.movementX, e.movementY);
       } else spin(e.movementX, e.movementY);
     }
-    mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    aim(e.clientX, e.clientY);
   }
   document.addEventListener('mousemove', onMove);
   const mouse = new T.Vector2();
+  // 12-10 手機點擊不準：螢幕座標 → 畫布上的標準化座標，用畫布實際的位置和大小算。原本除以 innerWidth／innerHeight，手機網址列收合、轉向那一下畫布和視窗高度不一致時會整個偏掉
+  const aim = (x, y) => { const r = cv.getBoundingClientRect(), w = r.width || innerWidth, h = r.height || innerHeight; return mouse.set((x - r.left) / w * 2 - 1, -((y - r.top) / h) * 2 + 1); };
   function onDown(e) {
     if (e.button === 2) return;
     drag = { moved: 0 };
     if (insp) insp.vx = insp.vy = 0;
     // 12-10 使用者：「手機版根本無法翻頁」→ 觸控沒有 mousemove，點一下時 mouse 還停在上一次的位置，放開時射線打不到書就當成點空白、把書放回去。按下時一律更新
-    mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    aim(e.clientX, e.clientY);
     if (state === 'play' && !locked && !noLock) { lock(); drag = null; return; }
     if (state === 'inspect' && insp && insp.def.book && insp.def.pages.isOpen() && readable(insp.obj)) {
-      mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      aim(e.clientX, e.clientY);
       ray.setFromCamera(mouse, cam); ray.far = 10; const hit = ray.intersectObjects(G.hitList, false)[0];
       if (hit && hit.object.userData.root === insp.obj) { const side = insp.obj.worldToLocal(hit.point.clone()).x >= 0 ? 1 : -1; drag.page = { side, x0: e.clientX, y0: e.clientY, pw: pagePx(insp.obj), dir: pageDir(insp.obj), started: false }; }
     }
@@ -223,10 +225,35 @@
   const floorPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
   // 觸控：第一下只選取（名稱旁浮出兩顆鈕），再點同一件或按鈕才執行（2.9）；只用滑鼠：直接互動
   let picked = null;
+  /* 12-10 使用者：「手機的點擊好像有點怪，常常判定不如預期，想點 a 點到 b 或點不到」
+     量出來的原因之一：手指落點有十幾像素的誤差，可是馬克杯、印章、桌上的卡片在手機上只有十幾像素大，差一點就點到底下的書桌、書架或地板。
+     → 手指專用：落點正好在某件東西上就是它，不改判。只有落點是空白、地板，或是大件家具（書桌、書架、小圓桌…螢幕上兩邊都超過 FAT_BIG 像素）時，
+       才看落點周圍一圈（半徑 FAT_R 像素，約一個指腹）有沒有「很小、很難點中」的東西（螢幕上長邊不到 FAT_TINY 像素），有就算點它。
+       第一輪試過「旁邊有小東西就讓給它」，結果點檯燈中央會被旁邊的資料夾搶走、點桌面會跳去抽屜，所以收斂成這樣。滑鼠（direct）不經過這段，照舊一像素不差 */
+  const FAT_R = [12, 21], FAT_TINY = 60, FAT_BIG = 90, _bx = new T.Box3(), _bv = new T.Vector3();
+  const pickAt = (x, y) => { aim(x, y); ray.setFromCamera(mouse, cam); const far = reach() + 1.1; ray.far = far; return rootOf(ray.intersectObjects(nearHits(far), false), true); };
+  // 這件東西在螢幕上占多大（外框八個角投影後的寬高；像素）。回傳 [短邊, 長邊]
+  const _big = [1e9, 1e9];
+  function screenSize(root) {
+    _bx.copy(visBox(root)); if (_bx.isEmpty()) return _big;
+    const r = cv.getBoundingClientRect(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < 8; i++) { _bv.set(i & 1 ? _bx.max.x : _bx.min.x, i & 2 ? _bx.max.y : _bx.min.y, i & 4 ? _bx.max.z : _bx.min.z).project(cam); if (_bv.z > 1) return _big; x0 = Math.min(x0, _bv.x); x1 = Math.max(x1, _bv.x); y0 = Math.min(y0, _bv.y); y1 = Math.max(y1, _bv.y); }
+    const w = (x1 - x0) * r.width / 2, h = (y1 - y0) * r.height / 2; return [Math.min(w, h), Math.max(w, h)];
+  }
+  function pickFinger(x, y) {
+    const exact = pickAt(x, y);
+    if (exact && screenSize(exact)[0] < FAT_BIG) return exact;
+    const seen = new Map();   // 周圍的東西 → [最近的那一圈, 被幾個取樣點碰到]
+    FAT_R.forEach((rad, ring) => { for (let i = 0; i < 8; i++) { const a = (i + ring * .5) * Math.PI / 4, r = pickAt(x + Math.cos(a) * rad, y + Math.sin(a) * rad); if (!r || r === exact) continue; const e = seen.get(r); if (e) e[1]++; else seen.set(r, [ring, 1]); } });
+    let best = null, bk = null;
+    seen.forEach((e, r) => { if (screenSize(r)[1] >= FAT_TINY) return; if (!best || e[0] < bk[0] || (e[0] === bk[0] && e[1] > bk[1])) { best = r; bk = e; } });
+    if (!best) pickAt(x, y);   // 射線擺回落點（底下點地板走路要用）
+    return best || exact;
+  }
   function tapAt(x, y, direct) {
-    mouse.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
-    ray.setFromCamera(mouse, cam); ray.far = reach() + 1.1;
-    const root = rootOf(ray.intersectObjects(G.hitList, false), true);
+    const root = direct ? pickAt(x, y) : pickFinger(x, y);
+    if (!direct && root) pickAt(x, y);
+    G.lastTap = { x, y, id: root ? root.userData.def.id || root.userData.def.name : null, n: (G.lastTap ? G.lastTap.n : 0) + 1 };   // 自動測試用：這一下點到誰
     if (root && (direct || root === picked) && root.userData.def.kind !== 'view') { hover = root; picked = null; ui.prompt.classList.remove('on'); interact(); return; }
     if (root) { picked = hover = root; showPrompt(root, x, y); return; }
     picked = null; ui.prompt.classList.remove('on');
@@ -237,32 +264,55 @@
     walkRing.position.set(P.target.x, .015, P.target.z); walkRing.material.opacity = .9; walkRing.scale.setScalar(.6);
   }
   G.tapAt = tapAt;   // 自動測試用（tools/cdp_mobile.mjs）：跟手指點同一條路
+  G.tapReset = () => { picked = null; ui.prompt.classList.remove('on'); P.target = null; };   // 自動測試用：清掉選取和走路目標
   G.testInspect = id => { const r = G.items.find(o => o.userData.def && o.userData.def.id === id); if (r) inspect(r); };   // 自動測試用：直接拿起某件
   const tdist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  /* 12-10 手機點擊不準（同上），觸控這一段量出來的原因和改法：
+     ・手指按下去一定會滑個幾像素。原本每滑 1 像素鏡頭就跟著轉（放大 2.2 倍），放開時又拿「最後的位置」去判定 → 準星早就不在原本按的東西上；
+       滑動量是每一小步的橫＋直累加，12 就不算點擊，手指抖幾下就超過 → 完全沒反應。
+       → 離按下的那一點不到 TAP_SLOP 像素都當成沒動：鏡頭不轉、手上的東西不轉，放開時用「按下的位置」判定；超過才算拖曳，從那一點開始算（不會跳一下）
+     ・點擊／長按的時間原本在處理事件當下才看錶（performance.now），畫面一卡（傳貼圖、低階手機）事件晚處理，輕點一下就被算成長按、跳出檢視，或是被當成按太久而沒反應。
+       → 改用事件本身帶的時間（手指真正按下、放開的時刻）；長按的計時器如果是被卡住才晚到，先讓排在後面的「放開」處理完再決定 */
+  const TAP_SLOP = 10, LONG_MS = 450;
+  const evT = e => { const n = performance.now(), t = e.timeStamp; return t > 0 && Math.abs(n - t) < 5000 ? t : n; };   // 舊瀏覽器的 timeStamp 不是同一個起點時退回現在的時間
+  const longView = me => { const r = pickFinger(me.x0, me.y0); if (r) { me.long = 1; picked = null; ui.prompt.classList.remove('on'); openView(r); } };
   cv.addEventListener('touchstart', e => {
     e.preventDefault();
-    if (e.touches.length === 2) { if (tch) tch.pinch = tdist(e.touches); return; }
-    const t = e.touches[0]; tch = { x0: t.clientX, y0: t.clientY, lx: t.clientX, ly: t.clientY, t0: performance.now(), moved: 0 };
+    if (e.touches.length === 2) { if (tch) { tch.pinch = tdist(e.touches); tch.drag = 1; clearTimeout(tch.lp); } return; }
+    const t = e.touches[0]; tch = { x0: t.clientX, y0: t.clientY, lx: t.clientX, ly: t.clientY, t0: evT(e), drag: 0 };
     // 長按 450ms：直接檢視指著的東西（熟手用）
-    if (state === 'play') { const tx = t.clientX, ty = t.clientY, me = tch; me.lp = setTimeout(() => { if (tch !== me || me.moved > 12) return; mouse.set(tx / innerWidth * 2 - 1, -(ty / innerHeight) * 2 + 1); ray.setFromCamera(mouse, cam); ray.far = reach() + 1.1; const r = rootOf(ray.intersectObjects(G.hitList, false), true); if (r) { me.long = 1; picked = null; ui.prompt.classList.remove('on'); openView(r); } }, 450); }
+    if (state === 'play') {
+      const me = tch, due = me.t0 + LONG_MS;
+      const fire = again => {
+        if (tch !== me || me.drag) return;
+        if (!again && performance.now() - due > 60) { me.lp = setTimeout(() => fire(1), 30); return; }   // 計時器晚到＝主執行緒剛被卡住，「放開」可能還排在後面
+        longView(me);
+      };
+      me.lp = setTimeout(fire, Math.max(0, due - performance.now()));
+    }
     onDown({ clientX: t.clientX, clientY: t.clientY, button: 0 });
   }, { passive: false });
   cv.addEventListener('touchmove', e => {
     e.preventDefault(); if (!tch) return;
-    if (e.touches.length === 2) { const d = tdist(e.touches); if (tch.pinch) zoomBy((tch.pinch / d - 1) * .9); tch.pinch = d; tch.moved = 99; return; }
-    const t = e.touches[0], dx = t.clientX - tch.lx, dy = t.clientY - tch.ly; tch.lx = t.clientX; tch.ly = t.clientY;
-    tch.moved += Math.abs(dx) + Math.abs(dy);
+    if (e.touches.length === 2) { const d = tdist(e.touches); if (tch.pinch) zoomBy((tch.pinch / d - 1) * .9); tch.pinch = d; tch.drag = 1; clearTimeout(tch.lp); return; }
+    const t = e.touches[0];
+    if (!tch.drag) {
+      if (Math.hypot(t.clientX - tch.x0, t.clientY - tch.y0) < TAP_SLOP) return;
+      tch.drag = 1; clearTimeout(tch.lp); tch.lx = t.clientX; tch.ly = t.clientY; if (drag) drag.moved += 99; return;
+    }
+    const dx = t.clientX - tch.lx, dy = t.clientY - tch.ly; tch.lx = t.clientX; tch.ly = t.clientY;
     const k = state === 'play' ? 2.2 : 1;
     onMove({ clientX: t.clientX, clientY: t.clientY, movementX: dx * k, movementY: dy * k });
   }, { passive: false });
   cv.addEventListener('touchend', e => {
     e.preventDefault(); if (!tch || e.touches.length) return;
     clearTimeout(tch.lp); if (tch.long) { tch = null; drag = null; return; }
-    const tap = tch.moved < 12 && performance.now() - tch.t0 < 450, x = tch.lx, y = tch.ly;
-    if (state === 'play') { drag = null; if (tap) tapAt(x, y); }
+    const still = !tch.drag, tap = still && evT(e) - tch.t0 < LONG_MS, x = still ? tch.x0 : tch.lx, y = still ? tch.y0 : tch.ly;
+    if (state === 'play') { drag = null; if (tap) tapAt(x, y); else if (still) longView(tch); }   // 按著不動超過長按時間才放開、計時器卻還沒輪到：照長按算，不會變成沒反應
     else onUp({ clientX: x, clientY: y, button: 0, target: cv });
     tch = null;
   }, { passive: false });
+  addEventListener('touchcancel', () => { if (tch) { clearTimeout(tch.lp); tch = null; drag = null; } });   // 來電、系統手勢打斷：這一下不算
   $('mExit').addEventListener('click', () => { AU.play('ui'); if (state === 'view') { G.viewClose && G.viewClose(); return; } if (state === 'inspect') putBack(false); else leave(false); });
   $('mMenu').addEventListener('click', () => { AU.play('ui'); setState('pause'); });
   cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -445,7 +495,10 @@
     const k = 1 - Math.pow(.0005, dt);
     if (insp) {
       const o = insp.def.inspect || {}, obj = insp.obj;
-      const off = innerWidth > 900 ? -.13 : 0, dist = Math.max(o.d || .5, fitDist(insp.fit || .3, 1.12, insp.fitH || 0) + (insp.depth || 0) / 2);
+      // 12-10 桌機：閱讀欄開著時蓋住右邊一塊 → 拿在手上的東西移到左邊露出來那塊的正中間，寬度不夠就退遠一點，整個看得到（收起時右邊還留一條 34px）
+      const pw = innerWidth > 700 && rd.el && rd.el.classList.contains('on') ? (rd.el.classList.contains('off') ? 34 : rd.el.offsetWidth) / innerWidth : 0;
+      const ht = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, off = -Math.max(pw * ht * insp.zoom, innerWidth > 900 ? .13 : 0);
+      const dist = Math.max(o.d || .5, fitDist(insp.fit || .3, 1.12, insp.fitH || 0) + (insp.depth || 0) / 2, (insp.fit || .3) / 2 / (ht * Math.max(.4, 1 - pw)) * 1.12 + (insp.depth || 0) / 2);
       // 12-10 手機：文字面板從下面蓋住約一半畫面 → 拿在手上的東西移到上面露出來的那塊中間，距離也拉遠一點讓它放得下
       const pf = innerWidth <= 700 && rd.el && rd.el.classList.contains('on') ? (rd.el.classList.contains('off') ? 0 : rd.el.offsetHeight * .8) / innerHeight : 0;
       const dd = dist / Math.max(.5, 1 - pf), up = pf * dd * Math.tan(cam.fov * Math.PI / 360);
@@ -558,7 +611,7 @@
   // 12-10 使用者（手機截圖）：「這 UI 小卡拿掉，超醜」→ 手機上文字不自動出來，按「文字」才在畫面下方疊一層暗色字幕（跟檢視的說明同一種樣子），再按一次收掉
   const readOff = () => TOUCH ? !rd.touchOn : !!SET.readOff;
   function readLabel() { const b = rd.el && rd.el.querySelector('.rtog'); if (b) b.textContent = readOff() ? (TOUCH ? '▴ 展開文字' : '展開文字') : (TOUCH ? '▾ 收起' : '收起'); }
-  G.readShow = d => readShow(d, true);
+  G.readShow = d => readShow(d, true); G.readHide = () => readHide();
   function readHide() { if (!rd.el) return; rd.el.classList.remove('on'); rd.el.setAttribute('aria-hidden', 'true'); rd.d = null; document.body.classList.remove('reading'); }
   function readToggle() {
     const d = insp ? insp.def : rd.d; if (!d) return;
@@ -583,7 +636,16 @@
     typewriter: () => { const p = W.tw.paper.getWorldPosition(new T.Vector3()); const q = W.tw.root.getWorldQuaternion(new T.Quaternion()); const port = innerWidth < innerHeight, d = Math.max(.36, fitDist(.3, 1.1, .3)) * (port ? .92 : 1); const rt = new T.Vector3(innerWidth > 700 ? .15 * d / .36 : 0, 0, 0).applyQuaternion(q);
       // 12-10 使用者：「手機介面打字上緣被截斷」→ 直式手機下半部是問題欄，紙上的字在畫面最上緣被切掉；鏡頭往上看、退一點，紙上打的字落在上半部中間
       const ly = port ? .065 : -.06; return { pos: p.clone().add(new T.Vector3(0, .08 * d / .36 + (port ? .05 : 0), d).applyQuaternion(q)).add(rt), look: p.clone().add(new T.Vector3(0, ly, 0)).add(rt) }; },   // 桌機：問題欄在右側，鏡頭往右挪讓打字機落在左半邊
-    laptop: () => { const sc = W.lp.screen; const p = sc.getWorldPosition(new T.Vector3()); const n = new T.Vector3(0, 0, 1).applyQuaternion(sc.getWorldQuaternion(new T.Quaternion())); const rt = new T.Vector3(1, 0, 0).applyQuaternion(sc.getWorldQuaternion(new T.Quaternion())).multiplyScalar(innerWidth > 900 ? .085 : 0); return { pos: p.clone().add(n.multiplyScalar(Math.max(.27, fitDist(.31, 1.06, .2)))).add(rt), look: p.clone().add(rt) }; },
+    // 12-10：閱讀欄開著（看「作品」時）→ 螢幕移到沒被蓋住的那一塊中間：桌機往左、退遠一點放得下；手機往上
+    laptop: () => { const sc = W.lp.screen, q = sc.getWorldQuaternion(new T.Quaternion()), p = sc.getWorldPosition(new T.Vector3()), n = new T.Vector3(0, 0, 1).applyQuaternion(q);
+      const on = rd.el && rd.el.classList.contains('on') && !rd.el.classList.contains('off'), vt = Math.tan(cam.fov * Math.PI / 360), ht = vt * cam.aspect;
+      const pw = on && innerWidth > 700 ? rd.el.offsetWidth / innerWidth : 0, pf = on && innerWidth <= 700 ? Math.min(.5, rd.el.offsetHeight / innerHeight) * .8 : 0;
+      const d = Math.max(.27, fitDist(.31, 1.06, .2), .155 / (ht * Math.max(.4, 1 - pw)) * 1.06);
+      const rt = new T.Vector3(1, 0, 0).applyQuaternion(q).multiplyScalar(pw ? pw * ht * d : innerWidth > 900 ? .085 : 0).add(new T.Vector3(0, 1, 0).applyQuaternion(q).multiplyScalar(-pf * vt * d));
+      return { pos: p.clone().add(n.multiplyScalar(d)).add(rt), look: p.clone().add(rt) }; },
+    // 12-10 月曆：鏡頭正對下半張（日期格），整張日期格剛好放滿、看得清鉛筆字；滾輪可再拉近
+    calendar: () => { const c = W.cal, s = W.calSize; c.updateMatrixWorld(); const q = c.getWorldQuaternion(new T.Quaternion()), ctr = c.localToWorld(new T.Vector3(0, -s.h * .5, .004)), n = new T.Vector3(0, 0, 1).applyQuaternion(q);
+      const d = Math.max(.16, fitDist(s.w * 1.08, 1.06, s.h * 1.04)); return { pos: ctr.clone().add(n.multiplyScalar(d)), look: ctr }; },
     corkboard: () => { const dz = innerWidth > 900 ? -.3 : 0, d = Math.min(3.6, Math.max(1.1, fitDist(1.36, 1.05, .6))); return { pos: new T.Vector3(-2.1 + d, 1.5, -1.0 + dz), look: new T.Vector3(-2.1, 1.5, -1.0 + dz) }; },
   };
   function focus(name) {
@@ -600,12 +662,13 @@
   function showFocusUI() {
     if (!foc) return;
     if (foc.name === 'typewriter') { ui.tw.classList.add('on'); hideActions(); }   // 題目欄自己寫「Esc 離開」；輸入框點了或開始打字才聚焦
-    if (foc.name === 'laptop') { const lk = CONTENT.laptop && CONTENT.laptop.link, ok = lk && !/^【/.test(lk); showActions(null, 'leave', ok ? [[lk.replace(/^https?:\/\//, '').replace(/\/$/, ''), () => window.open(lk, '_blank', 'noopener')]] : null); }
-    if (foc.name === 'corkboard') showActions(null, 'leave');
+    if (foc.name === 'laptop') showActions(null, 'leave', scr.win && scr.win.id === 'site' ? [[SITE.label, openSite]] : null);   // 開著「個人網站」視窗時，右下多一顆開新分頁的鈕
+    if (foc.name === 'corkboard' || foc.name === 'calendar') showActions(null, 'leave');
   }
   function leave(relock) {
     if (state === 'card') { const d = cardRoot && cardRoot.userData.def; cardRoot = null; if (d && d.onLeave) d.onLeave(); hideActions(); readHide(); setState('play'); if (relock) lock(); else if (!noLock) ui.resume.classList.add('on'); return; }
     if (state !== 'focus') return;
+    if (foc.name === 'laptop') closeWin(true);
     foc = null; ui.tw.classList.remove('on'); hideActions(); stopTyping(true);
     setState('play'); if (relock) lock(); else if (!noLock) ui.resume.classList.add('on');
   }
@@ -671,43 +734,82 @@
   }
 
   /* ---------- 筆電螢幕 ---------- */
-  const scr = { win: null };
-  // 12-09：桌面只留兩個圖示：正在做的東西、它的網址（CONTENT.laptop.link 空就只剩一個）
-  const LP = CONTENT.laptop || {}, lpOk = s => !!s && !/^【/.test(s);
-  const ICONS = [{ id: 'now', n: lpOk(LP.title) ? String(LP.title).slice(0, 6) : '進行中', c: '#e0a33a' }].concat(lpOk(LP.link) ? [{ id: 'link', n: '網址', c: '#3c5a7a' }] : []);
+  const scr = { win: null, hits: [], sel: -1 };
+  // 12-10：桌面兩個圖示。「個人網站」開一個視窗：有截圖（resume.site().shot）就放首屏截圖、點畫面開新分頁；沒有截圖（預設）放一張頁面卡：站名、網址、「開啟網站」鈕。右下另有一顆開新分頁的鈕；
+  // 「作品」資料夾列出 resume.works 前 8 件，同時閱讀欄一件一張卡（截圖、亮點、技術、連結），點清單裡哪一件，閱讀欄就捲到那一張
+  const RSM = typeof RESUME !== 'undefined' ? RESUME : null, SITE = RSM ? RSM.site() : null, WKS = RSM ? RSM.worksList() : [];
+  const ICONS = (SITE ? [{ id: 'site', n: '個人網站', c: '#3c5a7a' }] : []).concat(WKS.length ? [{ id: 'works', n: '作品', c: '#e0a33a' }] : []);
+  const worksDef = { id: 'laptop.works', name: '作品', card: () => ({ t: '作品', sub: `${WKS.length} 件`, body: RSM.worksHtml() }) };
+  const openSite = () => { if (SITE) window.open(SITE.url, '_blank', 'noopener'); };
+  const refocusLaptop = () => { if (foc && foc.name === 'laptop') Object.assign(foc, FOCUS.laptop()); };   // 閱讀欄開關後，鏡頭重新對準沒被蓋住的那一塊
+  function openWin(ic) {
+    scr.win = ic; scr.sel = -1; AU.play('click', G.wp(W.lp.root));
+    if (ic.id === 'works') { if (TOUCH) rd.touchOn = true; readShow(worksDef, true); } else readHide();
+    refocusLaptop(); showFocusUI(); drawScreen();
+  }
+  function closeWin(quiet) { if (!scr.win) return; scr.win = null; scr.sel = -1; readHide(); if (!quiet) { AU.play('click', G.wp(W.lp.root)); refocusLaptop(); showFocusUI(); } drawScreen(); }
   function drawScreen() {
     const c = W.lpScreenC, g = c.getContext('2d'), w = 1024, h = 640;
-    g.imageSmoothingEnabled = false;
+    g.imageSmoothingEnabled = false; g.textAlign = 'left';
     g.fillStyle = '#2f6f73'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 4) { g.fillStyle = 'rgba(0,0,0,.06)'; g.fillRect(0, y, w, 2); }
     g.fillStyle = '#e8d7b4'; g.fillRect(0, 0, w, 40); g.fillStyle = '#2a2622'; g.font = `700 22px ${G.FONT.mono}`; g.fillText('KOROS.OS', 16, 27);
     const d = G.now ? G.now() : new Date(); g.textAlign = 'right'; g.fillText(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`, w - 16, 27); g.textAlign = 'left';
     ICONS.forEach((ic, i) => {
-      const x = 40 + (i % 2) * 130, y = 70 + Math.floor(i / 2) * 150; ic.r = [x, y, 110, 130];
-      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + 21, y + 11, 72, 72); g.fillStyle = ic.c; g.fillRect(x + 17, y + 7, 72, 72);
-      g.fillStyle = '#f6efe2'; g.fillRect(x + 31, y + 25, 44, 6); g.fillRect(x + 31, y + 39, 44, 6); g.fillRect(x + 31, y + 53, 30, 6);
+      const x = 40, y = 70 + i * 150; ic.r = [x, y, 110, 130];   // 直排在左邊：開著視窗時兩個圖示都還點得到
+      if (ic.id === 'works') {   // 資料夾：一個耳朵加一個方盒
+        g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + 21, y + 23, 72, 60); g.fillStyle = ic.c; g.fillRect(x + 17, y + 9, 32, 14); g.fillRect(x + 17, y + 19, 72, 60);
+        g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(x + 17, y + 27, 72, 5);
+      } else {   // 網頁：一個視窗，上面一條標題列
+        g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + 21, y + 11, 72, 72); g.fillStyle = ic.c; g.fillRect(x + 17, y + 7, 72, 72);
+        g.fillStyle = '#f6efe2'; g.fillRect(x + 17, y + 7, 72, 14); g.fillStyle = ic.c; g.fillRect(x + 22, y + 11, 6, 6); g.fillRect(x + 32, y + 11, 6, 6);
+        g.fillStyle = '#f6efe2'; g.fillRect(x + 27, y + 33, 52, 6); g.fillRect(x + 27, y + 47, 52, 6); g.fillRect(x + 27, y + 61, 34, 6);
+      }
       g.fillStyle = '#f6efe2'; g.font = `700 22px ${G.FONT.serif}`; g.textAlign = 'center'; g.fillText(ic.n, x + 53, y + 112); g.textAlign = 'left';
     });
+    scr.hits = []; scr.rect = null;
     if (scr.win) {
-      const x = 330, y = 70, ww = 660, hh = 530; scr.close = [x + ww - 44, y + 4, 40, 36];
+      const site = scr.win.id === 'site', x = site ? 206 : 300, y = 56, ww = site ? 794 : 700, hh = 562; scr.close = [x + ww - 44, y + 4, 40, 36]; scr.rect = [x, y, ww, hh];
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 8, y + 8, ww, hh); g.fillStyle = '#f6efe2'; g.fillRect(x, y, ww, hh);
       g.fillStyle = '#2a2622'; g.fillRect(x, y, ww, 44); g.fillStyle = '#f6efe2'; g.font = `700 24px ${G.FONT.serif}`; g.fillText(scr.win.n, x + 16, y + 30);
       g.fillStyle = '#a3362c'; g.fillRect(scr.close[0], scr.close[1], scr.close[2], scr.close[3]); g.fillStyle = '#fff'; g.font = `700 24px ${G.FONT.mono}`; g.fillText('x', scr.close[0] + 13, scr.close[1] + 26);
-      g.fillStyle = '#2a2622'; let yy = y + 84; const tx = x + 24, tw = ww - 48;
-      const L = (t, f, lh, col = '#2a2622') => { g.font = f; g.fillStyle = col; yy = G.text(g, t, tx, yy, tw, lh, {}) + 6; };
-      const id = scr.win.id;
-      if (id === 'now') {
-        L(LP.title || '', `900 28px ${G.FONT.serif}`, 36); (LP.lines || []).forEach(s => L(s, `20px ${G.FONT.serif}`, 28, '#4a4038'));
-        if (lpOk(LP.shot) && G.IMG && G.IMG[LP.shot]) { const im = G.IMG[LP.shot], iw = tw, ih = Math.min(iw * im.height / im.width, y + hh - yy - 20); yy += 8; g.drawImage(im, tx, yy, iw, ih); }
+      if (site) {
+        // 網址列＋首屏截圖（從上緣裁到放得下的高度）；點畫面開新分頁
+        g.fillStyle = '#e4d9c2'; g.fillRect(x, y + 44, ww, 38); g.fillStyle = '#fbf6ea'; g.fillRect(x + 12, y + 50, ww - 24, 26);
+        g.fillStyle = '#4a4038'; g.font = `18px ${G.FONT.mono}`; g.fillText(SITE.label, x + 24, y + 69);
+        const im = G.IMG && G.IMG[SITE.shot], bx = x + 2, by = y + 82, bw = ww - 4, bh = hh - 84;
+        if (im) { const sh = Math.min(im.height, im.width * bh / bw); g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, im.width, sh, bx, by, bw, bh); g.imageSmoothingEnabled = false; }
+        if (im) scr.hits.push({ r: [bx, by, bw, bh], run: openSite });
+        else {   // 頁面卡：站名、網址、一顆鈕（只有鈕可以點，免得手指碰到卡片就跳出新分頁）
+          const cx = x + ww / 2, btw = 236, bth = 58, btx = Math.round(cx - btw / 2), bty = by + 292;
+          g.fillStyle = '#efe6d2'; g.fillRect(bx, by, bw, bh);
+          g.fillStyle = 'rgba(42,38,34,.14)'; g.fillRect(x + 150, by + 78, ww - 300, 2); g.fillRect(x + 150, by + 226, ww - 300, 2);
+          g.textAlign = 'center';
+          g.fillStyle = '#2a2622'; g.font = `700 54px ${G.FONT.serif}`; g.fillText('Koros Studio', cx, by + 158);
+          g.fillStyle = '#6b6257'; g.font = `20px ${G.FONT.mono}`; g.fillText(SITE.label, cx, by + 202);
+          g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(btx + 5, bty + 5, btw, bth); g.fillStyle = '#a3362c'; g.fillRect(btx, bty, btw, bth);
+          g.fillStyle = '#fbf6ea'; g.font = `700 26px ${G.FONT.serif}`; g.fillText('開啟網站', cx, bty + 38);
+          g.textAlign = 'left';
+          scr.hits.push({ r: [btx - 8, bty - 8, btw + 16, bth + 16], run: openSite });
+        }
+      } else {
+        // 作品清單：一列一件（名稱＋一句標語），選到的那列底色加深
+        const rh = Math.min(64, Math.floor((hh - 60) / Math.max(1, WKS.length)));
+        WKS.forEach((wk, k) => { const ry = y + 52 + k * rh;
+          if (scr.sel === wk.i) { g.fillStyle = 'rgba(163,54,44,.14)'; g.fillRect(x + 2, ry, ww - 4, rh); }
+          g.fillStyle = '#2a2622'; g.font = `700 24px ${G.FONT.serif}`; g.fillText(wk.title, x + 22, ry + (wk.tag ? 27 : 38));
+          if (wk.tag) { g.fillStyle = '#6b6257'; g.font = `17px ${G.FONT.serif}`; let t = wk.tag; while (t.length > 4 && g.measureText(t).width > ww - 50) t = t.slice(0, -2) + '…'; g.fillText(t, x + 22, ry + 51); }
+          g.fillStyle = 'rgba(42,38,34,.18)'; g.fillRect(x + 16, ry + rh - 1, ww - 32, 1);
+          scr.hits.push({ r: [x, ry, ww, rh], run: () => { scr.sel = wk.i; drawScreen(); const el = document.getElementById('wk-' + wk.i); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }); });
       }
-      if (id === 'link') { L(LP.link.replace(/^https?:\/\//, ''), `700 22px ${G.FONT.mono}`, 30, '#a3362c'); }
     }
     W.lpScreenTex.needsUpdate = true;
   }
   function screenClick(x, y) {
     const inR = r => r && x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
-    if (scr.win && inR(scr.close)) { scr.win = null; AU.play('click', G.wp(W.lp.root)); drawScreen(); return; }
-    const ic = ICONS.find(i => inR(i.r)); if (ic) { scr.win = ic; AU.play('click', G.wp(W.lp.root)); drawScreen(); if (ic.id === 'link') window.open(LP.link, '_blank', 'noopener'); }
+    if (scr.win && inR(scr.close)) { closeWin(); return; }
+    if (scr.win && inR(scr.rect)) { const hit = scr.hits.find(t => inR(t.r)); if (hit) { AU.play('click', G.wp(W.lp.root)); hit.run(); } return; }
+    const ic = ICONS.find(i => inR(i.r)); if (ic) openWin(ic);
   }
   drawScreen(); setInterval(() => { if (state === 'focus' && foc && foc.name === 'laptop') drawScreen(); }, 30000);
 
@@ -892,7 +994,7 @@
     }
     if (state === 'inspect' && insp && insp.def.book) readSync();   // 翻頁時讀文字面板跟著換
     if (state === 'focus' && foc && foc.name === 'corkboard') { const r = pickMouse(cardMeshes()); canvasHot = !!r; }
-    else if (state === 'focus' && foc && foc.name === 'laptop') { ray.setFromCamera(mouse, cam); const hh = ray.intersectObject(W.lp.screen)[0]; let hot = false; if (hh) { const x = hh.uv.x * 1024, y = (1 - hh.uv.y) * 640; hot = ICONS.some(i => i.r && x >= i.r[0] && x <= i.r[0] + i.r[2] && y >= i.r[1] && y <= i.r[1] + i.r[3]) || (scr.win && scr.close && x >= scr.close[0] && x <= scr.close[0] + 40 && y >= scr.close[1] && y <= scr.close[1] + 36); } canvasHot = !!hot; }
+    else if (state === 'focus' && foc && foc.name === 'laptop') { ray.setFromCamera(mouse, cam); const hh = ray.intersectObject(W.lp.screen)[0]; let hot = false; if (hh) { const x = hh.uv.x * 1024, y = (1 - hh.uv.y) * 640; hot = ICONS.some(i => i.r && x >= i.r[0] && x <= i.r[0] + i.r[2] && y >= i.r[1] && y <= i.r[1] + i.r[3]) || (scr.win && scr.close && x >= scr.close[0] && x <= scr.close[0] + 40 && y >= scr.close[1] && y <= scr.close[1] + 36) || (scr.win && scr.hits.some(t => x >= t.r[0] && x <= t.r[0] + t.r[2] && y >= t.r[1] && y <= t.r[1] + t.r[3])); } canvasHot = !!hot; }
     else if (state === 'inspect') {
       let onPage = 0;
       if (insp && insp.def.book && insp.def.pages.isOpen()) {

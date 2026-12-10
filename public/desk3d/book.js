@@ -430,7 +430,7 @@ G.makeBook = o => {
   const sq = hard ? Math.min(.003, h * .012) : L ? .0004 : .004, sqF = hard ? sq : L ? .0004 : .0045;
   const bx0 = hard ? .001 : .0005, bx1 = w - sqF, bW = bx1 - bx0, bcx = (bx0 + bx1) / 2, bH = h - 2 * sq;
   const jw = L ? L.jw : 0, bulge = hard ? L.bulge : 0, uvo = L ? L.uvo : null;
-  const pageW = 640, pageH = Math.round(640 * h / w);
+  const pageW = o.pageRes || 640, pageH = Math.round(pageW * h / w);   // 12-10 筆記本要近看手寫字 → 可以指定較高的頁面解析度
   const root = new T.Group(), vis = new T.Group(); root.add(vis);
   const nodes = {}; root.userData.nodes = nodes; root.userData.visual = vis;
   const shadow = m => { m.castShadow = m.receiveShadow = true; return m; };
@@ -440,10 +440,19 @@ G.makeBook = o => {
     G.paperFill(g, pageW, pageH, o.paper || '#f4ecdb');
     const gr = g.createLinearGradient(i % 2 ? 0 : pageW, 0, i % 2 ? 60 : pageW - 60, 0); gr.addColorStop(0, 'rgba(90,60,30,.16)'); gr.addColorStop(1, 'rgba(90,60,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, pageW, pageH);
     for (let k = 0; k < 90; k++) { g.fillStyle = `rgba(120,90,50,${Math.random() * .04})`; g.fillRect(Math.random() * pageW, Math.random() * pageH, 3, 3); }
+    // 12-10 橫線筆記紙（o.ruled）：淡藍橫線每 9.5 公釐、頁首空 2.6 公分、書口那側一條淡紅邊線；線圈本（o.spiral）在裝訂那側打一排孔，孔距跟線圈一樣
+    if (o.ruled) { const R = rule, bindR = i % 2 === 0;
+      g.strokeStyle = 'rgba(96,140,180,.42)'; g.lineWidth = Math.max(1, pageW / 640 * 1.3); g.beginPath(); for (let y = R.top; y < pageH - R.gap * .6; y += R.gap) { g.moveTo(0, y); g.lineTo(pageW, y); } g.stroke();
+      const mx = bindR ? pageW - R.margin : R.margin; g.strokeStyle = 'rgba(200,80,80,.45)'; g.beginPath(); g.moveTo(mx, 0); g.lineTo(mx, pageH); g.stroke();
+      if (o.spiral) { const pxm = pageW / bW, hx = bindR ? pageW - .0062 * pxm : .0062 * pxm, rr = .0024 * pxm;
+        spiralZ.forEach(z => { const y = (bH / 2 - z) * pxm; const hg = g.createRadialGradient(hx, y - rr * .3, rr * .2, hx, y, rr); hg.addColorStop(0, 'rgba(40,30,22,.55)'); hg.addColorStop(1, 'rgba(40,30,22,.3)'); g.fillStyle = hg; g.beginPath(); g.arc(hx, y, rr, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.beginPath(); g.arc(hx, y + 1, rr, .3, 2.8); g.stroke(); }); } }
   };
+  // 線圈位置（沿書高，書的中心為 0）：每 8.5 公釐一圈（3:1），頁上的孔對著它
+  const spiralZ = []; if (o.spiral) { const n = Math.floor((h - .016) / .0085); for (let k = 0; k <= n; k++) spiralZ.push(-n * .0085 / 2 + k * .0085); }
+  const rule = { gap: pageH * .0095 / h, top: pageH * .026 / h, margin: pageW * .018 / w };   // 公分換成像素（寬行距 9.5 公釐：手寫待辦字比較大）
   const pages = (o.pages || []).slice(); if (pages.length % 2) pages.push({ html: '' });
   const pageTex = pages.map((p, i) => {
-    const c = canvas(pageW, pageH, g => { paperBg(g, i); if (p.draw) p.draw(g, pageW, pageH); g.fillStyle = '#9a8c7a'; g.font = `20px ${FONT.serif}`; g.textAlign = 'center'; if (p.draw) g.fillText(String(i + 1), pageW / 2, pageH - 28); });
+    const c = canvas(pageW, pageH, g => { paperBg(g, i); if (p.draw) p.draw(g, pageW, pageH, rule, i); g.fillStyle = '#9a8c7a'; g.font = `20px ${FONT.serif}`; g.textAlign = 'center'; if (p.draw && !o.ruled) g.fillText(String(i + 1), pageW / 2, pageH - 28); });
     return G.texFrom(c);
   });
   const blankTex = G.texFrom(canvas(256, 256, g => G.paperFill(g, 256, 256, o.paper || '#f4ecdb')));
@@ -495,7 +504,9 @@ G.makeBook = o => {
   const lTop = new T.Mesh(new T.PlaneGeometry(bW, bH), pageMat(pageTex[0] || blankTex)); lTop.rotation.x = Math.PI / 2; lTop.rotation.z = Math.PI; lTop.receiveShadow = true; front.add(lTop);
   // 內封（封面內側），翻到第一頁前看得到
   if (o.spiral) {
-    for (let i = 0; i < 10; i++) { const r = new T.Mesh(new T.TorusGeometry(Math.max(.006, th * .55), .0012, 6, 14), M(0x2a2a2a, { metalness: .6, roughness: .4 })); r.position.set(-.002, th / 2, -h / 2 + .015 + i * (h - .03) / 9); r.rotation.y = 0; vis.add(r); }
+    // 12-10：原本整本只有 10 圈、稀稀落落；真的線圈本每 8.5 公釐一圈（spiralZ），頁上的孔對著圈
+    const rg = new T.TorusGeometry(Math.max(.006, th * .55), .0009, 6, 16), rm = M(0x2a2a2a, { metalness: .7, roughness: .35 });
+    spiralZ.forEach(z => { const r = new T.Mesh(rg, rm); r.position.set(-.002, th / 2, z); r.rotation.x = .15; r.castShadow = true; vis.add(r); });
   }
 
   /* ---- 翻動中的那一頁 ---- */

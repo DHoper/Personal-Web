@@ -66,6 +66,7 @@
     const saved = []; root.traverse(o => { saved.push([o, o.userData]); o.userData = {}; });
     let cp; try { cp = root.clone(true); } finally { saved.forEach(([o, u]) => { o.userData = u; }); for (let k = detached.length - 1; k >= 0; k--) { const [o, p, i] = detached[k]; p.children.splice(i, 0, o); } }
     cp.position.set(0, 0, 0); cp.quaternion.identity(); cp.scale.copy(root.getWorldScale(new T.Vector3()));
+    cp.visible = true;   // 12-10：拿在手上時按「檢視」，原物會先被藏起來（不然兩邊各畫一份），複製出來的這份跟著變成看不見 → 檢視畫面是空的
     cp.traverse(o => { o.layers.set(0); if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (o.isLight) o.visible = false; });
     pivot.add(cp); cp.updateMatrixWorld(true);
     const box = new T.Box3(); cp.traverse(o => { if (o.isMesh && o.visible) { o.geometry.computeBoundingBox && !o.geometry.boundingBox && o.geometry.computeBoundingBox(); box.expandByObject(o); } });
@@ -95,7 +96,18 @@
     onClose = done; open = true; el.classList.add('on'); size(); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
     window.AU && AU.play && AU.play('ui');
   }
-  function close() { if (!open) return; open = false; el.classList.remove('on'); cancelAnimationFrame(raf); while (pivot.children.length) pivot.remove(pivot.children[0]); const f = onClose; onClose = null; if (f) f(); }
+  /* 12-10 手機記憶體：這張畫布是另一個 WebGL 繪圖內容，看過的每件東西的貼圖都會在這裡再傳一份，原本關掉檢視也不釋放
+     （量到：看過 40 件就多佔 232 MB，一直累積到分頁被系統收掉）。→ 關閉時把這一份刪掉，只刪這個繪圖內容裡的，房間那邊的原貼圖不受影響；
+     下次打開再傳一次（幾張圖，很快）。畫面完全不變 */
+  function freeGpu() {
+    if (!R || !R.properties) return;
+    const gl = R.getContext(), seen = new Set();
+    pivot.traverse(o => { if (!o.isMesh) return; [].concat(o.material).forEach(m => { if (!m) return; for (const k in m) { const t = m[k]; if (!t || !t.isTexture || t.isCubeTexture || seen.has(t)) continue; seen.add(t);
+      const tp = R.properties.get(t); if (tp.__webglInit && tp.__webglTexture) { gl.deleteTexture(tp.__webglTexture); R.info.memory.textures--; } R.properties.remove(t); } }); });
+    const sh = S.userData.key.shadow; if (sh.map) { sh.map.dispose(); sh.map = null; }
+    if (R.resetState) R.resetState(); else if (R.state && R.state.reset) R.state.reset();
+  }
+  function close() { if (!open) return; open = false; el.classList.remove('on'); cancelAnimationFrame(raf); try { freeGpu(); } catch (e) { console.warn('釋放檢視貼圖時出錯（不影響）', e); } while (pivot.children.length) pivot.remove(pivot.children[0]); const f = onClose; onClose = null; if (f) f(); }
   addEventListener('resize', () => { if (open) size(); });
   addEventListener('keydown', e => { if (open && (e.code === 'Escape' || e.code === 'KeyV' || e.code === 'KeyE')) { e.preventDefault(); e.stopImmediatePropagation(); close(); } }, true);
   G.viewItem = open_; G.viewClose = close; G.viewOpen = () => open;

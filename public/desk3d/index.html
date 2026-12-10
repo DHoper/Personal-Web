@@ -22,12 +22,19 @@ button{font:inherit}
 kbd{text-shadow:none;display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;margin-inline-end:8px;border-radius:4px;background:rgba(18,12,8,.45);border:1px solid rgba(246,239,226,.55);color:#f6efe2;font:700 12.5px 'Courier Prime',monospace;box-sizing:border-box}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* 收音機歌詞字幕（12-10）：原文小斜體、中譯大字，跟旁白同一種字幕感；拿東西看、看牆上、選單時收起來 */
-#lyr{position:fixed;z-index:7;left:50%;bottom:calc(118px + env(safe-area-inset-bottom));transform:translate(-50%,6px);width:max-content;max-width:min(760px,88vw);text-align:center;pointer-events:none;opacity:0;transition:opacity .45s,transform .45s;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.6)}
+/* 12-10 使用者：「歌詞應該也在上方位置」→ 移到頂部、歌名提示正下方（歌名 22px 起約 53px 高）；底部留給旁白 */
+#lyr{position:fixed;z-index:7;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translate(-50%,-6px);width:max-content;max-width:min(760px,88vw);text-align:center;pointer-events:none;opacity:0;transition:opacity .45s,transform .45s,top .35s;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.6)}
 #lyr.on{opacity:1;transform:translate(-50%,0)}
 #lyr span{display:block;font:italic 400 14px/1.5 Georgia,serif;color:rgba(240,228,205,.8)}
 #lyr b{display:block;font:400 20px/1.45 "Noto Serif TC",serif;color:#f6ecd6;letter-spacing:.06em}
 body:not([data-state=play]):not([data-state=focus]) #lyr{display:none}
-@media (max-width:700px){#lyr{bottom:calc(150px + env(safe-area-inset-bottom))}#lyr span{font-size:12px}#lyr b{font-size:16px}}
+body[data-state=focus] #lyr{top:calc(138px + env(safe-area-inset-top))}
+/* 12-10 使用者：「電腦版歌詞在右上方較好，比較符合這類遊戲 UI」→ 滑鼠版歌名＋歌詞一起靠右上（☰ 左邊起），靠右對齊；手機維持置中 */
+body.mouse #lyr{left:auto;right:calc(72px + env(safe-area-inset-right));transform:translate(0,-6px);text-align:right;max-width:min(520px,42vw);top:calc(24px + env(safe-area-inset-top))}
+body.mouse #toast.on ~ #lyr{top:calc(84px + env(safe-area-inset-top))}
+body.mouse #lyr.on{transform:translate(0,0)}
+body.mouse[data-state=focus] #lyr,body.mouse[data-state=focus] #toast.on ~ #lyr{top:calc(134px + env(safe-area-inset-top))}
+@media (max-width:700px){#lyr span{font-size:12px}#lyr b{font-size:16px}}
 </style>
 </head>
 <body data-state="title">
@@ -86,7 +93,10 @@ body.touch #enterM{display:none}
 #prompt .pa kbd{min-width:20px;height:20px;font-size:11px;padding:0 5px;margin-inline-end:6px}
 #prompt .pa .k2{margin-inline-start:14px}#prompt .pa .k2:first-child{margin-inline-start:0}
 /* 只用滑鼠、觸控：浮在游標／手指旁，動作是可以點的鈕（至少 44px） */
-body.mouse #prompt,body.touch #prompt{translate:0 0;pointer-events:auto;padding:8px 12px;border-radius:10px;background:rgba(22,15,10,.72);backdrop-filter:blur(4px);text-shadow:none}
+/* 12-10 手機點擊不準：這塊提示框藏起來（透明）時原本還是會攔截點擊，留在上一次的位置擋住底下的東西，點到還會觸發上一件的按鈕。
+   → 藏著時完全不接點擊；手機顯示時也只有兩顆鈕接點擊，名稱那塊點下去會穿到後面的畫面（可以直接點旁邊的東西） */
+body.mouse #prompt,body.touch #prompt{translate:0 0;pointer-events:none;padding:8px 12px;border-radius:10px;background:rgba(22,15,10,.72);backdrop-filter:blur(4px);text-shadow:none}
+body.mouse #prompt.on,body.touch #prompt.on .pb{pointer-events:auto}
 #prompt .pb{display:inline-grid;place-items:center;min-height:36px;min-width:56px;padding:0 12px;margin-inline-end:8px;border:1px solid rgba(251,243,228,.5);border-radius:8px;color:#fbf3e4;text-decoration:none;font-size:14px}
 body.touch #prompt .pb{min-height:44px;min-width:64px}
 #prompt .pb:hover{border-color:#fff;background:rgba(251,243,228,.1)}
@@ -112,8 +122,11 @@ body[data-state=view] #cross,body[data-state=view] #hud{display:none}
 #help{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));width:30px;height:30px;border-radius:50%;border:1px solid rgba(251,243,228,.45);background:rgba(20,13,8,.3);color:#fbf3e4;font:500 15px/1 'Noto Sans TC';display:none;place-items:center;padding:0;z-index:7;opacity:.7}
 #help.on{display:grid}#help:hover{opacity:1}
 body.touch #help{width:44px;height:44px}
-#toast{position:fixed;left:50%;top:22px;translate:-50% -10px;padding:8px 18px;border-radius:99px;background:rgba(246,239,226,.94);color:var(--ink);font-weight:500;opacity:0;transition:opacity .3s,translate .3s;pointer-events:none;z-index:30;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+#toast{position:fixed;left:50%;top:calc(22px + env(safe-area-inset-top));translate:-50% -10px;max-width:min(78vw,420px);padding:7px 16px;border-radius:12px;border:1px solid rgba(251,243,228,.35);background:rgba(20,13,8,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fbf3e4;font:500 14px/1.45 'Noto Sans TC',sans-serif;letter-spacing:.02em;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.6);opacity:0;transition:opacity .3s,translate .3s;pointer-events:none;z-index:30;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+#toast small{display:block;font-size:11.5px;font-weight:400;color:rgba(251,243,228,.68);letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #toast.on{opacity:1;translate:-50% 0}
+body.mouse #toast.song{left:auto;right:calc(72px + env(safe-area-inset-right));translate:0 -10px;text-align:right}
+body.mouse #toast.song.on{translate:0 0}
 #say{position:fixed;left:50%;width:max-content;bottom:64px;translate:-50% 8px;max-width:min(720px,86vw);text-align:center;color:#fbf3e4;font:500 19px/1.6 'Noto Serif TC',serif;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 6px rgba(0,0,0,.35);opacity:0;transition:opacity .5s,translate .5s;pointer-events:none;z-index:8}
 #say.on{opacity:1;translate:-50% 0}
 body[data-state=focus] #say,body[data-state=inspect] #say{bottom:auto;top:24px}
@@ -198,6 +211,42 @@ body[data-state=play] #hint:not(.on){opacity:0}
 #read .rb ul{margin:0 0 .8em;padding-left:1.1em}#read .rb .tag{color:#8a7f70;font-size:14px}
 #read .rpg{margin-top:18px;color:#8a7f70;font:12px 'Courier Prime',monospace}
 #read a{color:#a3362c}
+/* 12-10 履歷內容進閱讀欄（resume.js）：標題 h4、小標 h5、清單、標籤，一層一層分開 */
+#read .rb>h4{margin:1.5em 0 .5em;padding-bottom:.3em;border-bottom:1px solid rgba(90,60,30,.28);font:900 18.5px/1.45 'Noto Serif TC',serif}
+#read .rb>h4:first-child{margin-top:.2em}
+#read .rb h5{margin:1.25em 0 .35em;font:700 12.5px/1.4 'Noto Sans TC',sans-serif;letter-spacing:.14em;color:#8a5a3a}
+#read .rb .lead{font-size:1.06em;font-weight:700;line-height:1.75}
+#read .rb .q{margin:1.1em 0 .15em;font-weight:900;font-size:1.04em;line-height:1.55}
+#read .rb .q+.tag{margin-bottom:.45em}
+#read .rb ol{margin:0 0 .8em;padding-left:1.4em}#read .rb li{margin:0 0 .3em}
+#read .rb .items li{margin-bottom:.7em}#read .rb .items{list-style:none;padding-left:0}
+#read .rb .items b{display:block}#read .rb .items span{display:block;font-size:.93em;line-height:1.7;opacity:.82}
+#read .rb .items li{padding-left:.8em;border-left:2px solid rgba(138,90,58,.45)}
+#read .rb dl{display:grid;grid-template-columns:max-content 1fr;gap:.3em 1em;margin:0 0 .9em}
+#read .rb dt{color:#8a7f70;font:500 13px/2.3 'Noto Sans TC',sans-serif;white-space:nowrap}#read .rb dd{margin:0}
+#read .rb .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 .6em}
+#read .rb .chips span{padding:0 .6em;border:1px solid rgba(90,60,30,.4);border-radius:3px;font:500 13px/1.95 'Noto Sans TC',sans-serif}
+#read .rb .chips.o span{border-style:dashed;opacity:.75}
+#read .rb img{display:block;width:100%;height:auto;margin:.3em 0 1em;border:1px solid rgba(60,40,20,.25)}
+#read .rb .lk{overflow-wrap:anywhere}
+/* 筆電「作品」：一件一張卡 */
+#read .wcard{margin:0 0 1.6em;padding:0 0 1.2em;border-bottom:1px solid rgba(90,60,30,.3);scroll-margin-top:12px}
+#read .wcard:last-child{border-bottom:0}
+#read .wcard h4{margin:0 0 .15em;font:900 20px/1.45 'Noto Serif TC',serif}
+#read .wcard h4+.tag{margin-bottom:.8em}
+#read .wcard .lead{font-size:1em;font-weight:400}
+/* 個人檔案（資料夾）：卷宗樣式的欄位表，左欄欄位名、右欄值、列與列之間細線 */
+#read .rb .file{gap:0;margin:0 0 1.2em;border-bottom:1px solid rgba(90,60,30,.3)}
+#read .rb .file dt,#read .rb .file dd{border-top:1px solid rgba(90,60,30,.3);padding:.55em 0}
+#read .rb .file dt{padding-right:1.2em;line-height:2.42;letter-spacing:.06em}
+#read .rb .file dd>*{margin-top:0}#read .rb .file dd>:last-child{margin-bottom:0}#read .rb .file dd p{margin-bottom:.5em}
+/* 知識卡（書架頂層工作筆記）：HTML 由 resume.js 的 knowledgeCardHtml 產生，class 都是 kcard 開頭 */
+#read .kcard{margin:.3em 0 1em;padding:18px 18px 15px;border:1px solid rgba(90,60,30,.38);border-radius:4px;background:rgba(255,255,255,.34)}
+#read .kcard .kcard-title{margin:0 0 .55em;padding:0;border:0;font:900 20px/1.45 'Noto Serif TC',serif}
+#read .kcard .kcard-gist{margin:0 0 .95em;padding-left:.8em;border-left:3px solid #a3362c;font-weight:700;line-height:1.7}
+#read .kcard .kcard-points{margin:0 0 .95em;padding-left:1.4em}#read .kcard .kcard-points li{margin:0 0 .45em;line-height:1.7}
+#read .kcard .kcard-used{margin:0;padding-top:.75em;border-top:1px dashed rgba(90,60,30,.42);font-size:.92em;line-height:1.7}
+#read .kcard .kcard-label{display:block;font:700 12px/1.7 'Noto Sans TC',sans-serif;letter-spacing:.14em;color:#8a5a3a}
 .tel a{font:700 17px 'Courier Prime',monospace;letter-spacing:.04em}
 button.copy{margin-inline-start:10px;padding:2px 10px;min-height:28px;border:1px solid currentColor;border-radius:6px;background:none;color:inherit;font:500 12.5px 'Noto Sans TC';opacity:.75}
 button.copy:hover{opacity:1}
@@ -210,6 +259,20 @@ button.copy:hover{opacity:1}
   #read .rvt,#read .rsub,#read .rpg,#read .rb .tag{color:rgba(241,232,214,.62)}
   #read h3{font-size:19px;color:#fbf3e4}
   #read a{color:#e9b07a}
+  #read .rb>h4{font-size:17px;color:#fbf3e4;border-bottom-color:rgba(241,232,214,.28)}
+  #read .rb h5{color:#e9b07a}#read .rb dt{color:rgba(241,232,214,.62)}
+  #read .rb .chips span{border-color:rgba(241,232,214,.42)}#read .rb .items li{border-left-color:rgba(233,176,122,.55)}
+  #read .rb img{border-color:rgba(241,232,214,.25)}
+  /* 閱讀時底部的操作提示（拖曳、轉動…）讓開，不然跟最後幾行字疊在一起；拿著書時下方有翻頁鈕，字再多留一段 */
+  body.reading #hint{opacity:0!important}
+  body:has(#pager.on) #read .rin{padding-bottom:calc(160px + env(safe-area-inset-bottom));-webkit-mask:linear-gradient(to bottom,#000 calc(100% - 176px),transparent calc(100% - 146px));mask:linear-gradient(to bottom,#000 calc(100% - 176px),transparent calc(100% - 146px))}
+  /* 翻書時下面多一排翻頁鈕，看得到字的地方只剩兩百像素 → 文字層加高，補回被翻頁鈕佔掉的那一段 */
+  body:has(#pager.on) #read,body:has(#pager.on) #read .rin{max-height:62vh}
+  #read .rb .file,#read .rb .file dt,#read .rb .file dd{border-color:rgba(241,232,214,.26)}
+  #read .wcard{border-bottom-color:rgba(241,232,214,.26)}#read .wcard h4{font-size:18px;color:#fbf3e4}
+  #read .kcard{border-color:rgba(241,232,214,.34);background:rgba(255,255,255,.06);padding:15px 15px 13px}
+  #read .kcard .kcard-title{font-size:18px;color:#fbf3e4}#read .kcard .kcard-gist{border-left-color:#e9b07a}
+  #read .kcard .kcard-used{border-top-color:rgba(241,232,214,.34)}#read .kcard .kcard-label{color:#e9b07a}
 }
 #pager{display:none}
 body.touch #pager.on{display:flex;position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));width:max-content;white-space:nowrap;transform:translateX(-50%);z-index:12;gap:14px;align-items:center;color:#fbf3e4;font:500 13px 'Noto Sans TC'}
@@ -257,7 +320,7 @@ body.touch #twgo kbd{display:none}
 body.touch #twgo::after{content:' ›'}
 @media (max-height:500px){#tw .wrap{padding-top:5vh}#say{font-size:15px}}
 </style>
-<div id="tw"><div class="wrap"><div id="twlist"></div><form id="twform"><input id="twq" placeholder="或自己打一個問題…" autocomplete="off" maxlength="60" enterkeyhint="send"><span class="k" id="twgo"><kbd>Enter</kbd>問</span><button type="button" id="twlook">檢視</button><span class="k"><kbd>Esc</kbd>離開</span></form><div id="twa" aria-live="polite"></div></div></div>
+<div id="tw"><div class="wrap"><div id="twlist"></div><form id="twform"><input id="twq" placeholder="問問關於房間主人的事…" autocomplete="off" maxlength="60" enterkeyhint="send"><span class="k" id="twgo"><kbd>Enter</kbd>問</span><button type="button" id="twlook">檢視</button><span class="k"><kbd>Esc</kbd>離開</span></form><div id="twa" aria-live="polite"></div></div></div>
 
 <style>
 /* 暫停選單：左邊選項，右邊內容 */
@@ -345,6 +408,7 @@ body.touch #twgo::after{content:' ›'}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="data.js"></script>
+<script src="resume.js"></script>
 <script src="songs.js"></script>
 <script src="audio.js"></script>
 <script src="core.js"></script>

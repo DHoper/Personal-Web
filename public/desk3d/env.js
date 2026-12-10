@@ -236,17 +236,23 @@ float rainL(vec2 p, float t, float sp) {
     const timeTarget = () => { sNow = mode.time === 'real' ? solar() : S_OF[mode.time]; Object.assign(tgt, fromS(sNow)); };
     // 檯燈：只有「該不該開」真的改變時才自動開關（換到晚上、開始下雨）；同一個選項再按一次、或天氣重抓回來，都不去動使用者自己開關的燈
     // 12-09 使用者「晚上預設把燈開著」：天黑（含黃昏）時吊燈、落地燈也一起自動開，天亮再關；下雨的白天只開檯燈
-    let lampWant = null, nightWant = null;
+    /* 12-10 使用者手機：「玩一陣子後忽然變超暗」，重新整理就好。原因：天氣查詢在載入時逾時 → 先當晴天進房間 → 12 秒後補抓到「雨」，
+       幾秒內太陽光降到 4%、天光降到四成，而原本這條「進房間後才補到」的路（quiet）完全不動檯燈；重新整理後天氣有快取、一開始就套用，檯燈會自動開，所以看起來重整就好。
+       → quiet 改成「客氣地開關」：燈還停在上次自動幫忙設的狀態（使用者沒有自己動過）才跟著切，使用者自己開關過的照舊不動。
+         'later'：這次先不切（變天要慢慢來，見下面 slowT），等天色暗下來一段再照 quiet 的規則切 */
+    let lampWant = null, nightWant = null, lampLater = 0, slowT = 0;
     const autoLamp = quiet => {
       const night = tgt.day < .55 || tgt.warm > .45, want = night || tgt.rain > 0;
-      if (!quiet && want !== lampWant) W.lamp.on = want; lampWant = want;
-      if (!quiet && night !== nightWant) { W.nightLights = night; W.pendant.set && W.pendant.set(night); W.floorLamp && W.floorLamp.set(night); } nightWant = night;
+      if (quiet === 'later') { if (want !== lampWant || night !== nightWant) lampLater = 9; return; }
+      if (want !== lampWant && (!quiet || W.lamp.on === !!lampWant)) W.lamp.on = want; lampWant = want;
+      if (night !== nightWant && (!quiet || (W.pendant.on === !!nightWant && (!W.floorLamp || !!W.floorLamp.on === !!nightWant)))) { W.nightLights = night; W.pendant.set && W.pendant.set(night); W.floorLamp && W.floorLamp.set(night); } nightWant = night;
     };
     const lampsNow = () => { W.lamp.k = W.lamp.on ? 1 : 0; W.pendant.k = W.pendant.on ? 1 : 0; };
     const audio = () => AU.setEnv({ night: tgt.day < .5, rain: tgt.rain > 0, heavy: tgt.storm > 0, windy: tgt.wind > .8 });
     const settle = () => { W.night = tgt.day < .5; W.phase = phaseOf(sNow); G.WEATHER.now = kind; W.weather = kind; W.wind = tgt.wind; };
 
     G.setTime = (m, instant) => {
+      slowT = 0; lampLater = 0;
       if (!TIMES[m]) m = 'real'; mode.time = m; timeTarget(); autoLamp(); settle(); audio();
       if (instant) { lerpKeys.forEach(k => cur[k] = tgt[k]); lampsNow(); }
       G.envUI && G.envUI();
@@ -254,6 +260,7 @@ float rainL(vec2 p, float t, float sp) {
     G.setWeather = (m, instant, quiet) => {
       if (!KINDS[m] && !WX[m]) m = 'real'; mode.weather = m;
       kind = m === 'real' ? (REAL.kind || 'sunny') : m;
+      slowT = 0; lampLater = 0;
       Object.assign(tgt, WX[kind]); autoLamp(quiet); settle(); audio();
       if (instant) { lerpKeys.forEach(k => cur[k] = tgt[k]); lampsNow(); }
       G.envUI && G.envUI();
@@ -271,8 +278,8 @@ float rainL(vec2 p, float t, float sp) {
 
     // 起始：照實際（網址有指定就照網址）
     G.setTime(mode.time, true); G.setWeather(mode.weather, true);
-    // 實際天氣回來：還在標題畫面就直接套用（含檯燈）；已經進房間了就慢慢轉、不動檯燈
-    G.onRealWeather = () => { if (mode.weather === 'real') { const title = document.body.dataset.state === 'title'; G.setWeather('real', title, !title); } else G.envUI && G.envUI(); };
+    // 實際天氣回來：還在標題畫面就直接套用（含檯燈）；已經進房間了就像真的變天：花半分鐘左右慢慢淡過去（slowT），天色暗下來一段後才開檯燈（使用者自己動過燈就不動）
+    G.onRealWeather = () => { if (mode.weather === 'real') { const title = document.body.dataset.state === 'title'; G.setWeather('real', title, title ? false : 'later'); if (!title) slowT = 45; } else G.envUI && G.envUI(); };
     G.realWeather.then(() => G.onRealWeather());
     // 跟著實際時間慢慢走；檯燈只在「該不該開」改變時才自動切
     setInterval(() => {
@@ -287,9 +294,11 @@ float rainL(vec2 p, float t, float sp) {
     };
 
     const sunPos = new T.Vector3(), cA = new T.Color(), cB = new T.Color(), cMoon = new T.Color().setHSL(.6, .35, .72), cFlash = new T.Color(.8, .85, 1), cClr = new T.Color(), cTmp = new T.Color();
-    const sunBase = 2.1, camP = G.cam.position;
+    const sunBase = 2.1, camP = G.cam.position, DAY_FLOOR = .6;
     return (dt, t) => {
-      const k = Math.min(1, dt * 1.3);
+      // 平常切換（選單）約 3 秒到位；進房間後才補到的實際天氣用慢的（每秒靠近 11%，約 25 秒走完九成五）
+      const k = Math.min(1, dt * (slowT > 0 ? .12 : 1.3)); if (slowT > 0) slowT -= dt;
+      if (lampLater > 0 && (lampLater -= dt) <= 0) autoLamp(true);
       for (const key of lerpKeys) cur[key] += (tgt[key] - cur[key]) * k;
       const { day, warm, el, side } = cur, dark = 1 - day, curt = W.curtains[0].open, curtK = .25 + .75 * curt;
       // 閃電：雷雨時每隔一陣子閃兩下，過一兩秒打雷
@@ -307,7 +316,8 @@ float rainL(vec2 p, float t, float sp) {
       // 黃昏的斜陽是主光（比天光強很多，光帶和陰影才分得開）；閃電也打在這盞上，窗框的影子才會一閃而過
       L.sun.intensity = (sunBase * cur.sun * day * (.6 + .4 * ss(0, .35, el)) * (1 + .7 * warm * (1 - .4 * dawn)) + .05 * cur.sun * dark + 4 * fl) * curtK;
       // 天光：陰雨天整體更暗、偏冷偏灰；黃昏壓低，讓斜陽的暖光帶跳出來（環境反射是固定的白窗，黃昏時把它的比重降下來，房間才會真的變暖）
-      const hk = Math.pow(cur.hemi, 1.6);
+      // 12-10：白天下雨、燈全關時，木頭桌面和地板原本暗到幾乎全黑（看起來像貼圖不見）→ 白天的天光留一個下限：可以暗，但東西要看得出來。晚上不受影響（乘 day）
+      const hk = Math.max(Math.pow(cur.hemi, 1.6), (G.envFloor == null ? DAY_FLOOR : G.envFloor) * day);
       cA.setHSL(.09, .35 * cur.sat, .9); cB.setHSL(.07 + .5 * dawn, (.55 - .35 * dawn) * cur.sat, .78); cA.lerp(cB, warm);
       cB.setHSL(.58, .15, .85); cA.lerp(cB, cur.grey * .85 * (1 - warm * .5)); cB.setHSL(.6, .35, .55); cA.lerp(cB, dark);
       L.hemi.color.copy(cA);

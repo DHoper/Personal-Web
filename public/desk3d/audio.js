@@ -96,10 +96,14 @@ const AU = (() => {
   }
   // 雷聲：雷雨時跟著閃電打（env.js 呼叫）；近的雷比較大聲、有一聲脆的裂響
   function boom(g = .9) { if (!ctx) return; const t = now() + .05; if (g > .7) noise(ambBus, t, .5, 900, .6, 'lowpass', g * .35, .005, .5); const n = noise(ambBus, t + .08, 4.5, 110, .8, 'lowpass', g, .25, 4.2); n.fl.frequency.linearRampToValueAtTime(38, t + 3.8); }
-  let clockPan = null, clockPos = null;
+  let clockPan = null, clockPos = null; const CLOCK_G = .3;
+  // 12-10 使用者：「現在有聲音嗎？」→ 量過：原本那一下（窄頻雜訊、.18、半公尺外就開始衰減）在房間裡被底噪蓋掉，等於沒有聲音。
+  // 改成一聲短的「喀」（寬一點的雜訊 12 毫秒）加鐘殼的一點餘響，滴、答兩聲音高略不同；1.2 公尺內不衰減 → 坐在書桌前清楚聽得到，走到門邊還聽得見但小聲
   function clockTick() {
+    let k = 0;
     const tick = () => {
-      if (clockPos) { if (!clockPan) clockPan = panner(clockPos, .5); const t = now() + .01; noise(clockPan, t, .025, 3200, 4, 'bandpass', .18); }
+      if (clockPos) { if (!clockPan) { clockPan = panner(clockPos, 1.2); clockPan.rolloffFactor = 1; } const t = now() + .01, tock = k++ & 1;
+        noise(clockPan, t, .012, tock ? 2600 : 3400, 1.2, 'bandpass', CLOCK_G, .001); tone(clockPan, t, tock ? 1150 : 1450, .035, 'sine', CLOCK_G * .35, .001); }
       setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
     };
     tick();
