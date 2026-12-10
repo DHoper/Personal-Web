@@ -206,16 +206,23 @@
     }
   };
   // 直排（書立著時）：畫布 x 往右＝書往上，所以從畫布右邊往左排；中文字直立、英數整段轉 90° 由上往下讀
-  const vRuns = s => String(s).match(/[A-Za-z0-9.#+\/\-_ ]+|./gu) || [];
-  const vMeasure = (g, s, size, font) => { g.font = `${font.w} ${size}px ${font.f}`; return vRuns(s).reduce((a, t) => a + (CJK.test(t) || t.length === 1 && !/[A-Za-z0-9]/.test(t) ? size * 1.04 : g.measureText(t.trim()).width + size * .22), 0); };
+  // 12-10（b7 回報「Gödel, Escher, Bach」直排變成 G◦◦del ‚Escher）：原本只認 A–Z，ö、逗號被當成中文一個字一個字直立排 → 拉丁字母（含變音）、數字、半形標點整段一起轉
+  const vRuns = s => String(s).normalize('NFC').match(/[\p{Script=Latin}\p{M}\p{N}\s.,:;'’!?&()#+\/\-_]+|./gu) || [];
+  const vUp = t => !/[\p{Script=Latin}\p{N}]/u.test(t);   // 直立排的字（中日文、全形符號）；其餘整段轉 90°
+  const vMeasure = (g, s, size, font) => { g.font = `${font.w} ${size}px ${font.f}`; return vRuns(s).reduce((a, t) => a + (vUp(t) ? size * 1.04 : g.measureText(t.trim()).width + size * .22), 0); };
   const vText = (g, s, xTop, cy, size, font) => {
     g.font = `${font.w} ${size}px ${font.f}`; g.textBaseline = 'middle'; let x = xTop;
     vRuns(s).forEach(t => {
-      if (CJK.test(t) || t.length === 1 && !/[A-Za-z0-9]/.test(t)) { g.save(); g.translate(x - size * .52, cy); g.rotate(Math.PI / 2); g.textAlign = 'center'; g.fillText(t, 0, 0); g.restore(); x -= size * 1.04; }
+      if (vUp(t)) { g.save(); g.translate(x - size * .52, cy); g.rotate(Math.PI / 2); g.textAlign = 'center'; g.fillText(t, 0, 0); g.restore(); x -= size * 1.04; }
       else { const tt = t.trim(), tw = g.measureText(tt).width; g.save(); g.translate(x - size * .11, cy); g.rotate(Math.PI); g.textAlign = 'left'; g.fillText(tt, 0, 0); g.restore(); x -= tw + size * .22; }
     });
     return x;
   };
+  // 把書名斷成 n 行（只在空白處斷）：試所有斷點，取最長那行最短的；字數不夠斷就回 null
+  const splitLines = (s, n) => { const w = String(s).split(/\s+/); if (w.length < n) return null; let best = null, bl = 1e9;
+    const go = (i, acc) => { if (acc.length === n - 1) { const ls = [...acc, w.slice(i).join(' ')], m = Math.max(...ls.map(l => l.length)); if (m < bl) { bl = m; best = ls; } return; }
+      for (let j = i + 1; j <= w.length - (n - 1 - acc.length); j++) go(j, [...acc, w.slice(i, j).join(' ')]); };
+    go(0, []); return best; };
   const fitFont = (g, s, maxLen, size, font, vertical) => { for (let k = 0; k < 14; k++) { const L = vertical ? vMeasure(g, s, size, font) : (g.font = `${font.w} ${size}px ${font.f}`, g.measureText(s).width); if (L <= maxLen) break; size *= .9; } return size; };
   // 壓痕：燙金／盲壓的字周圍一圈 1px 微暗（真的燙金是壓凹進去的，不畫投影）
   const deboss = (g, mask, draw) => { if (!mask) { const f = g.fillStyle; g.fillStyle = 'rgba(0,0,0,.2)'; [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].forEach(([dx, dy]) => { g.save(); g.translate(dx, dy); draw(); g.restore(); }); g.fillStyle = f; } draw(); };
@@ -318,8 +325,15 @@
         if (b - a > mx) { const c = (a + b) / 2; a = c - mx / 2; b = c + mx / 2; }
         g.fillStyle = mask ? o.labM : col; g.fillRect(a, h * .1, b - a, h * .8);
         g.strokeStyle = gilt; g.lineWidth = gl; g.strokeRect(a + gl * 2.5, h * .16, b - a - gl * 5, h * .68);
-        g.fillStyle = gilt; const size = fitFont(g, txt, (b - a) * .82, h * sz, serif, stand);
-        deboss(g, mask, () => spText(txt, (a + b) / 2, size, serif));
+        // 12-10（b7 回報「The Design of Everyday Th」被擠成極小一行還截斷）：長書名在標籤裡斷成兩三行（真的皮面書也是這樣），每行字反而比較大
+        const maxL = (b - a) * .82; let lines = [txt], size = fitFont(g, txt, maxL, h * sz, serif, stand);
+        if (size < h * sz * .6) for (const n of [2, 3]) {
+          const ls = splitLines(txt, n); if (!ls) break;
+          const s2 = Math.min(...ls.map(l => fitFont(g, l, maxL, Math.min(h * sz, h * .6 / n / 1.12), serif, stand)));
+          if (s2 > size * 1.08) { size = s2; lines = ls; }
+        }
+        const dir = stand ? -1 : 1;   // 直排時字的「上」朝畫布 +y，下一行在 -y；平放照常往下
+        g.fillStyle = gilt; deboss(g, mask, () => lines.forEach((l, i) => spText(l, (a + b) / 2, size, serif, h / 2 + 1 + dir * (i - (lines.length - 1) / 2) * size * 1.12)));
       };
       lab(F[0], F[1], o.label, o.title, .42);
       const two = F.length >= 5 && o.label2;

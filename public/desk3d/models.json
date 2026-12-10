@@ -24,6 +24,7 @@
   "rubik_cube": null,
   "cactus": "models/cactus.glb",
   "marble_bust": "models/marble_bust.glb",
+  "hall_shelf": "models/hall_shelf.glb",
   "door": "models/door.glb",
   "light_switch": null,
   "pendant_lamp": "models/pendant_lamp.glb",

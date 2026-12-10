@@ -888,6 +888,9 @@ G.buildWorld = () => {
   reg(cac, { id: 'cactus', zone: 'shelf', name: '十二卷', verb: '摸一下', kind: 'use', use() { AU.play('rustle', G.wp(cac)); G.sayText('葉尖不刺手，硬得像指甲。'); } });
   // 12-10 使用者：「繼續優化和製作模型／布局也設計一下」→ 書架頂上一尊大理石胸像（Poly Haven marble_bust_01，CC0；blender/assets/marble_bust.py），不佔地板、右牆不再只有一座矮書架
   reg(G.node(group(S, RX - .20, 1.96, -.55, -Math.PI / 2), 'marble_bust'), { id: 'bust', zone: 'shelf', name: '大理石胸像', verb: '檢視', kind: 'view' });
+  // 12-10 使用者：「衣架後面沒牆裝飾很怪…但若掛上又也不合理」→ 衣帽架上方、比帽子（1.75）高的胡桃木壁架：板頂 1.98、深 20 公分、沿牆 z .27～.97，
+  // 油燈在靠門那頭、三本舊書在靠書櫃那頭（模型 koros-3d/blender/assets/hall_shelf.py，原點＝托架底、貼牆）
+  reg(G.node(group(S, RX, 1.798, .62, -Math.PI / 2), 'hall_shelf'), { id: 'hallshelf', zone: 'door', name: '壁架', verb: '檢視', kind: 'view' });
 
   // 12-09 使用者：房間太空 → 補家具與擺設（Tripo 生成的模型，models.json 有檔才會出現；沒有就是空的群組，不影響）
   // 左牆：扶手椅＋落地燈＋小圓桌（放電話，東西不要都擠在書桌）；前牆（門那面）左段：矮櫃（上面 Koros 像、水仙花瓶）、角落大盆栽；門右邊：衣帽架
