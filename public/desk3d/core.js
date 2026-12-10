@@ -7,8 +7,8 @@ const G = {};
   /* ---------- 低效模式（12-10） ----------
      記憶體少的手機自動切換：貼圖縮小、畫面解析度 1 倍、只留太陽的影子。電腦和記憶體夠的手機完全不變。
      G.LOW＝'' （完整）或原因字串。判定順序：
-       1. 網址 ?lowpower=1／?lowpower=0（強制，不記住）
-       2. 使用者在選單或提示上選過的（localStorage koros3d-low：'1' 低效、'0' 完整）
+       1. 網址 ?lowpower=1／?lowpower=0（強制，不記住；開發測試用，介面上沒有入口）
+       2. 12-10 晚 使用者：「根本不該讓人退出低效模式」→ 提示上的「改用完整效果」和選單開關都拿掉；以前存過的選擇（localStorage koros3d-low）一律不再採用
        3. 這個分頁剛才出過事（sessionStorage koros3d-lowauto）：顯示卡畫面遺失（ctx）、畫面太慢（fps）、整頁當掉重載（crash）
        4. 裝置：只看觸控裝置。navigator.deviceMemory ≤ 2（12-10：6 GB 的 Android 回報 4，不能誤傷一般新手機；4 GB 那級靠顯示卡、太慢、當掉重載接手）；舊顯示卡（Adreno 5 字頭以下、Mali-T／Mali-4 字頭／G31／G51、PowerVR、軟體算圖）；貼圖上限 ≤ 4096；
           iPhone 沒有 deviceMemory → 用螢幕點數認機型：短邊 ≤ 375 或 414 的都是 4 GB 以下（SE、8、X、XS、XR、11、12／13 mini），判低效；
@@ -31,8 +31,8 @@ const G = {};
       if (/iPhone|iPod/.test(navigator.userAgent) && (info.screen[0] <= 375 || info.screen[0] === 414)) return 'iphone';
       return '';
     };
+    if (saved != null) store(localStorage, 'koros3d-low', null);   // 舊版留下的選擇（尤其是「完整」）清掉，照裝置判定
     if (q) { info.forced = true; info.reason = q[1] === '1' ? 'url' : ''; }
-    else if (saved === '1' || saved === '0') { info.forced = true; info.reason = saved === '1' ? 'user' : ''; }
     else info.reason = auto || dev();
     return info;
   })();

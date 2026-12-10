@@ -917,7 +917,7 @@
     const hide = () => { if (note && note.classList.contains('on')) { note.classList.remove('on'); ss('koros3d-lownote', G.LOW); } };
     let gen = 0; const show = () => { if (!note || !G.LOW || G.LOW === 'user' || ss('koros3d-lownote') === G.LOW) return; gen++; note.classList.add('on'); };
     const later = ms => { const g = gen; setTimeout(() => { if (g === gen) hide(); }, ms); };   // 過一陣子自己收；中途又跳出新的提示就不收那一則
-    if (note) { $('lowFull').addEventListener('click', () => G.lowSet(false)); $('lowOk').addEventListener('click', hide); }
+    if (note) $('lowOk').addEventListener('click', hide);   // 12-10 晚 使用者：不讓人退出低效模式 →「改用完整效果」和選單開關（pLow）都拿掉了
     if (pl) pl.addEventListener('click', () => { AU.play('ui'); G.lowSet(!G.LOW); });
     G.lowNoteLater = later; G.lowRuntime = why => { if (G.LOW) return; G.LOW = G.lowInfo.reason = why; ss('koros3d-lowauto', why); R.setPixelRatio(1); resize(); applyShadows(); paint(); show(); later(12000); };
     paint(); show(); }
