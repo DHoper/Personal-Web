@@ -85,7 +85,7 @@
   // 座位改成資料（2.5）：P.sit 存座位名稱；起身回到 rise、把那張椅子的碰撞框放回去
   const SEATS = {
     desk: { pos: [0, -.92], eye: 1.13, yaw: 0, turn: 1.3, down: 1.05, up: .9, rise: [0, -.42], col: () => G.chairCol, say: 'sit', before() { W.chair.position.z = -.82; } },
-    armchair: { pos: [-1.45, .3], eye: 1.05, yaw: -.7, turn: 1.3, down: .7, up: .9, rise: [-.82, .3], col: () => W.armCol, say: 'sitArm', reach: .95 },
+    armchair: { pos: [-.85, .72], eye: 1.05, yaw: 1.55, turn: 1.3, down: .7, up: .9, rise: [-.05, .72], col: () => W.armCol, say: 'sitArm', reach: .95 },   // 12-10 深夜壁爐 A 案：椅子在 (-.75,.72) 面向左牆的火；起身往房間那邊站
   };
   let sitAt = 0;
   G.toggleSit = seat => {
@@ -275,13 +275,14 @@
        → 改用事件本身帶的時間（手指真正按下、放開的時刻）；長按的計時器如果是被卡住才晚到，先讓排在後面的「放開」處理完再決定 */
   const TAP_SLOP = 10, LONG_MS = 450;
   const evT = e => { const n = performance.now(), t = e.timeStamp; return t > 0 && Math.abs(n - t) < 5000 ? t : n; };   // 舊瀏覽器的 timeStamp 不是同一個起點時退回現在的時間
-  const longView = me => { const r = pickFinger(me.x0, me.y0); if (r) { me.long = 1; picked = null; ui.prompt.classList.remove('on'); openView(r); } };
+  // 長按：拿得起來的直接拿起（熟手用）；固定的東西照點一下處理（浮出名稱和按鈕）
+  const longView = me => { const r = pickFinger(me.x0, me.y0); if (!r) return; me.long = 1; if (canHold(r.userData.def)) { picked = null; ui.prompt.classList.remove('on'); hover = r; inspect(r); } else { picked = hover = r; showPrompt(r, me.x0, me.y0); } };
   cv.addEventListener('touchstart', e => {
     e.preventDefault();
     // 12-10 使用者：「雙手指縮放時很容易讓物品旋轉或換視角」→ 第二指一落下就進入縮放：停掉轉動慣性，之後到全部手指離開前都不當拖曳
     if (e.touches.length === 2) { if (tch) { tch.pinch = tdist(e.touches); tch.pinched = 1; tch.drag = 1; clearTimeout(tch.lp); if (insp) insp.vx = insp.vy = 0; } return; }
     const t = e.touches[0]; tch = { x0: t.clientX, y0: t.clientY, lx: t.clientX, ly: t.clientY, t0: evT(e), drag: 0 };
-    // 長按 450ms：直接檢視指著的東西（熟手用）
+    // 長按 450ms：直接拿起指著的東西（熟手用）
     if (state === 'play') {
       const me = tch, due = me.t0 + LONG_MS;
       const fire = again => {
@@ -322,7 +323,7 @@
     tch = null;
   }, { passive: false });
   addEventListener('touchcancel', () => { if (tch) { clearTimeout(tch.lp); tch = null; drag = null; } });   // 來電、系統手勢打斷：這一下不算
-  $('mExit').addEventListener('click', () => { AU.play('ui'); if (state === 'view') { G.viewClose && G.viewClose(); return; } if (state === 'inspect') putBack(false); else leave(false); });
+  $('mExit').addEventListener('click', () => { AU.play('ui'); if (state === 'inspect') putBack(false); else leave(false); });
   $('mMenu').addEventListener('click', () => { AU.play('ui'); setState('pause'); });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   // 滾輪：拿在手上時調遠近；走動時拉近視角（望遠）；近看時靠近／退後
@@ -335,16 +336,15 @@
     if (e.code === 'KeyH' && state === 'play') { helpOn = !helpOn; return; }
     if (state === 'play') {
       if (e.code === 'KeyE') { if (MOUSE && !hover) return; interact(); }
-      if (e.code === 'KeyV' && hover) openView(hover);
+      if (e.code === 'KeyV' && hover && !e.repeat) second(hover);   // V＝拿起（拿得起來的才有）
       if (e.code === 'Space' && P.sit) G.toggleSit();
       if (e.code === 'Tab') { e.preventDefault(); }
       // 滑鼠鎖定已解除時（Esc 放回、關檢視之後）按 Esc 開選單
       if (e.code === 'Escape' && !locked && performance.now() - pausedAt > 350) { AU.play('ui'); setState('pause'); }
     } else if (state === 'inspect') {
-      if (e.code === 'KeyE' || e.code === 'Escape') putBack(e.code === 'KeyE');
+      if (((e.code === 'KeyE' || e.code === 'KeyV') && !e.repeat) || e.code === 'Escape') { putBack(e.code !== 'Escape'); return; }   // 按住不放的連發不算（不然拿起來馬上又放回去）
       if (e.code === 'KeyF' && insp.def.second) runSecond();
       else if (e.code === 'KeyF' && insp.def.alt) { insp.def.alt.run(); }
-      if (e.code === 'KeyV') openView(insp.obj);
       if ((e.code === 'ArrowRight' || e.code === 'ArrowLeft') && insp.def.pages) turnPage(e.code === 'ArrowRight' ? 1 : -1);
     } else if (state === 'focus' && foc && foc.name === 'typewriter') {
       if (e.code === 'Escape') leave(false);
@@ -353,7 +353,6 @@
       else if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) qIn.focus({ preventScroll: true });
     } else if (state === 'focus' || state === 'card') {
       if (e.code === 'KeyE' || e.code === 'Escape') leave(e.code === 'KeyE');
-      if (e.code === 'KeyV' && state === 'card' && cardRoot) { const r = cardRoot; leave(false); openView(r); }
     } else if (state === 'pause' && e.code === 'Escape' && performance.now() - pausedAt > 350) { AU.play('ui'); setState('play'); if (!noLock && !TOUCH) ui.resume.classList.add('on'); }
     if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   });
@@ -361,11 +360,8 @@
   addEventListener('blur', () => keys.clear());
 
   /* ---------- 互動 ---------- */
-  const ray = new T.Raycaster(); ray.far = 2.3; ray.layers.enable(1);
-  // 拿在手上的東西畫在第 1 層，最後蓋在畫面最上面，不會卡進桌子或牆
-  const setLayer = (o, l) => o.traverse(c => c.layers.set(l));
-  S.traverse(o => { if (o.isLight) o.layers.enable(1); });
-  let held = 0;
+  const ray = new T.Raycaster(); ray.far = 2.3;
+  // 拿在手上的東西移到展示層（viewer.js：另一張疊在上面的畫布），不會卡進桌子或牆
   const center = new T.Vector2(0, 0);
   // 12-09 渲染優化：r128 的網格射線會先把整個網格的三角形全部算完才看距離（垃圾桶 22 萬面），
   // 所以先用包圍球剔掉「在 far 之外」或「射線根本碰不到」的網格，剩下的才交給 three（結果完全一樣）
@@ -409,12 +405,12 @@
   const heldHits = () => insp ? G.hitList.filter(m => m.userData.root === insp.obj) : G.hitList;
   function pickMouse(list) { ray.setFromCamera(mouse, cam); ray.far = 10; const h = ray.intersectObjects(list || G.hitList, false)[0]; return h ? h.object.userData.root : null; }
   const verbOf = d => typeof d.verb === 'function' ? d.verb() : d.verb;
-  // 提示兩行：名稱／動作。走動時最多 E 和 V；沒有實際動作的（kind view）只有「E 檢視」（2.3）
+  // 提示兩行：名稱／動作。最多兩顆：第一顆（E）＝有動作就是動作，否則「拿起」或「走近看」；第二顆（V）＝有動作又拿得起來的才有「拿起」。固定又沒動作的只有名稱
   // 鍵盤模式放在準星右側；只用滑鼠、觸控模式浮在游標／手指旁，動作是可以點的鈕
   function promptHtml_(d) {
-    const v = verbOf(d) || '', only = d.kind === 'view';
-    if (TOUCH || MOUSE) return `<b class="pn">${esc(d.name || '')}</b><span class="pa">${only ? '' : `<a href="#" class="pb" data-a="e">${esc(v)}</a>`}${d.noView ? '' : '<a href="#" class="pb" data-a="v">檢視</a>'}</span>`;
-    return `<b class="pn">${esc(d.name || '')}</b><span class="pa">${only ? '' : `<kbd>E</kbd>${esc(v)}`}${d.noView ? '' : '<kbd class="k2">V</kbd>檢視'}</span>`;
+    const a = d.kind === 'view' ? '' : d.kind === 'inspect' ? '拿起' : (verbOf(d) || ''), b = d.hold && d.kind !== 'inspect' ? '拿起' : '', nm = `<b class="pn">${esc(d.name || '')}</b>`;
+    if (TOUCH || MOUSE) return nm + `<span class="pa">${a ? `<a href="#" class="pb" data-a="e">${esc(a)}</a>` : ''}${b ? `<a href="#" class="pb" data-a="v">${b}</a>` : ''}</span>`;
+    return nm + `<span class="pa">${a ? `<kbd>E</kbd>${esc(a)}` : ''}${b ? `<kbd class="k2">V</kbd>${b}` : ''}</span>`;
   }
   function showPrompt(r, x, y) {
     const html = promptHtml_(r.userData.def); if (html !== promptHtml) { ui.prompt.innerHTML = html; promptHtml = html; }
@@ -426,36 +422,39 @@
   function interact() {
     const r = hover; if (!r) return; const d = r.userData.def; _pk = -1e9;   // 用過東西後（開抽屜、東西藏起來）下一格重新判斷準星，不沿用快取
     hintDid('use');
-    if (d.kind === 'view') return;   // 12-09 晚 使用者：點一下不檢視，檢視只走 V／檢視鈕
+    if (d.kind === 'view') return;   // 固定又沒有動作的：只有名稱
+    if (d.kind === 'look') return lookAt(r);
     if (d.kind === 'use') { d.use(); return; }
     if (d.kind === 'inspect') return inspect(r);
     if (d.kind === 'focus') return focus(d.focus);
     if (d.kind === 'card') { if (d.use) d.use(); cardRoot = r; setState('card'); showActions(d, 'leave'); readShow(d, true); }
   }
 
-  /* ---------- 獨立檢視（12-09）：任何物件都能單獨拿出來看，場景裡的原物不動（viewer.js） ---------- */
-  function openView(r) {
-    if (r && r.userData.def && r.userData.def.noView) return;   // 12-10 使用者：「門窗這種東西 就不用開放檢視了吧」
-    if (!r || !G.viewItem) return;
-    hintDid('view');
-    // 拿在手上時手上的東西藏起來（不然主畫面和檢視畫布會各畫一份）；關掉後回到原本的狀態，鍵盤關掉的直接重新鎖滑鼠
-    const prev = state, held0 = prev === 'inspect' && insp ? insp.obj : null, back = () => {
-      if (held0) held0.visible = true;
-      if (d.pages && d.pages.coverHi && !(insp && insp.obj === r)) d.pages.coverHi(false);
-      setState(prev);
-      if (prev === 'play') lock();
-      else if (prev === 'inspect' && insp) { showActions(insp.def); readShow(insp.def); }
-    };
-    const d = r.userData.def, vr = d.viewRoot || r;   // 只掛隱形網格的物件（軟木板）用 viewRoot 顯示
-    readHide(); hideActions(); ui.prompt.classList.remove('on');
-    setState('view'); if (document.pointerLockElement) document.exitPointerLock();
-    if (held0) held0.visible = false;
-    if (d.pages && d.pages.coverHi) d.pages.coverHi(true);
-    try { G.viewItem(vr, d, back); } catch (e) { console.error('檢視失敗', e); try { G.viewClose(); } catch (e2) { } if (state === 'view') back(); }   // 出錯也不能卡在檢視狀態
-  }
-  G.openView = openView;
-  // 提示上的按鈕（只用滑鼠、觸控）：[動作] [檢視]
-  ui.prompt.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const r = picked || hover; if (!r) return; hover = r; picked = null; ui.prompt.classList.remove('on'); if (b.dataset.a === 'v') openView(r); else interact(); });
+  /* ---------- 拿起／走近看 的分類（12-10 合併「拿起」「檢視」） ----------
+     每件東西只有兩種：
+     ・拿得起來的（kind inspect，或有自己的動作又能拿的 def.hold）：只有一種看法「拿起」——真的那一件移到展示層（viewer.js），房間在後面變暗，
+       轉動、遠近、讀文字、翻頁、翻面、摺報紙都在手上做；放回去才回到房間
+     ・固定的：不能拿。有動作的照舊（開關燈、抽屜、坐下、開窗…）；值得細看的是「走近看」（kind look，鏡頭靠過去）；其餘只顯示名稱（kind view）
+     表在這裡一次改完（world.js 各處的登記不動）：欄位同 def.inspect（d 最近距離、s 放大、face 平躺的東西立起來正對鏡頭、yaw／pitch 一拿起的角度） */
+  const HOLD_ALSO = {   // 有自己的動作、也拿得起來：兩顆鈕〔動作〕〔拿起〕
+    mug: { d: .36, s: 1.4, yaw: -1.55, pitch: .22 }, stamp: { d: .3, s: 1.8, yaw: -.5, pitch: .14 }, radio: { d: .45, s: 1.25, yaw: -.45, pitch: .14 },
+    globe: { d: .5, s: 1.15, yaw: -.4, pitch: .1 }, cube: { d: .3, s: 1.9, yaw: -.6, pitch: .4 }, cactus: { d: .34, s: 1.6, yaw: -.4, pitch: .14 } };   // 俯角給小一點：東西在畫面左半邊，俯太多看起來會歪
+  const HOLD_NOW = {    // 原本只能看、現在拿得起來
+    phonepad: { d: .32, s: 1.5, face: 1 }, addrbook: { d: .36, s: 1.3, face: 1 }, magazines: { d: .5, s: 1, face: 1 }, 'wall.postcard': { d: .3, s: 1.7 },
+    'mantel.amphora': { d: .45, s: 1.3, yaw: 0, pitch: .1 }, 'mantel.capital': { d: .4, s: 1.5, yaw: -.3, pitch: .3 } };   // 12-10 深夜：壁爐檯上的陶瓶、柱頭殘塊拿得起來；燭台、壁爐本身不能拿（壁爐是〔點火／熄火〕）
+  const LOOK = {        // 固定、值得細看：走近看（yaw 鏡頭左右繞一點、k 距離倍數、up 鏡頭抬高）
+    'art.babel': {}, 'art.melencolia': {}, 'art.formosa': {}, herbarium: {}, specimen: {}, bust: { up: .04 }, koros: { up: .05 }, 'wall.letters': {}, 'wall.keys': {} };
+  G.items.forEach(o => { const d = o.userData.def; if (!d) return; delete d.noView;
+    if (HOLD_ALSO[d.id]) { d.hold = 1; d.inspect = d.inspect || HOLD_ALSO[d.id]; }
+    else if (HOLD_NOW[d.id]) { d.kind = 'inspect'; d.verb = '拿起'; d.inspect = d.inspect || HOLD_NOW[d.id]; }
+    else if (LOOK[d.id]) { d.kind = 'look'; d.verb = '走近看'; d.look = LOOK[d.id]; }
+    else if (d.kind === 'view') d.verb = ''; });
+  function canHold(d) { return !!d && (d.kind === 'inspect' || !!d.hold); }
+  // 第二顆（V）：拿起
+  function second(r) { if (!r || !canHold(r.userData.def)) return; hover = r; picked = null; ui.prompt.classList.remove('on'); inspect(r); }
+  G.canHold = canHold;
+  // 提示上的按鈕（只用滑鼠、觸控）：[動作] [拿起]
+  ui.prompt.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const r = picked || hover; if (!r) return; hover = r; picked = null; ui.prompt.classList.remove('on'); if (b.dataset.a === 'v') second(r); else interact(); });
   ui.prompt.addEventListener('mousedown', e => e.stopPropagation());
 
   /* ---------- 檢視 ---------- */
@@ -463,8 +462,9 @@
   function inspect(obj, fromFocus) {
     const d = obj.userData.def, o = d.inspect || {};
     insp = { obj, def: d, parent: obj.parent, pos: obj.position.clone(), quat: obj.quaternion.clone(), scl: obj.scale.clone(), q: new T.Quaternion(), vx: 0, vy: 0, zoom: 1, back: false, fromFocus };
-    S.attach(obj);
-    AU.play('pick', G.wp(obj)); setLayer(obj, 1); held++;
+    // 正在飛回原位的又被拿起：沿用它原本的位置紀錄（不然會把「半路上」當成原位）
+    { const j = returning.findIndex(x => x.obj === obj); if (j >= 0) { const x = returning.splice(j, 1)[0]; insp.parent = x.parent; insp.pos = x.pos; insp.quat = x.quat; insp.scl = x.scl; } }
+    AU.play('pick', G.wp(obj)); G.stage.attach(obj); G.stage.show(d); hintDid('view');   // 真的這一件移到展示層（viewer.js）
     if (d.pages && d.pages.coverHi) d.pages.coverHi(true);   // 低效模式：封面換回原圖（book.js）
     { const o = d.inspect || {}; let w;
       let hh;
@@ -476,6 +476,7 @@
         if (!d.onInspect) { insp.c = b.getCenter(new T.Vector3()); insp.ctr = obj.worldToLocal(insp.c.clone());
         insp.depth = Math.min(sz.x, sz.y, sz.z) / Math.max(1e-3, obj.scale.x) * (o.s || 1); } }   // 有厚度的東西（花瓶、筆筒）前半部比中心近、看起來更大 → 距離再退半個厚度，薄的紙卡不受影響
       insp.fit = w; insp.fitH = hh;
+      if (o.yaw || o.pitch) { insp.yaw = o.yaw || 0; insp.pitch = o.pitch || 0; rotQ(0, 0); }   // 一拿起的角度（立體的東西稍微側一點、俯一點，不是正正地對著）
       // 12-10 使用者：「若不打算做背面，就不要讓人可以翻到背面」→ 薄的紙類（便條、郵票卡、信封、報紙…）沒有「翻面」動作的，只能左右轉約 55°，看不到沒畫的背面
       if (!d.book && !(d.alt && /翻面/.test(d.alt.label || ''))) { const sz = visBox(obj).getSize(new T.Vector3()); if (Math.min(sz.x, sz.y, sz.z) < .15 * Math.max(sz.x, sz.y, sz.z)) insp.yawLim = .95; } }
     if (d.onInspect) d.onInspect();
@@ -500,7 +501,7 @@
   G.focusOn = name => focus(name);
   function putBack(relock) {
     if (!insp) return; const i = insp; i.back = true; if (i.def.onPut) i.def.onPut();
-    i.obj.visible = true; returning.push(i); insp = null; hideActions(); readHide();
+    i.obj.visible = true; returning.push(i); insp = null; hideActions(); readHide(); G.stage.hide();
     if (i.fromFocus) { setState('focus'); showFocusUI(); return; }
     setState('play'); if (relock || TOUCH) lock(); else if (!noLock) ui.resume.classList.add('on');
   }
@@ -510,7 +511,9 @@
     if (insp) {
       const o = insp.def.inspect || {}, obj = insp.obj;
       // 12-10 桌機：閱讀欄開著時蓋住右邊一塊 → 拿在手上的東西移到左邊露出來那塊的正中間，寬度不夠就退遠一點，整個看得到（收起時右邊還留一條 34px）
-      const pw = innerWidth > 700 && rd.el && rd.el.classList.contains('on') ? (rd.el.classList.contains('off') ? 34 : rd.el.offsetWidth) / innerWidth : 0;
+      // 沒有閱讀欄的東西右邊是名稱和說明（viewer.js 的 #cap）→ 一樣讓開
+      const cr = G.stage.capRect();
+      const pw = Math.max(innerWidth > 700 && rd.el && rd.el.classList.contains('on') ? (rd.el.classList.contains('off') ? 34 : rd.el.offsetWidth) / innerWidth : 0, cr && cr.side ? (innerWidth - cr.left + 24) / innerWidth : 0);
       const ht = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, off = -Math.max(pw * ht * insp.zoom, innerWidth > 900 ? .13 : 0);
       const dist = Math.max(o.d || .5, fitDist(insp.fit || .3, 1.12, insp.fitH || 0) + (insp.depth || 0) / 2, (insp.fit || .3) / 2 / (ht * Math.max(.4, 1 - pw)) * 1.12 + (insp.depth || 0) / 2);
       // 12-10 晚 使用者：「手機檢視物品都很容易被擠到上面，下方文字不該擠到物件空間，應該是上浮一層」→ 手機的文字面板只浮在上層，拿在手上的東西不再往上推、不再退遠
@@ -530,7 +533,7 @@
       tmpV.copy(i.pos).applyMatrix4(i.parent.matrixWorld);
       i.parent.getWorldQuaternion(tmpQ2); tmpQ.copy(tmpQ2).multiply(i.quat);
       obj.position.lerp(tmpV, k); obj.quaternion.slerp(tmpQ, k); obj.scale.lerp(i.scl, k);
-      if (obj.position.distanceTo(tmpV) < .003) { i.parent.attach(obj); obj.position.copy(i.pos); obj.quaternion.copy(i.quat); obj.scale.copy(i.scl); returning.splice(j, 1); AU.play('place', G.wp(obj)); setLayer(obj, 0); held = Math.max(0, held - 1);
+      if (obj.position.distanceTo(tmpV) < .003) { G.stage.detach(obj, i.parent); obj.position.copy(i.pos); obj.quaternion.copy(i.quat); obj.scale.copy(i.scl); returning.splice(j, 1); AU.play('place', G.wp(obj));
         if ((TOUCH || G.LOW) && i.def.pages && i.def.pages.freeGpu) i.def.pages.freeGpu();
         if (i.def.pages && i.def.pages.coverHi && !(insp && insp.obj === obj)) i.def.pages.coverHi(false); }   // 手機：書放回去，書頁佔的顯示記憶體放掉（book.js）
     }
@@ -573,7 +576,7 @@
     const btn = (id, k, t) => `<a class="k" href="#" data-act="${id}">${TOUCH ? '' : `<kbd>${k}</kbd>`}${esc(t)}</a>`;
     let h = '';
     if (kind === 'leave') h = (TOUCH ? '' : btn('leave', foc && foc.name === 'typewriter' ? 'Esc' : 'E', '離開'));
-    else if ((TOUCH || MOUSE) && d) { if (d.alt || (d.second && !(insp && insp.fromFocus))) h += btn('f', 'F', d.alt ? d.alt.label : d.second.label); if (readHas(d)) h += btn('t', 'T', '文字'); h += btn('v', 'V', '檢視'); h += btn('put', 'E', '放回'); }   // 12-09 晚：只用滑鼠也要有鈕，不能還得按鍵盤
+    else if ((TOUCH || MOUSE) && d) { if (d.alt || (d.second && !(insp && insp.fromFocus))) h += btn('f', 'F', d.alt ? d.alt.label : d.second.label); if (readHas(d)) h += btn('t', 'T', '文字'); h += btn('put', 'E', '放回'); }   // 12-09 晚：只用滑鼠也要有鈕，不能還得按鍵盤
     (extra || []).forEach(([t], i) => { h += `<a class="k" href="#" data-act="x${i}"><kbd>↗</kbd>${esc(t)}</a>`; });
     ui.act.innerHTML = h; ui.act._extra = extra || []; ui.act._fl = d && d.alt && kind !== 'leave' && /data-act="f"/.test(h) ? d.alt.label : undefined;
     pagerSync(kind !== 'leave' && d);
@@ -584,7 +587,7 @@
   }
   ui.act.addEventListener('click', e => {
     const a = e.target.closest('[data-act]'); if (!a) return; e.preventDefault(); e.stopPropagation(); const k = a.dataset.act;
-    if (k === 'leave') leave(false); else if (k === 'put') putBack(false); else if (k === 't') readToggle(); else if (k === 'v') { if (insp) openView(insp.obj); }
+    if (k === 'leave') leave(false); else if (k === 'put') putBack(false); else if (k === 't') readToggle();
     else if (k === 'f') { if (insp && insp.def.second && !insp.fromFocus) runSecond(); else if (insp && insp.def.alt) insp.def.alt.run(); }
     else if (k[0] === 'x') { const x = (ui.act._extra || [])[+k.slice(1)]; if (x) x[1](); }
   });
@@ -665,6 +668,27 @@
       const d = Math.max(.16, fitDist(s.w * 1.08, 1.06, s.h * 1.04)); return { pos: ctr.clone().add(n.multiplyScalar(d)), look: ctr }; },
     corkboard: () => { const dz = innerWidth > 900 ? -.3 : 0, d = Math.min(3.6, Math.max(1.1, fitDist(1.36, 1.05, .6))); return { pos: new T.Vector3(-2.1 + d, 1.5, -1.0 + dz), look: new T.Vector3(-2.1, 1.5, -1.0 + dz) }; },
   };
+  /* 走近看（固定、值得細看的東西：掛畫、地圖、標本、胸像…）：鏡頭的位置從外框算。
+     靠牆的薄東西正對它朝房間的那一面；立體的從它的正面看。右邊（直式手機是下面）有名稱和說明，東西擺在沒被蓋住的那一塊中間 */
+  function lookPose(r) {
+    const o = r.userData.def.look || {}, b = visBox(r), c = b.getCenter(new T.Vector3()), sz = b.getSize(new T.Vector3());
+    const thinX = sz.x < .35 * Math.max(sz.y, sz.z) && sz.x <= sz.z, thinZ = !thinX && sz.z < .35 * Math.max(sz.x, sz.y), n = new T.Vector3();
+    if (thinX) n.set(c.x > 0 ? -1 : 1, 0, 0); else if (thinZ) n.set(0, 0, c.z > 0 ? -1 : 1);
+    else { n.set(0, 0, 1).applyQuaternion(r.getWorldQuaternion(new T.Quaternion())).setY(0); if (n.lengthSq() < 1e-4) n.set(-c.x, 0, -c.z); n.normalize(); }
+    if (o.yaw) n.applyAxisAngle(AY, o.yaw);
+    const w = (thinX ? sz.z : thinZ ? sz.x : Math.max(sz.x, sz.z)) * 1.12, h = sz.y * 1.12, vt = Math.tan(baseFov() * Math.PI / 360), ht = vt * cam.aspect, cr = G.stage.capRect();
+    const pw = cr && cr.side ? (innerWidth - cr.left + 24) / innerWidth : 0, pf = cr && !cr.side ? Math.min(.4, cr.height * .8 / innerHeight) : 0;
+    const d = Math.max(.28, (w / 2) / (ht * (1 - pw)) * 1.06, (h / 2) / (vt * .86 * (1 - pf)) * 1.06) * (o.k || 1);
+    const sh = new T.Vector3().crossVectors(AY, n).normalize().multiplyScalar(pw * ht * d); sh.y -= pf * vt * d;
+    return { pos: c.clone().addScaledVector(n, d).add(sh).add(new T.Vector3(0, o.up || 0, 0)), look: c.clone().add(sh) };
+  }
+  FOCUS.look = () => lookPose(foc.obj);
+  function lookAt(r) {
+    readHide(); G.stage.caption(r.userData.def, true);
+    foc = { name: 'look', obj: r, ...lookPose(r) };
+    camLook.copy(cam.position).add(new T.Vector3(0, 0, -1).applyQuaternion(cam.quaternion));
+    setState('focus'); showFocusUI(); AU.play('ui');
+  }
   function focus(name) {
     // 打字機：站著按時先坐下，鏡頭到位後再推到紙前（2.5）
     if (name === 'typewriter' && P.sit !== 'desk') { if (P.sit) G.toggleSit(); G.toggleSit('desk'); setTimeout(() => { if (state === 'play') focus('typewriter'); }, 650); return; }
@@ -680,7 +704,7 @@
     if (!foc) return;
     if (foc.name === 'typewriter') { ui.tw.classList.add('on'); hideActions(); }   // 題目欄自己寫「Esc 離開」；輸入框點了或開始打字才聚焦
     if (foc.name === 'laptop') showActions(null, 'leave', scr.win && scr.win.id === 'site' ? [[SITE.label, openSite]] : null);   // 開著「個人網站」視窗時，右下多一顆開新分頁的鈕
-    if (foc.name === 'corkboard' || foc.name === 'calendar') showActions(null, 'leave');
+    if (foc.name === 'corkboard' || foc.name === 'calendar' || foc.name === 'look') showActions(null, 'leave');
   }
   function leave(relock) {
     if (state === 'card') { const d = cardRoot && cardRoot.userData.def; cardRoot = null; if (d && d.onLeave) d.onLeave(); hideActions(); readHide(); setState('play'); if (relock) lock(); else if (!noLock) ui.resume.classList.add('on'); return; }
@@ -705,9 +729,6 @@
   qList.addEventListener('click', e => { const b = e.target.closest('.q'); if (b) { qList.querySelectorAll('.q.on').forEach(x => x.classList.remove('on')); b.classList.add('on', 'done'); ask(b.textContent); } });
   qList.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.q')) e.target.click(); });
   $('twgo').addEventListener('click', () => $('twform').requestSubmit());
-  // 題目欄旁的「檢視」：打字機單獨拿出來看，關掉回到問答
-  const twLook = () => { if (state !== 'focus' || !foc || foc.name !== 'typewriter') return; finishTyping(); qIn.blur(); const back = () => { if (state === 'focus' && foc && foc.name === 'typewriter') showFocusUI(); }; ui.tw.classList.remove('on'); setState('view'); try { G.viewItem(W.tw.root, W.tw.root.userData.def, () => { setState('focus'); back(); }); } catch (er) { setState('focus'); back(); } };
-  $('twlook').addEventListener('click', e => { e.preventDefault(); twLook(); });
   $('twform').addEventListener('submit', e => { e.preventDefault(); if (typing) { finishTyping(); return; } const v = qIn.value.trim(); if (v) { ask(v); qIn.value = ''; } });
   let misses = 0;
   function match(q) {
@@ -836,8 +857,8 @@
   let lastInput = performance.now(), stateAt = performance.now(), firstPlay = true;
   ['keydown', 'mousemove', 'mousedown', 'wheel'].forEach(ev => addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true }));
   // 操作列只說按鍵、不指方向；C 蹲低不列（按鍵保留）（2.2）
-  const HINTS_T = { play: [['walk', '<kbd>點地板</kbd>走過去'], ['look', '<kbd>拖曳</kbd>看'], ['zoom', '<kbd>雙指</kbd>拉近'], ['use', '<kbd>點東西</kbd>選取'], ['view', '<kbd>長按</kbd>檢視']], inspect: '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span>', focus: '<span><kbd>點</kbd>選擇</span><span><kbd>雙指</kbd>遠近</span><span><kbd>✕</kbd>離開</span>', card: '<span><kbd>✕</kbd>離開</span>', view: '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span><span><kbd>✕</kbd>關閉</span>' };
-  const HINTS = { play: [['walk', '<kbd>W A S D</kbd>走動'], ['look', '<kbd>滑鼠</kbd>看'], ['use', '<kbd>E</kbd>互動'], ['view', '<kbd>V</kbd>檢視'], ['menu', '<kbd>Esc</kbd>選單']], inspect: '', focus: '<span><kbd>滑鼠</kbd>點選</span><span><kbd>滾輪</kbd>遠近</span><span><kbd>E</kbd>離開</span>', card: '<span><kbd>E</kbd>離開</span><span><kbd>右鍵</kbd>返回</span>' };
+  const HINTS_T = { play: [['walk', '<kbd>點地板</kbd>走過去'], ['look', '<kbd>拖曳</kbd>看'], ['zoom', '<kbd>雙指</kbd>拉近'], ['use', '<kbd>點東西</kbd>選取'], ['view', '<kbd>長按</kbd>拿起']], inspect: '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span>', focus: '<span><kbd>點</kbd>選擇</span><span><kbd>雙指</kbd>遠近</span><span><kbd>✕</kbd>離開</span>', card: '<span><kbd>✕</kbd>離開</span>' };
+  const HINTS = { play: [['walk', '<kbd>W A S D</kbd>走動'], ['look', '<kbd>滑鼠</kbd>看'], ['use', '<kbd>E</kbd>互動'], ['view', '<kbd>V</kbd>拿起'], ['menu', '<kbd>Esc</kbd>選單']], inspect: '', focus: '<span><kbd>滑鼠</kbd>點選</span><span><kbd>滾輪</kbd>遠近</span><span><kbd>E</kbd>離開</span>', card: '<span><kbd>E</kbd>離開</span><span><kbd>右鍵</kbd>返回</span>' };
   const HINTS_M = { play: [['walk', '<kbd>點地板</kbd>走過去'], ['look', '<kbd>拖曳</kbd>看'], ['use', '<kbd>點東西</kbd>互動'], ['zoom', '<kbd>滾輪</kbd>拉近'], ['menu', '<kbd>右上 ☰</kbd>選單']], inspect: '', focus: '<span><kbd>點</kbd>選擇</span><span><kbd>滾輪</kbd>遠近</span><span><kbd>右鍵</kbd>離開</span>', card: '<span><kbd>右鍵</kbd>離開</span>' };
   /* 走動時的操作列（12-10 改）：每個動作做過一次，那一格就淡出；全部做過、或在房間裡待滿 30 秒，整排收成左下角的「?」，按 H 或點它叫回來（叫回來時每格都在）。
      原本整排要等到第一次互動才收，手機直式排成兩行，會跟旁白疊在一起。旁白在操作列還在時往上讓位（index.html 的 body.hinting #say） */
@@ -849,7 +870,7 @@
     hintDone.add(k); hintFade.set(k, performance.now() + 650);
     if (playCells().every(c => hintDone.has(c[0]))) setTimeout(() => { helpUsed = true; }, 650);
   }
-  const hintFor = s => s === 'play' && P.sit ? (TOUCH || MOUSE ? '<span><kbd>點地板</kbd>起身</span>' : '<span><kbd>空白鍵</kbd>起身</span>') : s === 'play' ? playHint() : s === 'inspect' && insp ? inspHint(insp.def) : ((MOUSE && HINTS_M[s]) || (TOUCH ? HINTS_T : HINTS)[s] || '');
+  const hintFor = s => s === 'play' && P.sit ? (TOUCH || MOUSE ? '<span><kbd>點地板</kbd>起身</span>' : '<span><kbd>空白鍵</kbd>起身</span>') : s === 'play' ? playHint() : s === 'inspect' && insp ? inspHint(insp.def) : s === 'focus' && foc && foc.name === 'look' ? (TOUCH ? '<span><kbd>雙指</kbd>遠近</span><span><kbd>✕</kbd>離開</span>' : MOUSE ? '<span><kbd>滾輪</kbd>遠近</span><span><kbd>右鍵</kbd>離開</span>' : '<span><kbd>滾輪</kbd>遠近</span><span><kbd>E</kbd>離開</span>') : ((MOUSE && HINTS_M[s]) || (TOUCH ? HINTS_T : HINTS)[s] || '');
   function helpSeen() { }   // 舊的「第一次互動就整排收起」拿掉了，呼叫的地方留著不動
   $('help') && $('help').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); helpOn = !helpOn; });
   $('help') && $('help').addEventListener('mousedown', e => e.stopPropagation());
@@ -1057,7 +1078,7 @@
     }
     else if (!(state === 'play' && MOUSE)) canvasHot = false;
     curFrame();
-    { const want = (state === 'inspect' || state === 'focus') ? .35 + nightK * .75 : 0; handLight.intensity += (want - handLight.intensity) * Math.min(1, dt * 5); }
+    { const want = state === 'focus' ? .35 + nightK * .75 : 0; handLight.intensity += (want - handLight.intensity) * Math.min(1, dt * 5); }
     if (walkRing.material.opacity > 0) { walkRing.material.opacity = P.target ? .9 : Math.max(0, walkRing.material.opacity - dt * 2.5); walkRing.scale.setScalar(Math.min(1, walkRing.scale.x + dt * 2)); }
     walkRing.visible = walkRing.material.opacity > 0;   // 透明度 0 時不畫（原本照樣每格畫一次半透明）
     { const tNow = performance.now(), sinceState = tNow - stateAt;
@@ -1076,7 +1097,7 @@
       if (hintFade.size) hintFade.forEach((t, k) => { if (tNow > t) hintFade.delete(k); });
       if (state === 'play') showH = P.sit ? tNow - sitAt < 3000 : (!helpUsed || helpOn);
       else if (state === 'focus') showH = sinceState < 4500 && !(foc && foc.name === 'typewriter');
-      else if (state === 'view' || state === 'pause' || state === 'title') showH = false;
+      else if (state === 'pause' || state === 'title') showH = false;
       ui.hint.classList.toggle('on', showH);
       { const hOn = showH && state === 'play' && !P.sit; if (hOn !== hinting || (hOn && hintKey !== hintH0)) { hinting = hOn; hintH0 = hintKey; document.body.classList.toggle('hinting', hOn); if (hOn) document.body.style.setProperty('--hint-h', ui.hint.offsetHeight + 'px'); } }
       // 進房 12 秒還沒走動，只把 WASD 那一格調亮
@@ -1084,14 +1105,21 @@
       if (state === 'play' && (P.vx || P.vz)) firstPlay = false;
       const hb = $('help'); if (hb) hb.classList.toggle('on', state === 'play' && helpUsed && !helpOn && !P.sit); }
     // 12-09 渲染優化（畫面不變）：標題、暫停時背景幾乎不動 → 約 30 fps；獨立檢視時房間只是背景 → 約 20 fps；按鍵、點擊後 2.5 秒照常全速（切換時間天氣的過場）
-    const slow = state === 'title' || state === 'pause' ? 31 : state === 'view' ? 47 : 0;
-    if (!slow || now - lastDraw >= slow || (now < fullUntil && state !== 'view')) {   // 獨立檢視時拖曳轉動的是另一張畫布，房間不用跟著全速
+    // 12-10：拿在手上時房間在後面變暗、不動（東西畫在另一張畫布）→ 房間約 20 fps，手上那件照常全速
+    const holding = state === 'inspect' && insp && !insp.fromFocus && performance.now() - stateAt > 500;
+    const slow = state === 'title' || state === 'pause' ? 31 : holding ? 47 : 0;
+    if (!slow || now - lastDraw >= slow || (now < fullUntil && !holding)) {
       lastDraw = now;
       if (PERF) R.info.reset();
-      shadowPlan(now < fullUntil || state === 'inspect' || state === 'focus' || state === 'card' || returning.length > 0 || !!typing);
-      R.shadowMap.needsUpdate = true; G.post.night(nightK); G.post.render(S, cam, !!held);
+      shadowPlan(now < fullUntil || (state === 'inspect' && !holding) || state === 'focus' || state === 'card' || returning.length > 0 || !!typing);
+      R.shadowMap.needsUpdate = true; G.post.night(nightK); G.post.render(S, cam, false);
       if (PERF) perfShow(now);
     }
+    // 手上那件（或正在飛回原位的）畫在展示層；名稱和說明：拿著而且閱讀欄沒開、或走近看時顯示
+    { const hi = insp || returning[0];
+      if (hi && G.stage.active()) G.stage.render(cam, hi === insp && hi.c ? hi.c : hi.obj.position, (hi.fit || .3) * .6, now);
+      const rdOpen = rd.el && rd.el.classList.contains('on') && !rd.el.classList.contains('off');
+      const lk = state === 'focus' && foc && foc.name === 'look'; G.stage.caption(state === 'inspect' && insp && !rdOpen ? insp.def : lk ? foc.obj.userData.def : null, lk); }
     requestAnimationFrame(frame);
   }
   updateCamera(1);
@@ -1103,6 +1131,7 @@
     S.updateMatrixWorld();
     R.compile(S, cam);
   } catch (e) { console.warn('預先編 shader 時出錯（不影響）', e); }
+  if (G.stage && G.stage.warm) G.stage.warm(G.items.filter(o => G.canHold(o.userData.def)), cam);   // 手上展示層的著色器也先編好（viewer.js），不然第一次拿起書會卡一兩秒；不等它，標題畫面期間分段做
   if (R.initTexture) (async () => {
     try {
       const seen = new Set(), list = [];
@@ -1122,5 +1151,5 @@
   ui.enter.disabled = false; ui.enter.textContent = TOUCH ? '進入' : '鍵盤＋滑鼠';
   try { ((SET.mouse && !TOUCH && enterM) || ui.enter).focus({ preventScroll: true }); } catch (e) { }   // 上次選的那顆預設聚焦
   document.body.classList.add('ready');
-  window.__G = { P, W, setState, inspect, focus, get state() { return state; }, get insp() { return insp; },interact, putBack, leave, ask, setTime: G.setTime, setWeather: G.setWeather, envState: G.envState };
+  window.__G = { P, W, setState, inspect, focus, second, lookAt, get foc() { return foc; }, get hover() { return hover; }, set hover(r) { hover = r; }, promptHtml: promptHtml_, get state() { return state; }, get insp() { return insp; },interact, putBack, leave, ask, setTime: G.setTime, setWeather: G.setWeather, envState: G.envState };
 })().catch(e => { const el = document.getElementById('err'); el.textContent = '載入時出了問題：' + e.message; el.style.display = 'block'; console.error(e); });

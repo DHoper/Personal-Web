@@ -163,7 +163,25 @@ const AU = (() => {
     rustle(p) { const d = at(p), t = now(); for (let i = 0; i < 8; i++) noise(d, t + i * r(.04, .1), r(.08, .16), r(3000, 7000), 1, 'bandpass', r(.06, .14)); },
     ui() { if (!ctx) return; const t = now(); tone(sfxBus, t, 1250, .05, 'sine', .07); },
     zip(p) { const d = at(p), t = now(); const n = noise(d, t, .3, 1500, 3, 'bandpass', .25, .02); n.fl.frequency.linearRampToValueAtTime(4000, t + .28); },
+    ignite(p) { const d = at(p), t = now(); const n = noise(d, t, .7, 260, .8, 'bandpass', .3, .15); n.fl.frequency.linearRampToValueAtTime(650, t + .55); },   // 壁爐點火：酒精燒起來那一下輕輕的「呼」
   };
+  /* ---------- 壁爐（生質酒精燃燒盒）：很輕的呼呼聲＝低頻帶通噪聲＋很慢的起伏；沒有木柴的劈啪（12-10 深夜） ---------- */
+  let fireS = null;
+  function fire(p, on) {
+    if (!ctx) return;
+    if (!fireS) {
+      const pn = panner(p, .7); pn.rolloffFactor = 1.6;
+      const s = ctx.createBufferSource(); s.buffer = nbuf; s.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 240; f.Q.value = .7;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+      const m = ctx.createGain(); m.gain.value = 1;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = .13; const lg = ctx.createGain(); lg.gain.value = .3; lfo.connect(lg); lg.connect(m.gain);
+      const lfo2 = ctx.createOscillator(); lfo2.frequency.value = .41; const lg2 = ctx.createGain(); lg2.gain.value = .12; lfo2.connect(lg2); lg2.connect(m.gain);
+      const g = ctx.createGain(); g.gain.value = 0;
+      s.connect(f); f.connect(lp); lp.connect(m); m.connect(g); g.connect(pn); s.start(); lfo.start(); lfo2.start(); fireS = { g };
+    }
+    fireS.g.gain.setTargetAtTime(on ? .09 : 0, now(), on ? .6 : .25);
+  }
   function play(name, p, a) { if (!ctx || !fx[name]) return; try { fx[name](p, a); } catch (e) { } }
 
   /* ---------- 收音機：放老唱片（songs.js 的 SONGS，五首 1916～1925 有人聲的公有領域錄音） ----------
@@ -227,5 +245,5 @@ const AU = (() => {
     } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
   }
   function setVol(o) { Object.assign(vol, o); if (!ctx) return; master.gain.value = vol.master; musicBus.gain.value = vol.music; sfxBus.gain.value = vol.sfx; }
-  return { init, play, setEnv, thunder: () => boom(r(.7, 1)), setListener, setVol, vol, radio, STATIONS, startSnore, setClock: p => clockPos = p, get ready() { return !!ctx; } };
+  return { init, play, setEnv, thunder: () => boom(r(.7, 1)), setListener, setVol, vol, radio, STATIONS, startSnore, fire, setClock: p => clockPos = p, get ready() { return !!ctx; } };
 })();

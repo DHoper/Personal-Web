@@ -41,5 +41,9 @@
   "reading_table": "models/reading_table.glb",
   "phone": "models/phone.glb",
   "koros_statue": "models/koros_statue.glb",
-  "curtain": "models/curtain.glb"
+  "curtain": "models/curtain.glb",
+  "fireplace": "models/fireplace.glb",
+  "amphora": "models/amphora.glb",
+  "ionic_capital": "models/ionic_capital.glb",
+  "candlesticks": "models/candlesticks.glb"
 }

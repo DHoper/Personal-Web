@@ -75,8 +75,8 @@ body.touch #enterM{display:none}
   <div class="sub" id="subtitle"></div>
   <div id="track"><div id="bar"></div></div>
   <div class="enters"><button id="enter" disabled>整理房間中…</button><button id="enterM">只用滑鼠</button></div>
-  <div class="keys tk"><span><kbd>點地板</kbd>走過去</span><span><kbd>拖曳</kbd>看</span><span><kbd>點東西</kbd>選取</span><span><kbd>長按</kbd>檢視</span></div>
-  <div class="keys dk"><span><kbd>W A S D</kbd>走動</span><span><kbd>滑鼠</kbd>看</span><span><kbd>E</kbd>互動</span><span><kbd>V</kbd>檢視</span><span><kbd>Esc</kbd>選單</span></div>
+  <div class="keys tk"><span><kbd>點地板</kbd>走過去</span><span><kbd>拖曳</kbd>看</span><span><kbd>點東西</kbd>選取</span><span><kbd>長按</kbd>拿起</span></div>
+  <div class="keys dk"><span><kbd>W A S D</kbd>走動</span><span><kbd>滑鼠</kbd>看</span><span><kbd>E</kbd>互動</span><span><kbd>V</kbd>拿起</span><span><kbd>Esc</kbd>選單</span></div>
 </div></div>
 <div id="err"></div>
 
@@ -101,23 +101,22 @@ body.mouse #prompt.on,body.touch #prompt.on .pb{pointer-events:auto}
 body.touch #prompt .pb{min-height:44px;min-width:64px}
 #prompt .pb:hover{border-color:#fff;background:rgba(251,243,228,.1)}
 body.mouse #cross{display:none}
-/* 12-09 獨立檢視：全畫面展示台（場景裡的東西留在原位） */
-#viewer{position:fixed;inset:0;z-index:40;display:none;background:rgba(14,11,8,.5);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}   /* 12-09 使用者：房間照常在後面，但加一層薄遮罩 */
-#viewer.on{display:block;animation:vIn .25s ease-out}
-body[data-state=view] #cross,body[data-state=view] #hud{display:none}
-@keyframes vIn{from{opacity:0}to{opacity:1}}
-#viewer canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
-#viewer canvas:active{cursor:grabbing}
-#viewer .vinfo{position:absolute;right:6vw;top:50%;translate:0 -50%;width:min(340px,32vw);color:#f3e8d6;pointer-events:none;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.85)}
-#viewer .vt{font:600 26px "Noto Serif TC",serif;letter-spacing:.04em}
-#viewer .vs{margin-top:6px;color:#bfae92;font-size:14px}
-#viewer .vb{margin-top:18px;color:#e6dac6;font-size:15px;line-height:1.75;max-height:52vh;overflow:hidden;white-space:pre-line}
-#viewer .vb p{margin:0 0 .6em}#viewer .vb .q{color:#d9b97a;margin-top:.8em}#viewer .vb .tag{color:#a8987e;font-size:13px}
-#viewer .vhint{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;gap:18px;color:#cdbb9c;font-size:13px;text-shadow:0 1px 3px #000}
-#viewer .vhint kbd{margin-inline-end:6px}#viewer .vclose{color:inherit;text-decoration:none;pointer-events:auto}
-/* 12-10 使用者手機截圖「UI問題」：直立手機改成下半部一塊說明區（物品在上半部），說明可捲動、不壓到操作提示 */
-@media (max-width:900px) and (orientation:portrait){#viewer .vinfo{right:0;left:0;top:auto;bottom:0;translate:none;width:auto;padding:28px 7vw calc(78px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(14,10,7,.94) 78%,rgba(14,10,7,0));text-shadow:none;pointer-events:auto}#viewer .vt{font-size:20px;line-height:1.35}#viewer .vs{font-size:13px}#viewer .vb{margin-top:10px;font-size:14px;line-height:1.7;max-height:30vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}#viewer .vhint{gap:22px;font-size:12px;bottom:calc(16px + env(safe-area-inset-bottom))}}
-@media (max-width:900px) and (orientation:landscape){#viewer .vinfo{width:min(320px,38vw)}#viewer .vb{max-height:46vh;overflow-y:auto}}
+/* 12-10 拿在手上的展示層（viewer.js）：真的那一件畫在這張疊在房間上面的透明畫布，房間在後面變暗、微微模糊。不擋滑鼠和手指（操作都還是 game.js 在收） */
+#viewer{position:fixed;inset:0;z-index:3;display:none;pointer-events:none}
+#viewer.live{display:block}
+#viewer .vdim{position:absolute;inset:0;background:rgba(14,11,8,.5);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);opacity:0;transition:opacity .28s ease-out}
+#viewer.on .vdim{opacity:1}
+#viewer canvas{position:absolute;inset:0;width:100%;height:100%}
+/* 名稱＋一兩句說明：拿在手上（閱讀欄沒開時）、走近看時顯示。寬螢幕在右邊；直式手機在下面一層暗色漸層（浮在上面，不擠東西） */
+#cap{position:fixed;right:6vw;top:50%;translate:0 -50%;width:min(340px,32vw);z-index:6;color:#f3e8d6;pointer-events:none;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.85);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+#cap.on{opacity:1;visibility:visible}
+#cap .vt{font:600 26px "Noto Serif TC",serif;letter-spacing:.04em}
+#cap .vb{margin-top:18px;color:#e6dac6;font-size:15px;line-height:1.75;max-height:52vh;overflow:hidden;white-space:pre-line}
+#cap .vb:empty{display:none}
+#cap.panel{top:0;bottom:0;right:0;translate:none;width:min(420px,38vw);box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:0 5vw 0 64px;background:linear-gradient(to left,rgba(14,10,7,.9) 72%,rgba(14,10,7,0));text-shadow:none}
+@media (max-width:900px) and (orientation:portrait){#cap{right:0;left:0;top:auto;bottom:0;translate:none;width:auto;padding:30px 7vw calc(64px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(14,10,7,.9) 70%,rgba(14,10,7,0));text-shadow:none}#cap.panel{top:auto;width:auto;display:block;padding:30px 7vw calc(64px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(14,10,7,.9) 70%,rgba(14,10,7,0))}#cap .vt{font-size:20px;line-height:1.35}#cap .vb{margin-top:8px;font-size:14px;line-height:1.7;max-height:22vh}
+  body:has(#pager.on) #cap{padding-bottom:calc(150px + env(safe-area-inset-bottom))}}
+@media (max-width:900px) and (orientation:landscape){#cap{width:min(320px,38vw)}#cap .vb{max-height:46vh}}
 /* 左下角「?」：第一次互動後操作列收成這顆，點它或按 H 叫回來 */
 #help{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));width:30px;height:30px;border-radius:50%;border:1px solid rgba(251,243,228,.45);background:rgba(20,13,8,.3);color:#fbf3e4;font:500 15px/1 'Noto Sans TC';display:none;place-items:center;padding:0;z-index:7;opacity:.7}
 #help.on{display:grid}#help:hover{opacity:1}
@@ -347,7 +346,7 @@ body.touch #twgo kbd{display:none}
 body.touch #twgo::after{content:' ›'}
 @media (max-height:500px){#tw .wrap{padding-top:5vh}#say{font-size:15px}}
 </style>
-<div id="tw"><div class="wrap"><div id="twlist"></div><form id="twform"><input id="twq" placeholder="問問關於房間主人的事…" autocomplete="off" maxlength="60" enterkeyhint="send"><span class="k" id="twgo"><kbd>Enter</kbd>問</span><button type="button" id="twlook">檢視</button><span class="k"><kbd>Esc</kbd>離開</span></form><div id="twa" aria-live="polite"></div></div></div>
+<div id="tw"><div class="wrap"><div id="twlist"></div><form id="twform"><input id="twq" placeholder="問問關於房間主人的事…" autocomplete="off" maxlength="60" enterkeyhint="send"><span class="k" id="twgo"><kbd>Enter</kbd>問</span><span class="k"><kbd>Esc</kbd>離開</span></form><div id="twa" aria-live="polite"></div></div></div>
 
 <style>
 /* 暫停選單：左邊選項，右邊內容 */
