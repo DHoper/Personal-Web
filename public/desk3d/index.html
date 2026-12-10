@@ -21,10 +21,20 @@ button{font:inherit}
 @media (pointer:fine){html,body,*{cursor:none!important}#twq{cursor:text!important}}
 kbd{text-shadow:none;display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;margin-inline-end:8px;border-radius:4px;background:rgba(18,12,8,.45);border:1px solid rgba(246,239,226,.55);color:#f6efe2;font:700 12.5px 'Courier Prime',monospace;box-sizing:border-box}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* 收音機歌詞字幕（12-10）：原文小斜體、中譯大字，跟旁白同一種字幕感；拿東西看、看牆上、選單時收起來 */
+#lyr{position:fixed;z-index:7;left:50%;bottom:calc(118px + env(safe-area-inset-bottom));transform:translate(-50%,6px);width:max-content;max-width:min(760px,88vw);text-align:center;pointer-events:none;opacity:0;transition:opacity .45s,transform .45s;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.6)}
+#lyr.on{opacity:1;transform:translate(-50%,0)}
+#lyr span{display:block;font:italic 400 14px/1.5 Georgia,serif;color:rgba(240,228,205,.8)}
+#lyr b{display:block;font:400 20px/1.45 "Noto Serif TC",serif;color:#f6ecd6;letter-spacing:.06em}
+body:not([data-state=play]):not([data-state=focus]) #lyr{display:none}
+@media (max-width:700px){#lyr{bottom:calc(150px + env(safe-area-inset-bottom))}#lyr span{font-size:12px}#lyr b{font-size:16px}}
 </style>
 </head>
 <body data-state="title">
 <style>
+/* 12-10 使用者：「手機觸碰點擊時會有藍色方塊」→ 關掉瀏覽器的點擊高亮與焦點框 */
+html,body,*{-webkit-tap-highlight-color:transparent}
+#c:focus,#c:focus-visible{outline:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-user-select:none;user-select:none}
 .ov{position:fixed;inset:0;display:none}
 .ov.on{display:grid}
@@ -91,7 +101,7 @@ body[data-state=view] #cross,body[data-state=view] #hud{display:none}
 #viewer .vinfo{position:absolute;right:6vw;top:50%;translate:0 -50%;width:min(340px,32vw);color:#f3e8d6;pointer-events:none;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.85)}
 #viewer .vt{font:600 26px "Noto Serif TC",serif;letter-spacing:.04em}
 #viewer .vs{margin-top:6px;color:#bfae92;font-size:14px}
-#viewer .vb{margin-top:18px;color:#e6dac6;font-size:15px;line-height:1.75;max-height:52vh;overflow:hidden}
+#viewer .vb{margin-top:18px;color:#e6dac6;font-size:15px;line-height:1.75;max-height:52vh;overflow:hidden;white-space:pre-line}
 #viewer .vb p{margin:0 0 .6em}#viewer .vb .q{color:#d9b97a;margin-top:.8em}#viewer .vb .tag{color:#a8987e;font-size:13px}
 #viewer .vhint{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;gap:18px;color:#cdbb9c;font-size:13px;text-shadow:0 1px 3px #000}
 #viewer .vhint kbd{margin-inline-end:6px}#viewer .vclose{color:inherit;text-decoration:none;pointer-events:auto}
@@ -145,6 +155,7 @@ body.mouse .mI{cursor:pointer}
 </style>
 <div id="cur"><div class="ring"></div><div class="dot"></div></div>
 <div id="say" aria-live="polite"></div>
+<div id="lyr" aria-live="off"><span></span><b></b></div>
 
 <style>
 /* 遊戲式按鍵提示：沒有底色的文字＋鍵帽 */
@@ -178,7 +189,7 @@ body[data-state=play] #hint:not(.on){opacity:0}
 #read .rtog:hover{color:#2a2622}
 #read .rin{position:absolute;inset:0 0 0 34px;overflow:auto;padding:12vh 30px 30px 18px;user-select:text;-webkit-user-select:text}
 @media (pointer:fine){#read,#read *{cursor:auto!important}#read a,#read button{cursor:pointer!important}}
-#read .rvt{color:#8a7f70;font-size:14px;margin:0 0 14px}
+#read .rvt{color:#8a7f70;font-size:14px;margin:0 0 14px;white-space:pre-line}
 #read h3{margin:0 0 6px;font:900 22px/1.4 'Noto Serif TC',serif}
 #read .rsub{color:#6b6257;font-size:14px;margin:0 0 12px}
 #read .rb p{margin:0 0 .7em}#read .rb .hand{font-family:'LXGW WenKai TC',serif;font-size:19px}
@@ -189,12 +200,20 @@ body[data-state=play] #hint:not(.on){opacity:0}
 button.copy{margin-inline-start:10px;padding:2px 10px;min-height:28px;border:1px solid currentColor;border-radius:6px;background:none;color:inherit;font:500 12.5px 'Noto Sans TC';opacity:.75}
 button.copy:hover{opacity:1}
 @media (max-width:700px){
-  #read{top:auto;left:0;width:auto;height:auto;max-height:52vh;box-shadow:0 -10px 30px rgba(0,0,0,.35);border-radius:14px 14px 0 0}
-  #read.off{translate:0 calc(100% - 44px)}
-  #read .rtog{left:0;right:0;bottom:auto;width:auto;height:44px;writing-mode:horizontal-tb;background:none;letter-spacing:.1em}
-  #read .rin{position:relative;inset:auto;max-height:calc(52vh - 44px);margin-top:44px;padding:6px 22px calc(20px + env(safe-area-inset-bottom))}
-  #read .rtog{color:#8a7f70;font-size:13px}
+  /* 12-10 使用者：米色小卡「超醜」→ 手機上改成畫面下方一層暗色字幕（跟檢視的說明同一種），沒有卡片、沒有收合條；收起＝整個不見 */
+  #read{top:auto;left:0;width:auto;height:auto;max-height:50vh;box-shadow:none;border-radius:0;background:linear-gradient(to top,rgba(14,10,7,.9) 72%,rgba(14,10,7,0));color:#f1e8d6;font-size:15.5px;line-height:1.8}
+  #read.off{display:none}
+  #read .rtog{display:none}
+  #read .rin{position:relative;inset:auto;max-height:50vh;margin-top:0;padding:56px 24px calc(84px + env(safe-area-inset-bottom))}
+  #read .rvt,#read .rsub,#read .rpg,#read .rb .tag{color:rgba(241,232,214,.62)}
+  #read h3{font-size:19px;color:#fbf3e4}
+  #read a{color:#e9b07a}
 }
+#pager{display:none}
+body.touch #pager.on{display:flex;position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));width:max-content;white-space:nowrap;transform:translateX(-50%);z-index:12;gap:14px;align-items:center;color:#fbf3e4;font:500 13px 'Noto Sans TC'}
+body.touch #pager .k{min-height:44px;padding:0 18px;display:flex;align-items:center;border-radius:22px;background:rgba(22,15,10,.72);border:1px solid rgba(251,243,228,.35);backdrop-filter:blur(4px);color:#fbf3e4;text-decoration:none;font-size:15px}
+body.touch #pager .k.dis{opacity:.3;pointer-events:none}
+body.touch #pager .pn{min-width:44px;text-align:center;text-shadow:0 1px 3px #000}
 </style>
 <div id="act"></div>
 <div id="hint"></div>
@@ -324,6 +343,7 @@ body.touch #twgo::after{content:' ›'}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="data.js"></script>
+<script src="songs.js"></script>
 <script src="audio.js"></script>
 <script src="core.js"></script>
 <script src="post.js"></script>

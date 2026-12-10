@@ -116,12 +116,13 @@ G.buildWorld = () => {
     const st = [{ open: 1, target: 1 }, { open: 1, target: 1 }];
     W.curtains = st;
     const cg = group(S, 0, 0, -RZ);
-    const morphs = [], cloth = [];
+    const morphs = [], cloth = [], panels = [];
     G.node(cg, 'curtain', n => {
       ['PanelL', 'PanelR', 'RingsL', 'RingsR'].forEach(k => { const o = n[k]; if (!o) return;
         o.traverse(m => { if (!m.isMesh || !m.morphTargetInfluences) return; m.frustumCulled = false;   // 拉上時布會移到中線，原本的範圍球不準
           [].concat(m.material).forEach(mt => { mt.morphTargets = true; mt.morphNormals = !!(m.geometry.morphAttributes && m.geometry.morphAttributes.normal); mt.needsUpdate = true; });
           morphs.push(m); }); });
+      ['PanelL', 'PanelR'].forEach(k => { if (n[k]) panels.push(n[k]); });
       ['PanelL', 'PanelR'].forEach(k => { const o = n[k]; if (o) o.traverse(m => { if (!m.isMesh) return; m.castShadow = false;   // 布不投影（會出現會動的方塊條紋）
         [].concat(m.material).forEach(mt => { mt.side = T.DoubleSide; if (mt.emissive) { mt.emissive.set(0xfff0d8); if (mt.map && !mt.emissiveMap) mt.emissiveMap = mt.map; mt.emissiveIntensity = 0; } cloth.push(mt); mt.needsUpdate = true; }); }); });
     });
@@ -132,6 +133,9 @@ G.buildWorld = () => {
       st.forEach(c => { c.open += (c.target - c.open) * Math.min(1, dt * 2.2); });
       const o = st[0].open, e = o * o * (3 - 2 * o), sh = 1 - e;
       for (let i = 0; i < morphs.length; i++) morphs[i].morphTargetInfluences[0] = sh;
+      // 12-10 使用者：「窗簾拉起時東西位置很怪」→ 拉上時布垂到桌面，穿過窗台上的收音機、筆筒、便條、筆電背面和檯燈底座。
+      // 拉上時布收短到窗台上緣（下襬 2.22→約 1.05，以桿下為準往上收）：收音機在布後面，桌上的東西都不碰到；拉開收在兩邊時照舊垂到桌面高度
+      { const top = 2.22, k = 1 - .2 * sh; for (let i = 0; i < panels.length; i++) { panels[i].scale.y = k; panels[i].position.y = top * (1 - k); } }
       // 白天拉上時布透一點光（取代原本算式窗簾的 uGlow）
       const L = W.lights, day = L ? c01(L.sun.intensity / (2.1 * (.25 + .75 * o))) : 0, gl = .05 * Math.sqrt(day) * sh;   // 自發光不吃頂點色（摺谷陰影），開太強摺痕會變平
       for (let i = 0; i < cloth.length; i++) cloth[i].emissiveIntensity = gl;
@@ -210,7 +214,7 @@ G.buildWorld = () => {
     } });
     fr.castShadow = false; fr.receiveShadow = true; rugG.add(fr);
   }
-  reg(rugG, { id: 'rug', zone: 'center', name: '地毯', verb: '掀起一角', kind: 'use', use() { AU.play('rustle', [0, .2, -.5]); G.sayText('底下的地板淺了一階。這張地毯很久沒有挪過位置。'); } });
+  reg(rugG, { id: 'rug', zone: 'center', name: '地毯', verb: '掀起一角', kind: 'use', use() { AU.play('rustle', [0, .2, -.5]); G.sayText('底下的地板顏色比較淺。'); } });
 
   /* ================= 書桌 ================= */
   const desk = G.node(group(S, 0, 0, -1.565), 'desk');
@@ -230,9 +234,18 @@ G.buildWorld = () => {
   box(.56, .01, .4, woodM, drawer, 0, -.04, -.12);
   W.drawer = { open: 0, target: 0 };
   G.node(drawer, 'drawer');
-  reg(drawer, { id: 'drawer', zone: 'desk', name: '抽屜', verb: () => W.drawer.target ? '關上' : '打開', kind: 'use', use() { W.drawer.target = W.drawer.target ? 0 : 1; AU.play('slide', [0, .6, -1.2], !!W.drawer.target); if (W.drawer.target) G.say('drawer', { once: 1 }); } });
+  reg(drawer, { id: 'drawer', part: 1, zone: 'desk', name: '抽屜', verb: () => W.drawer.target ? '關上' : '打開', kind: 'use', use() { W.drawer.target = W.drawer.target ? 0 : 1; AU.play('slide', [0, .6, -1.2], !!W.drawer.target); if (W.drawer.target) G.say('drawer', { once: 1 }); } });
   W.anim.push(dt => { const d = W.drawer; d.open += (d.target - d.open) * Math.min(1, dt * 4); drawer.position.z = .33 + d.open * .3; });
-  // 抽屜裡只放名片和備用鑰匙，都放在前段（拉開後在桌緣外面看得到）；頻道表移到收音機上方的牆上
+  // 抽屜裡：名片和備用鑰匙放在前段（拉開後在桌緣外面看得到），後面補了信、鐵盒、鉛筆
+  { // 12-10：抽屜不再只有名片跟鑰匙 → 一束麻繩綁著的信、黃銅小鐵盒、兩枝鉛筆、一塊橡皮擦（只是擺設，點了算抽屜）
+    const FL = -.035, env = M(0xf1e8d4, { roughness: .95 }), env2 = M(0xe6d9b8, { roughness: .95 });
+    const lt = group(drawer, -.12, FL, -.03, .1); lt.userData.keep = true;   // keep：抽屜模型載入後不要被當成程式替身藏起來
+    for (let k = 0; k < 5; k++) box(.115, .0025, .075, k % 2 ? env2 : env, lt, (k % 3 - 1) * .002, .0013 + k * .0026, (k % 2) * .002);
+    const twine = M(0xb59a6a, { roughness: 1 }); box(.0025, .016, .079, twine, lt, .02, .007, 0); box(.119, .016, .0025, twine, lt, 0, .007, .004);
+    const tin = group(drawer, -.03, FL, -.15); tin.userData.keep = true; cyl(.032, .032, .016, M(0xb8913e, { metalness: .85, roughness: .35 }), tin, 0, .008, 0); cyl(.033, .033, .004, M(0xa07a30, { metalness: .85, roughness: .3 }), tin, 0, .017, 0);
+    [[.17, -.12, .05, 0x2f5f4a], [.2, -.1, -.08, 0xd9a43a]].forEach(([x, z, ry, c]) => { const p = group(drawer, x, FL + .0035, z, ry); p.userData.keep = true; cyl(.0035, .0035, .17, M(c, { roughness: .6 }), p, 0, 0, 0, 6).rotation.z = Math.PI / 2; cyl(.0035, .0008, .015, M(0xe7cfa6), p, .092, 0, 0, 6).rotation.z = -Math.PI / 2; });
+    const er = box(.04, .01, .02, M(0xd98a8a, { roughness: .95 }), drawer, .12, FL + .005, -.17); er.rotation.y = .4; er.userData.keep = true;
+  }
   // inDrawer：抽屜沒拉開時點不到（game.js 判斷）
   const bcard = group(drawer, .07, -.033, -.01, -.25);
   const bcIn = group(bcard);
@@ -252,16 +265,7 @@ G.buildWorld = () => {
   const tag = plane(.034, .022, M(0xffffff, { map: G.texFrom(tagC), roughness: .9, side: T.DoubleSide }), key, -.03, .001, .004); tag.rotation.x = -Math.PI / 2; tag.rotation.z = .25;
   reg(key, { id: 'key', zone: 'desk', inDrawer: 1, name: '備用鑰匙', verb: '拿起', kind: 'inspect', inspect: { d: .25, s: 2.2, face: 1 }, card: () => ({ t: '備用鑰匙', sub: '紙牌上寫著', body: `<p class="hand">${esc(C.key)}</p>` }) });
 
-  // 頻道表：紙膠帶貼在收音機上方的牆上（12-09 從抽屜移出來，跟收音機一組）。最常聽的那台打勾，最下面一行鉛筆補寫
-  const rlist = group(S, 1.45, 1.36, -RZ + .012, 0);   // 頻道表跟著收音機：貼在窗右邊的牆上
-  const rlistC = canvas(300, 400, (g, w, h) => {
-    G.paperFill(g, w, h); g.fillStyle = '#2a3550'; g.font = `700 34px ${FONT.serif}`; g.textAlign = 'center'; g.fillText('頻道表', w / 2, 80); g.textAlign = 'left';
-    g.font = `22px ${FONT.serif}`; (AU.STATIONS || []).forEach((s, i) => { g.fillStyle = '#2a2622'; g.fillText(s.name, 40, 160 + i * 52); if (i === 0) { g.strokeStyle = '#a3362c'; g.lineWidth = 3; g.beginPath(); g.moveTo(14, 152); g.lineTo(22, 162); g.lineTo(34, 140); g.stroke(); } });
-    g.fillStyle = 'rgba(70,64,58,.75)'; g.font = `24px ${FONT.hand}`; g.fillText(filled(C.radioNote) ? C.radioNote : '', 40, 340);
-    g.fillStyle = 'rgba(232,214,170,.85)'; g.save(); g.translate(w / 2, 10); g.rotate(-.04); g.fillRect(-50, -10, 100, 26); g.restore();   // 紙膠帶
-  });
-  plane(.15, .2, M(0xffffff, { map: G.texFrom(rlistC), roughness: .9 }), rlist, 0, 0, .002).castShadow = false;
-  reg(rlist, { id: 'radiolist', zone: 'window', name: '頻道表', verb: '檢視', kind: 'view' });
+  // 12-10 使用者：「頻道表位置很怪 移除」→ 拿掉（收音機改放老唱片，按一下換下一首，歌名直接跳在畫面上）
 
   /* ================= 椅子 ================= */
   const chair = G.node(group(S, 0, 0, -.82), 'chair');
@@ -342,7 +346,7 @@ G.buildWorld = () => {
     const tmp = paperTmp || (paperTmp = canvas(PW, 2400)), gt = tmp.getContext('2d'); gt.restore(); gt.save(); gt.clearRect(0, 0, PW, 2400); gt.drawImage(paperQ, 0, 0); gt.font = '36px ' + FONT.mono;
     let end = paperQY;
     if (a) { const shown = a.slice(0, n == null ? a.length : n); end = typeLines(gt, shown + (n != null && n < a.length ? '▍' : ''), paperQY, 5); }
-    else if (!q) end = typeLines(gt, '我不在。想問什麼就打在紙上，答案我先留好了。', paperQY, 5);
+    else if (!q) end = typeLines(gt, '坐下來，問我一個問題。回答都是我事先寫好的。', paperQY, 5);
     const dy = Math.min(PLATEN - (end - LH), 40);                        // 短的時候從上緣排；打到滾筒那一行以後整張往上捲
     g.drawImage(paperBase, 0, 0); g.drawImage(tmp, 0, dy);
     paperTex.needsUpdate = true;
@@ -633,7 +637,8 @@ G.buildWorld = () => {
   G.recenter(pset);
 
   // ---- 馬克杯：右手邊，坐著拿得到、熱氣看得到。只摸，不喝（那是主人的咖啡） ----
-  const mug = onDesk(.24, -1.50);
+  // 12-10 使用者：「杯子那邊穿模」→ 原本 (.24,-1.50) 跟資料夾右緣（x 到 .24）疊在一起；移到資料夾和詩冊（x .42 起）中間的空位
+  const mug = onDesk(.33, -1.42);
   const mugM = M(0xf4efe4, { roughness: .35 });
   const mugBody = cyl(.038, .034, .092, mugM, mug, 0, .046, 0);
   const handle = new T.Mesh(new T.TorusGeometry(.024, .007, 10, 20, Math.PI), mugM); handle.position.set(.04, .05, 0); handle.rotation.z = -Math.PI / 2; handle.castShadow = true; mug.add(handle);
@@ -692,10 +697,11 @@ G.buildWorld = () => {
   AU.radio.pos = [RDP[0], RDP[1] + .08, RDP[2]];
   W.radio = { i: -1, dialM, knobs };
   G.node(rd, 'radio', n => { if (n.Dial && n.Dial.isMesh) n.Dial.material = dialM; if (n.Knob) W.radio.knobs = [n.Knob]; });
-  reg(rd, { id: 'radio', zone: 'window', name: '收音機', verb: () => W.radio.i < 0 ? '打開' : (W.radio.i < AU.STATIONS.length - 1 ? '轉台' : '關掉'), kind: 'use', use() {
+  reg(rd, { id: 'radio', zone: 'window', name: '收音機', verb: () => W.radio.i < 0 ? '打開' : (W.radio.i < AU.STATIONS.length - 1 ? '下一首' : '關掉'), kind: 'use', use() {
     const r = W.radio; r.i = r.i + 1 >= AU.STATIONS.length ? -1 : r.i + 1; AU.radio(r.i); AU.play('click', AU.radio.pos);
     dialM.emissive.set(r.i < 0 ? 0x000000 : 0xffb050); dialM.emissiveIntensity = .8; r.knobs[0].rotation.y += 1.2; if (r.i === 0) G.say('radioOn');
     G.toast(r.i < 0 ? '收音機關了。' : '♪ ' + AU.STATIONS[r.i].name); } });
+  AU.radio.onChange = i => { W.radio.i = i; G.toast('♪ ' + AU.STATIONS[i].name); };   // 一首放完自動接下一首：轉盤狀態跟著
 
   // ---- 馬來貘 ----
   const bed = G.node(group(S, -1.45, 0, -1.5), 'petbed');   // 貘的窩（模型另外一件）
@@ -732,15 +738,39 @@ G.buildWorld = () => {
 
   /* ================= 軟木板（經歷，左牆） ================= */
   const cb = G.node(group(S, -RX + .02, 1.52, -1.0, Math.PI / 2), 'corkboard');
-  const cbW = 1.3, cbH = cbW * 428 / 1101;
+  // 12-10 使用者：「工作版與上面的紙也請優化」→ 原本 130×50 的扁長條、四張一樣的卡通便條排一列，像佔位。改成 115×72 的真軟木板，紙張分四種真的紙（索引卡、方格紙、黃色橫線便箋、厚卡紙），
+  // 紙有下緣微翹、陰影，圖釘做成真的推釘；下排補兩張沒有字的工作草圖（系統架構塗鴉、時程條）跟幾顆備用圖釘，板子看起來是天天在用的
+  const cbW = 1.15, cbH = .72;
   // 12-09：寫實軟木塞（a/cork-real.webp，1 px = 1 mm，程式產生）＋深色木框；舊的卡通圖 cork-board.webp 不再用
-  const corkT = G.tex('cork-real.webp'), fw = .03, fd = .024;
+  const corkT = G.tex('cork-real.webp').clone(), fw = .036, fd = .028;
+  corkT.needsUpdate = true; corkT.wrapS = corkT.wrapT = T.MirroredRepeatWrapping; corkT.repeat.set((cbW - fw * 2) / 1.3, (cbH - fw * 2) / .506);   // 貼圖 1 px = 1 mm
   plane(cbW - fw * 2 + .004, cbH - fw * 2 + .004, M(0xffffff, { map: corkT, bumpMap: corkT, bumpScale: .0015, roughness: .95 }), cb, 0, 0, .012).receiveShadow = true;
   const cbFrameM = M(0xffffff, { map: woodTex, color: 0x6b4a34, roughness: .55 });
   [[0, cbH / 2 - fw / 2, cbW, fw], [0, -cbH / 2 + fw / 2, cbW, fw], [-cbW / 2 + fw / 2, 0, fw, cbH - fw * 2], [cbW / 2 - fw / 2, 0, fw, cbH - fw * 2]]
     .forEach(([x, y, w, h]) => { box(w, h, fd, cbFrameM, cb, x, y, fd / 2 - .002).castShadow = true; });
   box(cbW - .06, cbH - .08, .02, M(0x3d2317, { roughness: .5 }), cb, 0, 0, 0);
-  const cardPos = [[-.44, -.03, .06], [-.15, -.06, -.04], [.14, -.04, .05], [.44, -.05, -.06]];
+  const cardPos = [[-.37, .1, .05], [-.11, .12, -.035], [.15, .085, .03], [.4, .11, -.05]];
+  const PAPER = ['index', 'graph', 'legal', 'card'];   // 四張四種紙
+  // 紙的底：真紙紋（paper.webp）＋各自的印刷線；邊緣略暗；legal 頂端是從便箋本撕下來的毛邊
+  const corkPaper = (g, w, h, kind, yellowed) => {
+    const tint = { index: '#f8f4e9', graph: '#f4f5ef', legal: '#f3e6a2', card: '#efe6d2' }[kind] || '#f6f1e4';
+    G.paperFill(g, w, h, tint);
+    if (kind === 'index') { g.strokeStyle = 'rgba(70,110,170,.45)'; g.lineWidth = 1.4; for (let y = 132; y < h - 10; y += 30) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.strokeStyle = 'rgba(190,60,60,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 94); g.lineTo(w, 94); g.stroke(); }
+    if (kind === 'graph') { g.strokeStyle = 'rgba(80,140,130,.28)'; g.lineWidth = 1; for (let x = 6; x < w; x += 15) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 6; y < h; y += 15) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } }
+    if (kind === 'legal') { g.strokeStyle = 'rgba(70,100,160,.4)'; g.lineWidth = 1.3; for (let y = 70; y < h - 8; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.strokeStyle = 'rgba(200,70,70,.55)'; [26, 31].forEach(x => { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }); }
+    if (yellowed) { g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(228,200,140,.35)'; g.fillRect(0, 0, w, h); g.restore(); }
+    const vg = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .35, w / 2, h / 2, Math.max(w, h) * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(90,70,40,.18)'); g.fillStyle = vg; g.fillRect(0, 0, w, h);
+    if (kind === 'legal') { g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= w; x += 6) g.lineTo(x, 2 + Math.random() * 5); g.lineTo(w, 0); g.fill(); g.restore(); }
+  };
+  // 紙的形狀：上緣被圖釘釘住，越往下越翹離板子一點；兩個下角各自翹一點（front/back 共用同一個形狀）
+  const curlGeo = (w, h, seed, back) => { const geo = new T.PlaneGeometry(w, h, 6, 8), p = geo.attributes.position, a = .002 + (seed % 5) * .0009, b = .003 + (seed % 3) * .0012;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), v = (h / 2 - y) / h, u = (back ? -x : x) / w;   /* 背面那片會轉 180°：用鏡像位置算翹度，兩片才貼合 */ const d = v * v * a + Math.max(0, v - .6) * (u < 0 ? -u : 0) * b * 2 + Math.max(0, v - .7) * (u > 0 ? u : 0) * b;
+      p.setZ(i, back ? -d + .0004 : d); }
+    geo.computeVertexNormals(); return geo; };
+  // 推釘：塑膠握柄＋圓頭，斜一點插進軟木
+  const pushPin = (parent, x, y, col, tilt = .25) => { const pg = group(parent, x, y, .002); pg.rotation.x = -tilt; pg.rotation.z = (x * 37 % 1) - .5;
+    const pm = M(col, { roughness: .35 }); cyl(.0016, .0016, .006, M(0xc8c8c8, { metalness: .9, roughness: .3 }), pg, 0, 0, .002).rotation.x = Math.PI / 2;
+    cyl(.0055, .0045, .005, pm, pg, 0, 0, .007).rotation.x = Math.PI / 2; cyl(.0035, .0035, .007, pm, pg, 0, 0, .012).rotation.x = Math.PI / 2; ball(.006, pm, pg, 0, 0, .017, 1, 1, .55).castShadow = true; return pg; };
   // 12-09：4 張便條，一張一個領域。正面手寫標題＋一張程式畫的圖（看圖就知道是哪種事），背面是一次實際的狀況（F 翻面）
   // 圖釘顏色＝書架頂層工作筆記書背膠帶的顏色（W.PIN 共用）
   const PIN = W.PIN = { red: '#c0392b', blue: '#2f5f9a', green: '#3c7a4a', yellow: '#d9b23a' };
@@ -754,20 +784,39 @@ G.buildWorld = () => {
   };
   W.cards = [];
   (C.corkCards || []).forEach((cd, i) => {
-    const tint = c2 => { if (!cd.yellowed) return; c2.save(); c2.globalCompositeOperation = 'multiply'; c2.fillStyle = 'rgba(228,196,120,.55)'; c2.fillRect(0, 0, 300, 420); c2.restore(); };
-    const cc = canvas(300, 420, (g, w, h) => { g.drawImage(G.IMG['ui-pinnote.webp'], 0, 0, w, h); tint(g); g.fillStyle = '#2a2622'; g.font = `700 26px ${FONT.hand}`; text(g, cd.title || '', 34, 110, 236, 32, { max: 2 }); drawCardArt(g, cd); });
-    const cbk = canvas(300, 420, (g, w, h) => { g.drawImage(G.IMG['ui-pinnote.webp'], 0, 0, w, h); tint(g); g.fillStyle = '#3b3128'; g.font = `24px ${FONT.hand}`; text(g, cd.back || '', 34, 110, 236, 34, { max: 8 }); });
+    const kind = PAPER[i % PAPER.length];
+    const cc = canvas(300, 420, (g, w, h) => { corkPaper(g, w, h, kind, cd.yellowed); g.fillStyle = '#2a2622'; g.font = `700 26px ${FONT.hand}`; text(g, cd.title || '', 34, 70, 236, 32, { max: 2 }); g.save(); g.translate(0, -18); drawCardArt(g, cd); g.restore(); });
+    const cbk = canvas(300, 420, (g, w, h) => { corkPaper(g, w, h, kind === 'legal' ? 'legal' : 'card', cd.yellowed); g.fillStyle = '#3b3128'; g.font = `24px ${FONT.hand}`; text(g, cd.back || '', 40, 80, 230, 34, { max: 9 }); });
     const c = group(cb, cardPos[i][0], cardPos[i][1], .03); c.rotation.z = cardPos[i][2];
     const ci = group(c);
-    plane(.19, .266, M(0xffffff, { map: G.texFrom(cc), roughness: .9, transparent: true, alphaTest: .3 }), ci).castShadow = true;
-    plane(.19, .266, M(0xffffff, { map: G.texFrom(cbk), roughness: .9, transparent: true, alphaTest: .3 }), ci, 0, 0, -.0005).rotation.y = Math.PI;
-    ball(.008, M(PIN[cd.pin] || PIN.red, { roughness: .4 }), c, 0, .115, .004);
+    const cw = kind === 'card' ? .18 : kind === 'legal' ? .2 : .19, chh = cw * 1.4;
+    const fm = new T.Mesh(curlGeo(cw, chh, i + 1), M(0xffffff, { map: G.texFrom(cc), roughness: .92, transparent: true, alphaTest: .3, side: T.FrontSide })); fm.castShadow = true; ci.add(fm);
+    const bm = new T.Mesh(curlGeo(cw, chh, i + 1, 1), M(0xffffff, { map: G.texFrom(cbk), roughness: .92, transparent: true, alphaTest: .3 })); bm.rotation.y = Math.PI; ci.add(bm);
+    pushPin(c, 0, chh / 2 - .016, PIN[cd.pin] || PIN.red);
     const fl = flipper(ci);
     reg(c, { id: cd.id, zone: 'cork', drawn: 1, name: '便條', verb: '拿下來', kind: 'inspect', inspect: { d: .38, s: 1.05 },
       card: () => ({ t: '便條', sub: '', body: `<p class="q">${esc(cd.title)}</p>` + (cd.wire ? `<p class="tag">${esc(cd.wire)}</p>` : '') + `<p class="tag">背面</p><p class="hand">${esc(cd.back)}</p>` }),
       alt: { label: '翻面', key: 'F', run() { fl.t = fl.t ? 0 : 1; AU.play('paper', null); } }, onInspect: () => AU.play('paper', null), onPut() { fl.t = 0; } });
     W.cards.push(c);
   });
+  { // 下排兩張草圖（只有線條，不寫字）：方格紙上的系統架構塗鴉（方框、資料庫圓柱、箭頭）；索引卡上的時程條
+    const ink = (g, lw = 2.4) => { g.strokeStyle = '#2d3a55'; g.fillStyle = '#2d3a55'; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; };
+    const arr = (g, x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); const a = Math.atan2(y2 - y1, x2 - x1); g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - 11 * Math.cos(a - .45), y2 - 11 * Math.sin(a - .45)); g.moveTo(x2, y2); g.lineTo(x2 - 11 * Math.cos(a + .45), y2 - 11 * Math.sin(a + .45)); g.stroke(); };
+    const sk1 = canvas(420, 280, (g, w, h) => { corkPaper(g, w, h, 'graph'); ink(g);
+      g.strokeRect(36, 46, 86, 56); g.strokeRect(36, 170, 86, 56); g.strokeRect(186, 104, 96, 66);
+      g.beginPath(); g.ellipse(352, 98, 30, 10, 0, 0, 7); g.stroke(); g.beginPath(); g.moveTo(322, 98); g.lineTo(322, 156); g.moveTo(382, 98); g.lineTo(382, 156); g.stroke(); g.beginPath(); g.ellipse(352, 156, 30, 10, 0, 0, Math.PI); g.stroke();
+      arr(g, 122, 76, 184, 122); arr(g, 122, 198, 184, 154); arr(g, 282, 130, 318, 122);
+      g.setLineDash([7, 6]); arr(g, 234, 172, 234, 236); g.setLineDash([]); g.strokeRect(196, 238, 76, 30);
+      g.strokeStyle = '#b8402f'; g.lineWidth = 3; g.beginPath(); g.ellipse(234, 137, 66, 48, -.06, 0, 7); g.stroke(); });   // 紅筆圈起中間那塊
+    const sk2 = canvas(360, 240, (g, w, h) => { corkPaper(g, w, h, 'index'); ink(g, 2);
+      [[30, 120], [90, 150], [150, 70], [190, 110], [250, 80]].forEach(([x, len], k) => { const y = 120 + k * 22; g.globalAlpha = .85; g.fillRect(x, y, len, 11); g.globalAlpha = 1; });
+      g.strokeStyle = '#b8402f'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(232, 104); g.lineTo(232, 230); g.stroke(); });
+    [[sk1, .21, .14, -.3, -.2, -.035, 0x2f5f9a, 'graph'], [sk2, .16, .107, .31, -.205, .045, 0xd9b23a, 'index']].forEach(([cv, w, h, x, y, rz, pc], k) => {
+      const g2 = group(cb, x, y, .03); g2.rotation.z = rz;
+      const m = new T.Mesh(curlGeo(w, h, k + 7), M(0xffffff, { map: G.texFrom(cv), roughness: .92 })); m.castShadow = true; g2.add(m);
+      pushPin(g2, -w / 2 + .02, h / 2 - .014, pc); if (k === 0) pushPin(g2, w / 2 - .02, h / 2 - .014, pc, .1); });
+    pushPin(cb, .06, -.25, 0x3c7a4a, .05); pushPin(cb, .09, -.22, 0xc0392b, .4); pushPin(cb, .48, -.29, 0xf2efe6, .15);   // 插著備用的圖釘
+  }
   const cbHit = G.rbox(cbW, cbH, .01, 0, new T.MeshBasicMaterial({ visible: false }), cb, 0, 0, -.005);
   reg(cbHit, { id: 'corkboard', zone: 'cork', name: '軟木板', verb: '走近看', kind: 'focus', focus: 'corkboard', viewRoot: cb });   // 點擊用隱形板，檢視時顯示整塊板子
 
@@ -789,7 +838,7 @@ G.buildWorld = () => {
   /* ================= 盆栽 ================= */
   reg(G.node(group(S, 1.62, 0, -1.62), 'sidetable'), { id: 'sidetable', zone: 'window', name: '邊桌', verb: '檢視', kind: 'view' });   // 角落邊桌（模型），盆栽放上面；只能檢視
   // 字紙簍：每撿一團，輪流攤開一句明信片那段話寫壞的版本（CONTENT.drafts）
-  { let di = 0; reg(G.node(group(S, 1.05, 0, -1.72), 'wastebin'), { id: 'wastebin', zone: 'window', name: '字紙簍', verb: '撿一團來看', kind: 'use', use() { AU.play('paper', [1.05, .3, -1.72]); const ds = (C.drafts || []).filter(Boolean); if (!ds.length) return; G.sayText(`攤開來，上面寫著「${ds[di++ % ds.length]}」，整句劃掉了。`); } }); }
+  { let di = 0; reg(G.node(group(S, 1.05, 0, -1.72), 'wastebin'), { id: 'wastebin', zone: 'window', name: '字紙簍', verb: '撿一團來看', kind: 'use', use() { AU.play('paper', [1.05, .3, -1.72]); const ds = (C.drafts || []).filter(Boolean); if (!ds.length) return; G.sayText(`攤開來：「${ds[di++ % ds.length]}」整句劃掉了。`); } }); }
   G.col(.9, -1.87, 1.2, -1.57);   // 字紙簍（模型）
   const plant = G.node(group(S, 1.62, .55, -1.62), 'plant');
   cyl(.15, .11, .3, M(0xb5653e, { roughness: .8 }), plant, 0, .15, 0); cyl(.14, .14, .02, M(0x3b2a1e), plant, 0, .29, 0);
@@ -804,7 +853,7 @@ G.buildWorld = () => {
   W.plant = { wig: 0, grow: 1, leaves };
   G.node(plant, 'plant', n => { if (n.Leaves) { W.plant.leaves = n.Leaves; W.leaves = []; } });
   G.col(1.38, -1.86, 1.86, -1.38);
-  reg(plant, { id: 'plant', zone: 'window', name: '合果芋', verb: '澆水', kind: 'use', use() { W.plant.wig = 1; W.plant.grow = Math.min(1.25, W.plant.grow + .05); AU.play('pour', [1.72, .4, -1.68]); if (W.plant.grow >= 1.25) G.sayText('土已經濕透了。再澆，就是害它。'); else G.say('plant'); } });
+  reg(plant, { id: 'plant', zone: 'window', name: '合果芋', verb: '澆水', kind: 'use', use() { W.plant.wig = 1; W.plant.grow = Math.min(1.25, W.plant.grow + .05); AU.play('pour', [1.72, .4, -1.68]); if (W.plant.grow >= 1.25) G.sayText('土已經很濕了。'); else G.say('plant'); } });
   W.anim.push((dt, t) => { const p = W.plant; p.wig = Math.max(0, p.wig - dt * .6); const s = p.leaves.scale.x + (p.grow - p.leaves.scale.x) * dt; p.leaves.scale.set(s, s, s);
     W.leaves.forEach(l => l.stem.rotation.z = l.base + Math.sin(t * (1 + W.window.open * (W.wind || .5) * 2) + l.ph) * (.02 + W.window.open * .05 * (W.wind || .5) * 2) + Math.sin(t * 9 + l.ph) * .12 * p.wig); });
 
@@ -829,29 +878,48 @@ G.buildWorld = () => {
   const SB = (C.shelfBooks || []).map(b => typeof b === 'string' ? { t: b } : Object.assign({ t: '' }, b));
   const tapeOf = cbk => { const cd = (C.corkCards || []).find(c => c.id === cbk.pin); return (cd && PIN[cd.pin]) || '#8a7f6a'; };
   let bookNo = 0;
-  const shelfRows = [SB.slice(0, 6), SB.slice(6, 17), SB.slice(17, 28), []].map(r => r.map(b => { bookNo++; const key = `書${bookNo}`; return { n: b.t, key, l: 1 + G.bookHash(key) % 3, id: `book.${String(bookNo).padStart(2, '0')}`, b }; }));
-  shelfRows[3] = (C.caseBooks || []).map((cbk, i) => ({ n: filled(cbk.spine) ? cbk.spine : '', key: `工作${i}`, l: 1 + i % 3, id: cbk.id, cbk }));
+  // 12-10 使用者：「書架上的書滿一點 可以塞一些經典書籍」→ 不再固定 28 格：照書的實際厚度一層一層排滿（留擺飾的位置），排不下的放最下層紙箱右邊
+  // 每層可放直立書的寬度（公尺）：.45 層要留 2 本橫放＋地球儀郵票冊；.81 層留魔術方塊與書擋；1.16 層留小畫框與最後一本斜靠；最下層紙箱右邊
+  // 最上層（1.50）工作筆記後面也接著放書；實際占寬＝厚度×1.12＋縫
+  // 12-10 使用者：「書架內容擺放請合理好看點」→ 一層一類（CONTENT.shelfBooks 的 cat），同一層由高到矮排、輪廓往擺飾那頭降下去；大開本（畫冊、地圖集）放最下層
+  // 每層可放直立書的寬度（實際占寬，公尺）：.45 層要留 2 本橫放＋地球儀郵票冊；.81 層留魔術方塊與書擋；1.16 層留小畫框與最後一本斜靠；1.50 層接在工作筆記後；最下層紙箱右邊
+  const ROWCAP = [.26, .66, .57, .44, .47];   // 12-10 實測每層尾端還空 3～7 公分，再放寬
+  const ROWCAT = ['hist', 'lit', 'phil', 'eng', 'big'];   // .45 歷史傳記／.81 文學／1.16 哲學科學／1.50 工作與工程（跟工作筆記同層）／最下層大開本
+  const bookStyle = sk => { const st = skillStyle({ n: sk.key, l: sk.l }); if (sk.b && sk.b.cat === 'big') { const r = ((st.hs >>> 13) & 255) / 255; Object.assign(st, { kind: st.kind === 'paper' ? 'cloth' : st.kind, h: .285 + r * .03, th: .038 + r * .02, w: .2 + r * .02 }); } return st; };
+  const shelfRows = [[], [], [], [], []];
+  { const all = SB.map(b => { bookNo++; const key = `書${bookNo}`, sk = { n: b.t, key, l: 1 + G.bookHash(key) % 3, id: `book.${String(bookNo).padStart(2, '0')}`, b }; const st = bookStyle(sk); sk.wd = st.th * .97 + .001; sk.ht = st.h; return sk; });
+    const used = [0, 0, 0, 0, 0], room = r => ROWCAP[r] - used[r];
+    const put = (r, sk) => { if (r === 0 && room(0) < sk.wd && shelfRows[0].filter(x => x.flat0).length < 2) sk.flat0 = 1; else used[r] += sk.wd; shelfRows[r].push(sk); };
+    const fits = (r, sk) => room(r) >= sk.wd || (r === 0 && shelfRows[0].filter(x => x.flat0).length < 2);
+    const hasCat = all.some(sk => sk.b.cat), pool = [];
+    if (hasCat) ROWCAT.forEach((cat, r) => all.filter(sk => sk.b.cat === cat).forEach(sk => fits(r, sk) ? put(r, sk) : pool.push(sk)));
+    all.filter(sk => !hasCat || !ROWCAT.includes(sk.b.cat)).forEach(sk => pool.push(sk));
+    pool.forEach(sk => { const r = [4, 1, 2, 3, 0].find(r => fits(r, sk)); put(r === undefined ? 4 : r, sk); });   // 放不進自己那層的，找還有空位的層
+    // 同一層：直立的由高到矮（橫放那兩本留在最後）
+    shelfRows.forEach(row => { const st = row.filter(x => !x.flat0).sort((a, b) => b.ht - a.ht), fl = row.filter(x => x.flat0); row.length = 0; row.push(...st, ...fl); }); }
+  shelfRows[3] = (C.caseBooks || []).map((cbk, i) => ({ n: filled(cbk.spine) ? cbk.spine : '', key: `工作${i}`, l: 1 + i % 3, id: cbk.id, cbk })).concat(shelfRows[3]);   // 工作筆記在前，常讀的書接在後面
   shelfRows.forEach((list, gi) => {
-    const y0 = levels[gi + 1] + .0125; let x = -shW / 2 + .06;
+    if (!list.length) return;
+    const LV = gi === 4 ? 0 : gi + 1, y0 = levels[LV] + .0125; let x = -shW / 2 + .06;
     // 銅牌：釘在層板前緣靠窗那端（不占書的位置）。沒刻字時只能檢視；有層名時 E 才報本數
     const layer = (C.shelfLayers || [])[gi] || '';
     const plateC = canvas(256, 64, (g, w, h) => { g.fillStyle = '#c29a55'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7a5a2a'; g.lineWidth = 4; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#3b2a12'; g.font = `700 30px ${FONT.serif}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(layer, w / 2, h / 2 + 2); });
-    const pl = group(sh, -shW / 2 + .12, levels[gi + 1] - .005, shD / 2 + .004);
+    const pl = group(sh, -shW / 2 + .12, levels[LV] - .005, shD / 2 + .004); if (gi === 4) sh.remove(pl);   // 最下層沒有銅牌
     plane(.12, .03, M(0xffffff, { map: G.texFrom(plateC), metalness: .4, roughness: .4 }), pl);
-    reg(pl, layer ? { id: `plate.${gi + 1}`, zone: 'shelf', title: layer, name: layer, verb: '看這一層', kind: 'use', use() { G.toast(`${layer}：${list.length} 本`); AU.play('ui'); G.say('shelf', { once: 1 }); } }
+    if (gi !== 4) reg(pl, layer ? { id: `plate.${gi + 1}`, zone: 'shelf', title: layer, name: layer, verb: '看這一層', kind: 'use', use() { G.toast(`${layer}：${list.length} 本`); AU.play('ui'); G.say('shelf', { once: 1 }); } }
       : { id: `plate.${gi + 1}`, zone: 'shelf', title: '', name: '銅牌', verb: '檢視', kind: 'view' });
     // 12-09 晚 審查後：書擠在一起（縫 0～0.5mm）、第一本貼著左側板（第 2 層那本斜靠在側板上）；
     // 一段 3～6 本一起微微斜、一起往前或往後；約四分之一的書往旁邊歪一點靠著鄰居；
     // 第 1 層最後兩本橫放疊著、第 2 層抽出一本精裝 4cm、第 3 層最後一本斜靠；書後面一片暗面（縫裡和書頂後面要黑）
     // 位置都用「轉好以後的 8 個角」算：最左貼齊、最低貼齊層板、最前對齊 → 不穿模、不浮空。種子用層號，每次載入一樣
     const nFlat = gi === 0 ? Math.min(2, list.length - 1) : 0, leanLast = gi === 2 && list.length > 1;
-    const styleOf = sk => { const st = skillStyle({ n: sk.key, l: sk.l }); if (sk.cbk) Object.assign(st, { kind: 'paper', color: '#e6dcc4', accent: tapeOf(sk.cbk), label: null }); return st; };
+    const styleOf = sk => { const st = bookStyle(sk); if (sk.cbk) Object.assign(st, { kind: 'paper', color: '#e6dcc4', accent: tapeOf(sk.cbk), label: null }); return st; };
     const R = (s => () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296)(G.bookHash(`層${gi}`) + 7);
     const IN_L = -.416, BACK_Z = -.182, FRONT = shD / 2 - .02;   // 書櫃模型量到的左側板內面、背板內面；書背最前緣（層板前緣約 .10，往內 1 公分）
     const STANDQ = new T.Quaternion().setFromRotationMatrix(STAND), FLATQ = new T.Quaternion().setFromRotationMatrix(FLAT);
     const items = list.map((sk, k) => {
       const st = styleOf(sk), flat = k >= list.length - nFlat;
-      const look = G.bookLook({ kind: st.kind, color: st.color, accent: st.accent, label: st.label, title: sk.n, sub: '', w: st.w, h: st.h, th: st.th, spine: flat ? 'flat' : 'stand', ao: !flat, note: !!sk.cbk });
+      const look = G.bookLook({ kind: st.kind, color: st.color, accent: st.accent, label: st.label, title: sk.n, author: (sk.b && sk.b.a) || '', sub: '', w: st.w, h: st.h, th: st.th, spine: flat ? 'flat' : 'stand', ao: !flat, note: !!sk.cbk });
       const bk = G.makeBook({ w: st.w, h: st.h, th: st.th, look, pages: sk.cbk ? casePages(sk.cbk) : shelfPages(sk.b) });
       return { sk, k, flat, bk, d: { w: st.w, h: st.h, th: st.th, bulge: look.bulge || 0, kind: st.kind } };
     });
@@ -867,7 +935,8 @@ G.buildWorld = () => {
     };
     const standing = items.filter(it => !it.flat && !(leanLast && it.k === list.length - 1));
     const pull = gi === 1 ? standing.find((it, i) => i >= 2 && i < standing.length - 2 && it.d.kind !== 'paper') : null;
-    let cur = IN_L + .0003, prevR = cur, prevH = 0, first = true;
+    const X0 = gi === 4 ? -.085 : IN_L;   // 最下層從紙箱右邊開始
+    let cur = X0 + .0003, prevR = cur, prevH = 0, first = true;
     for (let i = 0; i < standing.length;) {
       const seg = standing.slice(i, i + 3 + Math.floor(R() * 4)); i += seg.length;
       const last = i >= standing.length, keep0 = (last && leanLast) || (first && gi === 1);
@@ -909,9 +978,9 @@ G.buildWorld = () => {
     if (!nFlat && !leanLast) { const be = group(sh, endX + .0033, y0, 0); be.userData.keep = true; box(.006, .12, .1, brass, be, 0, .06, 0); box(.05, .006, .1, brass, be, .022, .003, 0); endX += .05; }
     // 書後面的暗面：書和書之間的縫、書頂後面看進去是黑的（往右 6cm 淡掉，不蓋到擺飾那段的背板）
     if (list.length) {
-      const yTop = gi < 3 ? levels[gi + 2] - .0125 : 1.832, dw = endX - IN_L + .06, ht = yTop - y0;
+      const yTop = gi === 4 ? levels[1] - .0125 : gi < 3 ? levels[gi + 2] - .0125 : 1.832, dw = endX - X0 + .06, ht = yTop - y0;
       const dc = canvas(128, 4, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, 0), f = Math.max(.05, 1 - .06 / dw); gr.addColorStop(0, 'rgba(13,10,8,.92)'); gr.addColorStop(f, 'rgba(13,10,8,.92)'); gr.addColorStop(1, 'rgba(13,10,8,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
-      const dk = plane(dw, ht, new T.MeshBasicMaterial({ map: G.texFrom(dc), transparent: true, depthWrite: false }), sh, IN_L + dw / 2, y0 + ht / 2, BACK_Z + .003);
+      const dk = plane(dw, ht, new T.MeshBasicMaterial({ map: G.texFrom(dc), transparent: true, depthWrite: false }), sh, X0 + dw / 2, y0 + ht / 2, BACK_Z + .003);
       dk.receiveShadow = false; dk.userData.keep = true;
     }
   });
@@ -931,23 +1000,54 @@ G.buildWorld = () => {
   sa.quaternion.setFromRotationMatrix(FLAT); sa.position.set(decoX - .135, levels[1] + .0125, shD / 2 - .015); sh.add(sa);
   reg(sa, bookDef(sa, 'stampbook', '郵票冊', '拿下來', '郵票冊', '', 'shelf'));
   W.anim.push(dt => { W.globe.v *= Math.pow(.4, dt); W.globe.ball.rotation.y += (W.globe.v + .05) * dt; });
-  const cube = group(sh, decoX, levels[2] + .0125, 0, .5);
+  const cube = group(sh, decoX + .06, levels[2] + .0125, 0, .5);   // 12-10 書排滿了：方塊、多肉往右靠，讓出書擋的位置
   const cubeC = canvas(192, 192, (g) => { const cs = ['#d24b3a', '#f2c94c', '#3c7a5a', '#3c5a9a', '#f6efe2', '#e58a3a']; for (let i = 0; i < 9; i++) { g.fillStyle = '#1a1a1a'; g.fillRect((i % 3) * 64, ((i / 3) | 0) * 64, 64, 64); g.fillStyle = cs[(Math.random() * 6) | 0]; g.fillRect((i % 3) * 64 + 5, ((i / 3) | 0) * 64 + 5, 54, 54); } });
   const cb3 = rbox(.06, .06, .06, .006, M(0xffffff, { map: G.texFrom(cubeC), roughness: .4 }), cube, 0, .03, 0);
   W.cube = { t: 0, mesh: cb3 };
   G.node(cube, 'rubik_cube', n => { const m = n.Cube || Object.values(n).find(o => o.isMesh); if (m) W.cube.mesh = m; });
-  { let n = 0; reg(cube, { id: 'cube', zone: 'shelf', name: '魔術方塊', verb: '轉一下', kind: 'use', use() { W.cube.t = 1; AU.play('key', G.wp(cube)); setTimeout(() => AU.play('key', G.wp(cube)), 120); G.sayText(++n % 10 === 0 ? '差一面。差一面和差六面，其實是同一回事。' : '還是沒轉回去。'); } }); }
+  { let n = 0; reg(cube, { id: 'cube', zone: 'shelf', name: '魔術方塊', verb: '轉一下', kind: 'use', use() { W.cube.t = 1; AU.play('key', G.wp(cube)); setTimeout(() => AU.play('key', G.wp(cube)), 120); G.sayText(++n % 10 === 0 ? '還是差一面。' : '還是沒轉回去。'); } }); }
   W.anim.push(dt => { if (W.cube.t > 0) { W.cube.t = Math.max(0, W.cube.t - dt * 2); W.cube.mesh.rotation.y += dt * 9 * W.cube.t; W.cube.mesh.rotation.x += dt * 5 * W.cube.t; } });
   const pf2 = group(sh, decoX, levels[3] + .0125, -.05);
   rbox(.13, .1, .012, .004, M(0x6b4a33), pf2, 0, .05, 0).rotation.x = -.15;
   plane(.115, .074, M(0xffffff, { map: G.tex('postcard-front.webp') }), pf2, 0, .05, .008).rotation.x = -.15;
   reg(pf2, { id: 'smallframe', zone: 'shelf', name: '小畫框', verb: '拿起', kind: 'inspect', inspect: { d: .35, s: 1.5 } });
   G.recenter(pf2);
-  const cac = G.node(group(sh, decoX, levels[4] + .0125, 0), 'cactus');
+  const cac = G.node(group(sh, decoX + .06, levels[4] + .0125, 0), 'cactus');
   cyl(.035, .028, .06, M(0xd98a5a, { roughness: .8 }), cac, 0, .03, 0);
   ball(.03, M(0x6a9a5a, { roughness: .8 }), cac, 0, .09, 0, 1, 1.5, 1); ball(.015, M(0x6a9a5a), cac, .028, .1, 0, 1, 1.4, 1);
   ball(.006, M(0xe86a8a), cac, 0, .135, 0);
-  reg(cac, { id: 'cactus', zone: 'shelf', name: '十二卷', verb: '摸一下', kind: 'use', use() { AU.play('rustle', G.wp(cac)); G.sayText('葉尖不刺手，硬得像指甲。'); } });
+  reg(cac, { id: 'cactus', zone: 'shelf', name: '十二卷', verb: '摸一下', kind: 'use', use() { AU.play('rustle', G.wp(cac)); G.sayText('葉子硬硬的，一道一道白色橫紋。'); } });
+  /* 12-10 使用者：「電話桌可以放點東西 抽屜也是」→ 電話旁邊放講電話會用到的：一本電話留言便條（印好的空白表格，沒寫字）＋一枝鉛筆、一本皮面通訊錄；
+     下層放兩本舊雜誌。抽屜（書桌那段）補一束用麻繩綁著的信、黃銅小鐵盒、兩枝鉛筆和一塊橡皮擦 */
+  {
+    const TT = .552, LOW = .104;   // 小圓桌桌面、下層板（射線量到的）
+    const padC = canvas(256, 340, (g, w, h) => { G.paperFill(g, w, h, '#fbf6e6'); g.fillStyle = '#9a3b2c'; g.fillRect(0, 0, w, 46); g.fillStyle = '#fbf3e0'; g.font = `700 26px ${FONT.serif}`; g.textAlign = 'center'; g.fillText('電話留言', w / 2, 32); g.textAlign = 'left';
+      g.fillStyle = '#7a5040'; g.font = `18px ${FONT.serif}`; ['致', '來電', '時間', '電話'].forEach((t, i) => { const y = 92 + i * 40; g.fillText(t, 18, y); g.strokeStyle = 'rgba(122,80,64,.5)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(66, y + 4); g.lineTo(w - 16, y + 4); g.stroke(); });
+      g.strokeStyle = 'rgba(122,80,64,.35)'; for (let y = 268; y < h - 10; y += 22) { g.beginPath(); g.moveTo(16, y); g.lineTo(w - 16, y); g.stroke(); } });
+    const pad = group(S, -1.68, TT, -.33, .35);
+    box(.078, .012, .104, M(0x6b4a33, { roughness: .8 }), pad, 0, .006, 0);   // 硬紙板底
+    const pt = plane(.074, .1, M(0xffffff, { map: G.texFrom(padC), roughness: .92 }), pad, 0, .0122, .001); pt.rotation.x = -Math.PI / 2;
+    const pen = group(pad, .052, .004, .005, .12); const penW = M(0xd9a43a, { roughness: .6 });
+    cyl(.0035, .0035, .15, penW, pen, 0, 0, 0, 6).rotation.x = Math.PI / 2;
+    cyl(.0035, .0008, .014, M(0xe7cfa6, { roughness: .8 }), pen, 0, 0, -.082, 6).rotation.x = -Math.PI / 2;
+    cyl(.0036, .0036, .012, M(0xd98a8a, { roughness: .9 }), pen, 0, 0, .081).rotation.x = Math.PI / 2;
+    reg(pad, { id: 'phonepad', zone: 'reading', name: '電話留言便條', verb: '檢視', kind: 'view' });
+    // 皮面通訊錄：側邊一排 A～Z 索引小耳朵
+    const ab = group(S, -1.83, TT, -.27, -.25);
+    box(.095, .022, .135, M(0x4a2a1c, { map: G.tex('book-leather.webp'), roughness: .55 }), ab, 0, .011, 0);
+    box(.09, .018, .128, M(0xeee4cc, { roughness: .95 }), ab, .004, .011, 0);
+    for (let k = 0; k < 7; k++) box(.006, .016, .012, M([0xb84a3a, 0x3c6a9a, 0x4a7a4a, 0xc9a24a][k % 4], { roughness: .8 }), ab, .05, .011, -.055 + k * .018);
+    const abC = canvas(200, 280, (g, w, h) => { g.fillStyle = '#4a2a1c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c29a55'; g.lineWidth = 3; g.strokeRect(14, 14, w - 28, h - 28); g.fillStyle = '#d9b66a'; g.font = `700 22px ${FONT.serif}`; g.textAlign = 'center'; g.fillText('ADDRESSES', w / 2, 120); });
+    const abt = plane(.093, .133, M(0xffffff, { map: G.texFrom(abC), roughness: .55 }), ab, 0, .0222, 0); abt.rotation.x = -Math.PI / 2;
+    reg(ab, { id: 'addrbook', zone: 'reading', name: '通訊錄', verb: '檢視', kind: 'view' });
+    // 下層：兩本舊雜誌，沒對齊
+    const mag = group(S, -1.79, LOW, -.43, .5);
+    [[0x2f4a5c, 0, 0], [0xb8923e, .012, .1]].forEach(([c, dx, ry], k) => {
+      const mc = canvas(220, 290, (g, w, h) => { g.fillStyle = '#' + c.toString(16).padStart(6, '0'); g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(245,236,214,.9)'; g.fillRect(16, 18, w - 32, 34); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(16, 70, w - 32, 150); g.fillStyle = 'rgba(245,236,214,.7)'; g.fillRect(16, 236, 90, 8); g.fillRect(16, 252, 130, 8); });
+      const mg = group(mag, dx, k * .005, dx * 2, ry); box(.2, .004, .27, M(0xeee6d4, { roughness: .9 }), mg, 0, .002, 0);
+      const mt = plane(.2, .27, M(0xffffff, { map: G.texFrom(mc), roughness: .6 }), mg, 0, .0042, 0); mt.rotation.x = -Math.PI / 2; });
+    reg(mag, { id: 'magazines', zone: 'reading', name: '舊雜誌', verb: '檢視', kind: 'view' });
+  }
   // 12-10 使用者：「繼續優化和製作模型／布局也設計一下」→ 書架頂上一尊大理石胸像（Poly Haven marble_bust_01，CC0；blender/assets/marble_bust.py），不佔地板、右牆不再只有一座矮書架
   reg(G.node(group(S, RX - .20, 1.96, -.55, -Math.PI / 2), 'marble_bust'), { id: 'bust', zone: 'shelf', name: '大理石胸像', verb: '檢視', kind: 'view' });
   // 12-10 使用者：「衣架後面沒牆裝飾很怪…但若掛上又也不合理」→ 衣帽架上方、比帽子（1.75）高的胡桃木壁架：板頂 1.98、深 20 公分、沿牆 z .27～.97，
@@ -966,20 +1066,20 @@ G.buildWorld = () => {
       const set = v => { on = !!v; L.intensity = on ? 1.1 : 0; if (G.R) G.R.shadowMap.needsUpdate = true; };
       W.floorLamp = { set, get on() { return on; } }; if (W.nightLights) set(true);   // 模型比 env 晚載入時，補上目前該有的狀態
       return { id: 'floorlamp', zone: 'reading', name: '落地燈', verb: () => on ? '關燈' : '開燈', kind: 'use', use() { set(!on); AU.play('click', G.wp(g)); } }; },
-    credenza: () => ({ id: 'credenza', zone: 'credenza', name: '矮櫃', verb: '拉開看看', kind: 'use', use() { AU.play('slide', [-.9, .4, 1.7], 1); G.sayText('一疊過期的雜誌，幾捲用到一半的膠帶。每個櫃子最後都會變成這樣。'); } }),
+    credenza: () => ({ id: 'credenza', zone: 'credenza', name: '矮櫃', verb: '拉開看看', kind: 'use', use() { AU.play('slide', [-.9, .4, 1.7], 1); G.sayText('裡面是一疊舊雜誌和幾捲沒用完的膠帶。'); } }),
     koros_statue: () => ({ id: 'koros', zone: 'credenza', name: 'Koros 像', verb: '檢視', kind: 'view' }),   // 12-09 晚：飽足之神 Koros，半躺舉杯（矮櫃上原本收音機的位置）
     vase: () => ({ id: 'vase', zone: 'credenza', name: '白水仙', verb: '拿起', kind: 'inspect', inspect: { d: .6, s: 1 } }),
     coat_rack: () => ({ id: 'coatrack', zone: 'door', name: '衣帽架', verb: '檢視', kind: 'view' }),
-    floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '馬拉巴栗', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.72, 1, 1.6]); G.sayText('葉面涼而光滑，背面的葉脈摸得出來。'); } }),
+    floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '馬拉巴栗', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.72, 1, 1.6]); G.sayText('葉子比手掌還大，摸起來有點涼。'); } }),
     reading_table: () => ({ id: 'readingtable', zone: 'reading', name: '小圓桌', verb: '檢視', kind: 'view' }),
     phone: g => ({ id: 'phone', zone: 'reading', name: '轉盤電話', verb: '拿起話筒', kind: 'card',
       card: () => ({ t: '撥號盤中間的小卡', sub: '', body: `<p>${esc(OWNER.name)}　${esc(OWNER.nick)}</p>` + G.phoneHtml() }),
-      use() { AU.play('click', G.wp(g)); G.sayText('話筒裡是一聲長長的撥號音。線路是通的。'); }, onLeave() { AU.play('click', G.wp(g)); } }),
+      use() { AU.play('click', G.wp(g)); G.sayText('嘟——。'); }, onLeave() { AU.play('click', G.wp(g)); } }),
   };                                                       // 矮櫃頂面高度（模型量出來再對）
   // 12-10 使用者：「布局位置也請設計一下室內設計擺放」→ 量過每件的外框再排：閱讀角（小圓桌、扶手椅、落地燈）整組往窗那邊挪 30 公分，
   // 讓出前牆左角給馬拉巴栗（原本樹冠穿進兩面牆、壓到落地燈）；扶手椅上方兩幅畫跟著挪；衣帽架離書架原本只有 6 公分 → 往門那邊 17 公分，標本盒再讓開
   [['armchair', -1.55, 0, .30, 1.82, [-1.95, -.12, -1.12, .72]], ['floor_lamp', -1.86, 0, .85, 0, [-2.05, .70, -1.7, 1.0]],
-   ['credenza', -.90, 0, 1.76, Math.PI, [-1.40, 1.50, -.40, 2.0]], ['reading_table', -1.78, 0, -.42, 0, [-2.02, -.66, -1.54, -.18]], ['phone', -1.78, .55, -.42, 1.57], ['vase', -.62, CRED_TOP, 1.82, Math.PI], ['koros_statue', -1.16, CRED_TOP, 1.78, Math.PI],
+   ['credenza', -.90, 0, 1.76, Math.PI, [-1.40, 1.50, -.40, 2.0]], ['reading_table', -1.78, 0, -.42, 0, [-2.02, -.66, -1.54, -.18]], ['phone', -1.85, .55, -.5, 1.57], ['vase', -.62, CRED_TOP, 1.82, Math.PI], ['koros_statue', -1.16, CRED_TOP, 1.78, Math.PI],
    ['coat_rack', 1.78, 0, .62, 2.94, [1.54, .29, 2.08, .95]], ['floor_plant', -1.72, 0, 1.60, .6, [-1.98, 1.35, -1.48, 1.9]]].forEach(([id, x, y, z, ry, c]) => {
     const g = G.node(group(S, x, y, z, ry), id); if (c) { G.col(c[0], c[1], c[2], c[3]); if (id === 'armchair') W.armCol = G.cols[G.cols.length - 1]; }
     const D = DECOR[id]; if (D) reg(g, D(g));
@@ -1016,7 +1116,9 @@ G.buildWorld = () => {
   // 12-09：掛在牆上的畫拿不下來 → 只能檢視（說明在 viewtext.js）
   const regArt = (g, id, name, zone) => g && reg(g, { id, zone, name, verb: '檢視', kind: 'view' });
   // 12-10 使用者：「畫改為梵谷的星空或其他名畫」→ 矮櫃上方那幅換成梵谷《星夜》（1889，MoMA，公有領域）；art-landscape.webp 還留著給書桌相框當預設照片
-  if (G.hasImg('art-starrynight.webp')) regArt(hangArt(S, -.9, 1.64, RZ - .012, Math.PI, 'art-starrynight.webp', .9, .9 * 971 / 1223, { fw: .05, fd: .04, frame: 0x5a3e26, oil: 1 }), 'art.starry', '梵谷《星夜》', 'credenza');
+  // 12-10 使用者：「星夜與房間風格似乎不符合」→ 梵谷的飽和藍跟深綠牆、胡桃木、黃銅不搭；換林布蘭《亞里斯多德與荷馬胸像》（1653，大都會博物館，公有領域）：
+  // 暖褐與金、希臘題材，跟書架頂的大理石胸像、矮櫃上的雕像同一條線。畫是近正方形（143.5×136.5 cm），金色畫框
+  if (G.hasImg('art-aristotle.webp')) regArt(hangArt(S, -.9, 1.67, RZ - .012, Math.PI, 'art-aristotle.webp', .74, .74 * 1072 / 1024, { fw: .055, fd: .045, frame: 0x5e4219, oil: 1 }), 'art.aristotle', '林布蘭《亞里斯多德與荷馬胸像》', 'credenza');
   // 12-09 晚 使用者：矮櫃上的甲蟲玻璃罩跟牆上標本盒重複、兩張蕨類壓花也重複 → 玻璃罩拿掉、壓花只留一張置中在扶手椅上方
   // 12-09 使用者：要有昆蟲、植物標本 → 左牆兩張改成真的壓花標本台紙（扶手椅上方），右牆（書架與門之間）掛一盒昆蟲標本（深木盒、有玻璃）
   // 12-09 晚 使用者：留正向（橫放）那張壓花、空著的地方補東西 → 扶手椅上方上下兩幅：上面壓花，下面一張 1640 年代荷蘭人畫的福爾摩沙手繪地圖（Nationaal Archief，公有領域）
@@ -1095,8 +1197,8 @@ G.buildWorld = () => {
   sw.position.y = 1.15;
 
   // 最下層：一盒列印出來的筆記
-  const boxG = group(sh, -.25, levels[0] + .0125, 0);
-  rbox(.4, .2, .24, .01, M(0xc9b28a, { roughness: .95 }), boxG, 0, .1, 0);
+  const boxG = group(sh, -.255, levels[0] + .0125, 0);   // 12-10 紙箱縮成 32 公分寬，右邊讓出來放書
+  rbox(.32, .2, .24, .01, M(0xc9b28a, { roughness: .95 }), boxG, 0, .1, 0);
   // 12-09：一箱紙很重，不拿起來；「翻翻看」只出字幕。標籤空＝貼一張空白紙標
   const boxLab = filled(C.boxLabel) ? C.boxLabel : '';
   const lab = canvas(256, 96, (g, w, h) => { g.fillStyle = '#f6efe2'; g.fillRect(0, 0, w, h); if (boxLab) { g.fillStyle = '#3b3128'; g.font = `30px ${FONT.hand}`; g.textAlign = 'center'; g.fillText(boxLab, w / 2, 58); } });

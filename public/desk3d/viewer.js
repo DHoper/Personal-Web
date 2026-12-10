@@ -4,7 +4,7 @@
 (() => {
   const T = THREE;
   let R = null, S = null, cam = null, pivot = null, open = false, raf = 0, last = 0;
-  let yaw = .6, pitch = .25, dist = 1, vyaw = 0, dragging = false, px = 0, py = 0, idle = 0, fitR = .3, cY = .15, onClose = null;
+  let yawC = null, swing = 1, yaw = .6, pitch = .25, dist = 1, vyaw = 0, dragging = false, px = 0, py = 0, idle = 0, fitR = .3, cY = .15, onClose = null;
   const el = document.createElement('div'); el.id = 'viewer';
   const TOUCHV = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
   el.innerHTML = '<canvas></canvas><div class="vinfo"><div class="vt"></div><div class="vs"></div><div class="vb"></div></div>' +
@@ -26,7 +26,7 @@
     const floor = new T.Mesh(new T.CircleGeometry(1, 64), new T.ShadowMaterial({ opacity: .28 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.visible = false; S.add(floor); S.userData.floor = floor;   // 12-09 使用者：不要背景隔開 → 透明疊在房間上，不畫地面影子圓盤
     pivot = new T.Group(); S.add(pivot);
     cv.addEventListener('pointerdown', e => { dragging = true; px = e.clientX; py = e.clientY; vyaw = 0; idle = 0; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener('pointermove', e => { if (!dragging) return; const dx = e.clientX - px, dy = e.clientY - py; px = e.clientX; py = e.clientY; yaw -= dx * .008; pitch = Math.max(-.2, Math.min(1.35, pitch + dy * .006)); vyaw = -dx * .008; });
+    cv.addEventListener('pointermove', e => { if (!dragging) return; const dx = e.clientX - px, dy = e.clientY - py; px = e.clientX; py = e.clientY; yaw = lim(yaw - dx * .008); pitch = Math.max(-.2, Math.min(1.35, pitch + dy * .006)); vyaw = -dx * .008; });
     cv.addEventListener('pointerup', () => { dragging = false; });
     cv.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(.45, Math.min(2.6, dist * (1 + e.deltaY * .0012))); idle = 0; }, { passive: false });
     let pinch = 0; cv.addEventListener('touchmove', e => { if (e.touches.length === 2) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); if (pinch) dist = Math.max(.45, Math.min(2.6, dist * pinch / d)); pinch = d; } }, { passive: true });
@@ -34,10 +34,12 @@
     el.querySelector('.vclose').addEventListener('click', e => { e.preventDefault(); close(); });
     cv.addEventListener('contextmenu', e => { e.preventDefault(); close(); });   // 右鍵一律是返回
   }
+  const YAWLIM = .9, lim = v => yawC === null ? v : Math.max(yawC - YAWLIM, Math.min(yawC + YAWLIM, v));
   function size() { const w = innerWidth, h = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   function frame(t) {
     raf = requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t;
-    if (!dragging) { idle += dt; yaw += vyaw; vyaw *= Math.pow(.05, dt); if (idle > 2.5) yaw += dt * .25; }
+    // 12-10 使用者：「若不打算做背面，就不要讓人可以翻到背面」→ 薄的東西（畫、月曆、標本盒、牆上的紙）只能在正面左右各約 50° 看；自動轉也只在這個範圍裡來回擺
+    if (!dragging) { idle += dt; yaw += vyaw; vyaw *= Math.pow(.05, dt); if (idle > 2.5) { if (yawC !== null && Math.abs(yaw + dt * .25 * swing - yawC) > YAWLIM * .7) swing = -swing; yaw += dt * .25 * swing; } yaw = lim(yaw); }
     // 距離：整個外接球放進畫面（取直、橫視角較窄的那個）；寬螢幕時鏡頭往右移，物品落在左半、讓出右邊說明
     const vh = cam.fov * Math.PI / 360, hh = Math.atan(Math.tan(vh) * cam.aspect * (innerWidth > 900 ? .62 : 1));
     const r = fitR / Math.sin(Math.min(vh, hh)) * 1.12 * dist, tgt = new T.Vector3(0, cY, 0);
@@ -53,8 +55,10 @@
     // 複製一份：模型本身（含 glb）、材質共用；只帶看得見的網格，點擊用的隱形板不帶
     // userData 裡有函式、互相參照（書的翻頁狀態），three 的 clone 會用 JSON 複製它而出錯 → 複製時先暫時拿掉
     // 12-09 使用者：檢視只看它本身（書架不帶架上的書、桌子不帶桌上東西）→ 底下另外登記的物件先拆下來，複製完放回原位
-    const nested = []; root.traverse(o => { if (o !== root && o.userData.isItem && o.parent) nested.push(o); });
-    const top = nested.filter(o => { for (let p = o.parent; p && p !== root; p = p.parent) if (p.userData.isItem) return false; return true; });
+    // 12-10 使用者：「書桌檢視 該包含抽屜吧」→ 本身結構的一部分（def.part，例如書桌的抽屜）照樣帶著；抽屜裡另外登記的名片、鑰匙還是拆掉
+    const isPart = o => o.userData.def && o.userData.def.part;
+    const nested = []; root.traverse(o => { if (o !== root && o.userData.isItem && !isPart(o) && o.parent) nested.push(o); });
+    const top = nested.filter(o => { for (let p = o.parent; p && p !== root; p = p.parent) if (p.userData.isItem && !isPart(p)) return false; return true; });
     const detached = top.map(o => { const p = o.parent, i = p.children.indexOf(o); p.children.splice(i, 1); return [o, p, i]; });
     const saved = []; root.traverse(o => { saved.push([o, o.userData]); o.userData = {}; });
     let cp; try { cp = root.clone(true); } finally { saved.forEach(([o, u]) => { o.userData = u; }); for (let k = detached.length - 1; k >= 0; k--) { const [o, p, i] = detached[k]; p.children.splice(i, 0, o); } }
@@ -70,7 +74,14 @@
     const k = S.userData.key; k.position.set(fitR * 4, fitR * 7, fitR * 5); k.target.position.set(0, fitR * .6, 0);
     const sc = k.shadow.camera; sc.left = sc.bottom = -fitR * 2.2; sc.right = sc.top = fitR * 2.2; sc.near = .01; sc.far = fitR * 20; sc.updateProjectionMatrix();
     S.environment = G.S && G.S.environment || null;
-    yaw = .6; pitch = .22; dist = 1; vyaw = 0; idle = 0;
+    // 薄的東西（水平方向一邊不到另一邊的 2 成）：找出朝房間那一面，鏡頭只在那一面前面
+    yawC = null; swing = 1;
+    const thinZ = sz.z < .2 * sz.x, thinX = sz.x < .2 * sz.z;
+    if ((thinZ || thinX) && sz.y > Math.min(sz.x, sz.z) * 2) {
+      const wp = root.getWorldPosition(new T.Vector3()), inward = new T.Vector3(-wp.x, 0, -wp.z).normalize().applyQuaternion(root.getWorldQuaternion(new T.Quaternion()).invert());
+      yawC = thinZ ? (inward.z >= 0 ? 0 : Math.PI) : (inward.x >= 0 ? Math.PI / 2 : -Math.PI / 2);
+    }
+    yaw = yawC === null ? .6 : yawC + .35; pitch = .22; dist = 1; vyaw = 0; idle = 0;
     const card = def && def.card ? def.card() : null;
     // 12-09 使用者：檢視只配一兩句簡短、典雅的說明（viewtext.js），不放長篇卡片內容
     // 12-09：說明用物件 id 找（viewtext.js 的 viewTextFor），名稱只拿來顯示

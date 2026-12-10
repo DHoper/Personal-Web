@@ -387,7 +387,7 @@
     const bulge = hard ? Math.min(.004, Math.max(.0015, o.th * .1)) : 0, arc = arcLen(o.th, bulge), stand = o.spine === 'stand';
     const F = [];
     if (kind === 'leather') { const n = 3 + Math.floor(r() * 4), mh = .06 + r() * .03, mt = .1 + r() * .04; for (let i = 0; i < n; i++) F.push(mh + (1 - mh - mt) * i / (n - 1)); }
-    const author = AUTH[(r() * AUTH.length) | 0];
+    const authR = AUTH[(r() * AUTH.length) | 0], author = o.author || authR;   // 12-10：書架上的真書用自己的作者（data.js shelfBooks 的 a），沒給才用假名
     const p = Object.assign({}, o, {
       kind, seed, wearK, gilt, arc, F, author, bw: o.w - jw,
       baseM: gm(rough), blindM: gm(rough * .8), labM: gm(rough * .7),

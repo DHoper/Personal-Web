@@ -1,4 +1,4 @@
-/* Koros Studio 3D — 音效：全部用 Web Audio 即時合成，不載入音檔 */
+/* Koros Studio 3D — 音效：環境聲、音效全部用 Web Audio 即時合成；只有收音機放真錄音（audio/，按了才載） */
 const AU = (() => {
   let ctx = null, master, sfxBus, musicBus, ambBus, nbuf, radioOut, radioPan, birdsGain, birdsLP, crickGain;
   const vol = { master: .8, music: .7, sfx: .9 };
@@ -16,7 +16,7 @@ const AU = (() => {
     ambBus = ctx.createGain(); ambBus.gain.value = 1; ambBus.connect(master);
     const len = ctx.sampleRate * 2; nbuf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = nbuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    roomTone(); birds(); crickets(); rain(); clockTick(); setInterval(scheduleRadio, 60);
+    roomTone(); birds(); crickets(); rain(); clockTick(); setInterval(lyricTick, 120);
   }
   const now = () => ctx.currentTime;
   function noise(dest, t, dur, f, q, type = 'bandpass', g0 = .5, a = .003, rel) {
@@ -162,68 +162,54 @@ const AU = (() => {
   };
   function play(name, p, a) { if (!ctx || !fx[name]) return; try { fx[name](p, a); } catch (e) { } }
 
-  /* ---------- 收音機：即時合成的爵士 ---------- */
-  const STATIONS = [
-    { name: 'FM 88.3　夜裡的搖擺', bpm: 118, swing: .64, ch: [['G', 'm7'], ['C', '7'], ['F', 'M7'], ['F', 'M7'], ['A', 'm7'], ['D', '7'], ['G', 'm7'], ['C', '7']] },
-    { name: 'FM 92.1　慢藍調', bpm: 76, swing: .67, ch: [['F', '7'], ['Bb', '7'], ['F', '7'], ['F', '7'], ['Bb', '7'], ['Bb', '7'], ['F', '7'], ['D', '7'], ['G', 'm7'], ['C', '7'], ['F', '7'], ['C', '7']] },
-    { name: 'FM 101.7　午後巴薩', bpm: 128, swing: .5, ch: [['D', 'm7'], ['G', '7'], ['C', 'M7'], ['A', '7'], ['D', 'm7'], ['G', '7'], ['C', 'M7'], ['C', 'M7']], bossa: 1 },
-  ];
-  const NOTE = { C: 0, Db: 1, D: 2, Eb: 3, E: 4, F: 5, Gb: 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
-  const QUAL = { m7: [0, 3, 7, 10], '7': [0, 4, 7, 10], M7: [0, 4, 7, 11] };
-  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
-  let rNext = 0, rStep = 0, rBus = null, rStation = -1;
+  /* ---------- 收音機：放老唱片（songs.js 的 SONGS，五首 1916～1925 有人聲的公有領域錄音） ----------
+     12-10 使用者：「我記得不是有推一版有人聲的歌曲嗎」→ 原本即時合成的爵士換成 2D 書桌版那批真錄音＋逐句中譯歌詞字幕
+     聲音走 <audio> → MediaElementSource → 收音機濾波 → 3D 定位（聲音從收音機出來）；檔案按下去才載，不拖慢進場 */
+  const SL = typeof SONGS !== 'undefined' ? SONGS : [];
+  const STATIONS = SL.map(s => ({ name: `${s.zh}　${s.a}（${s.y}）`, song: s }));
+  let rBus = null, rStation = -1, rEl = null, lyrEl = null, lyrK = -2;
   function radioChain() {
     if (rBus) return;
     rBus = ctx.createGain(); rBus.gain.value = 0;
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800;
-    const sh = ctx.createWaveShaper(); const c = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * 1.6); } sh.curve = c;
-    radioPan = ctx.createPanner(); radioPan.panningModel = 'HRTF'; radioPan.refDistance = .9; setPos(radioPan, radio.pos || [0, 1.1, -1.9]);
-    rBus.connect(hp); hp.connect(lp); lp.connect(sh); sh.connect(radioPan); radioPan.connect(musicBus);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 140;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
+    radioPan = ctx.createPanner(); radioPan.panningModel = 'HRTF'; radioPan.refDistance = 1.1; radioPan.rolloffFactor = .8; setPos(radioPan, radio.pos || [0, 1.1, -1.9]);
+    rBus.connect(hp); hp.connect(lp); lp.connect(radioPan); radioPan.connect(musicBus);
+    rEl = new Audio(); rEl.preload = 'none'; rEl.crossOrigin = 'anonymous';
+    ctx.createMediaElementSource(rEl).connect(rBus);
+    rEl.addEventListener('ended', () => { const n = (rStation + 1) % STATIONS.length; radio(n); if (radio.onChange) radio.onChange(n); });   // 一首放完接下一首
   }
   function radio(i) {
     if (!ctx) return; radioChain(); const t = now();
-    // 轉台雜訊
-    const n = noise(radioPan, t, .5, 2000, .4, 'bandpass', .18, .01); n.fl.frequency.linearRampToValueAtTime(600, t + .45);
+    const n = noise(radioPan, t, .5, 2000, .4, 'bandpass', .18, .01); n.fl.frequency.linearRampToValueAtTime(600, t + .45);   // 轉台雜訊
     rStation = i; S.radio = i;
-    rBus.gain.setTargetAtTime(i < 0 ? 0 : .55, t + .25, .15);
-    rNext = t + .45; rStep = 0;
+    if (i < 0 || !STATIONS[i]) { rBus.gain.setTargetAtTime(0, t, .08); setTimeout(() => { if (rStation < 0) rEl.pause(); }, 400); lyric(-1); return; }
+    rBus.gain.setTargetAtTime(0, t, .05); rBus.gain.setTargetAtTime(.9, t + .4, .15);
+    rEl.src = STATIONS[i].song.src; rEl.currentTime = 0; lyrK = -2; lyric(-1);
+    setTimeout(() => { if (rStation === i) rEl.play().catch(() => { }); }, 380);
   }
-  radio.pos = null;
-  function scheduleRadio() {
-    if (!ctx || rStation < 0 || !rBus) return;
-    const st = STATIONS[rStation], beat = 60 / st.bpm;
-    while (rNext < now() + .25) {
-      const bar = Math.floor(rStep / 8), e = rStep % 8, chord = st.ch[bar % st.ch.length];
-      const root = NOTE[chord[0]], q = QUAL[chord[1]];
-      const swingOff = (e % 2) ? (st.swing - .5) * beat : 0, t = rNext + swingOff;
-      // 低音：每拍一顆
-      if (e % 2 === 0) {
-        const b = e / 2; let m = 36 + root + (b === 0 ? 0 : b === 1 ? q[1] : b === 2 ? q[2] : (st.bossa ? q[2] : q[3] - 12 + 1));
-        if (st.bossa) m = 36 + root + (b % 2 ? 7 : 0);
-        tone(rBus, t, mtof(m), beat * .9, 'triangle', .5, .01);
-        tone(rBus, t, mtof(m + 12), beat * .5, 'sine', .08, .01);
-      }
-      // 鋼琴和弦
-      const comp = st.bossa ? (e === 0 || e === 3 || e === 6) : ((e === 3 || e === 6) || (e === 0 && Math.random() < .3));
-      if (comp) {
-        q.forEach((iv, k) => { if (k === 0 && !st.bossa) return; const m = 60 + ((root + iv) % 12) - (k > 2 ? 12 : 0) + (root + iv > 15 ? -12 : 0);
-          tone(rBus, t, mtof(m), beat * 1.1, 'sine', .07, .006); tone(rBus, t, mtof(m) * 2, beat * .5, 'sine', .015, .006); });
-      }
-      // 鼓刷 / 銅鈸
-      if (!st.bossa) { if (e % 2 === 0 || e === 5 || e === 1) noise(rBus, t, e % 2 ? .06 : .14, 7000, 1, 'highpass', e % 2 ? .05 : .09, .002); if (e === 2 || e === 6) noise(rBus, t, .18, 2500, .7, 'bandpass', .08, .01); }
-      else { noise(rBus, t, .05, 8000, 1, 'highpass', .05, .001); if (e === 0 || e === 3 || e === 6) tone(rBus, t, 70, .12, 'sine', .3, .003, 50); }
-      // 單簧管旋律，偶爾吹一句
-      if (Math.random() < (st.bossa ? .28 : .32) && (e % 2 === 0 || Math.random() < .4)) {
-        const scale = [0, 2, 3, 5, 7, 9, 10].map(x => x + (chord[1] === 'm7' ? 0 : 0));
-        const m = 72 + root + scale[(Math.random() * scale.length) | 0] - (Math.random() < .5 ? 12 : 0);
-        const o = tone(rBus, t, mtof(m), beat * r(.5, 1.4), 'square', .035, .03);
-      }
-      // 黑膠雜訊
-      if (Math.random() < .3) noise(rBus, t + r(0, beat), .01, 3000, 1, 'highpass', .06, .001);
-      rNext += beat / 2; rStep++;
-    }
+  radio.pos = null; radio.onChange = null;
+  /* 歌詞字幕：每句有開始／結束秒數，播到哪句淡入哪句；間奏時收起來（同 2D 書桌版） */
+  function lyric(k) {
+    if (!lyrEl) lyrEl = document.getElementById('lyr'); if (!lyrEl || k === lyrK) return; lyrK = k;
+    lyrEl.classList.remove('on'); clearTimeout(lyrEl._t); if (k < 0) return;
+    const L = STATIONS[rStation].song.l[k];
+    lyrEl._t = setTimeout(() => { lyrEl.firstChild.textContent = L[0]; lyrEl.lastChild.textContent = L[1]; lyrEl.classList.add('on'); }, 180);
   }
+  function lyricTick() {
+    if (!rEl || rStation < 0 || rEl.paused || !rEl.duration) return;
+    const L = STATIONS[rStation].song.l, t = rEl.currentTime; let k = -1;
+    for (let i = 0; i < L.length; i++) if (L[i][2] != null && L[i][2] <= t) k = i;
+    if (k >= 0) { const nx = L[k + 1], end = L[k][3] != null ? L[k][3] : (nx && nx[2] != null ? nx[2] : L[k][2] + 6); if (t > end + .6) k = -1; }
+    lyric(k);
+  }
+  /* 12-10 使用者：「手機版不該不在前台背景還有聲音」→ 切到別的 App／分頁／鎖螢幕：整個音訊停住，回來再接著放 */
+  function onVis() {
+    if (!ctx) return;
+    if (document.hidden) { ctx.suspend(); if (rEl && !rEl.paused) { rEl.pause(); rEl._bg = 1; } }
+    else { ctx.resume(); if (rEl && rEl._bg) { rEl._bg = 0; if (rStation >= 0) rEl.play().catch(() => { }); } }
+  }
+  document.addEventListener('visibilitychange', onVis); addEventListener('pagehide', () => { if (ctx) ctx.suspend(); if (rEl && !rEl.paused) { rEl.pause(); rEl._bg = 1; } });
 
   function setListener(p, f, u) {
     if (!ctx) return; const L = ctx.listener;

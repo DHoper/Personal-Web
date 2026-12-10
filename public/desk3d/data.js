@@ -2,9 +2,8 @@
    之後換內容只改這個檔，物件上的字和右側讀文字面板會一起變。
    【填：要放什麼｜例：範例】＝要換成你自己的內容。「例：」後面只示範長度和語氣，整句換掉也可以。
    真實資料只留兩樣：名字、聯絡信箱（12-09 晚 使用者：電話改成信箱）。其他個人資料（地點、公司、作品網址、照片）都已拿掉。
-   寫法（12-09 深夜改，細節見 viewtext.js 開頭）：手寫紙條 25 字內、明信片 38 字內（畫布只排得下 4 行各 10 字）、旁白 40 字內；
-   主人的字用第一人稱、口語、短，可以冷面幽默；不抒情、不賣萌；不用「不僅…更…、承載、見證、訴說、時光、溫度、故事感」、驚嘆號。
-   12-09 深夜已先寫好、不涉及個人經歷的幾格：subtitle、postcard、drafts、notes.tapir、notes.clock、報紙小廣告、問答的貘與「怎麼做的」兩題。其餘【填】仍等本人。 */
+   字數：手寫紙條 25 字內、明信片 38 字內（畫布只排得下 4 行各 10 字）、旁白 40 字內。
+   這個檔裡主人口吻的字（明信片、便利貼、草稿、問答）一律等本人自己寫，不代寫（12-10 使用者：代寫的「偏爛、偏隨便、偏 AI」）。 */
 
 // 聯絡信箱分段存、執行時才組起來，不讓整串地址原樣出現在檔案裡（擋最簡單的爬蟲）。函式名稱沿用 phone（各處都這樣叫）
 const OWNER = { name: '林廷一', nick: 'Koros', phoneParts: ['gxgemini777', '@', 'gmail.com'] };
@@ -14,7 +13,7 @@ OWNER.hasPhone = () => /^[^@\s]+@[^@\s]+\.[a-z]+$/i.test(OWNER.phone());
 
 const CONTENT = {
   // 進門畫面大標下面那一句（空字串就不顯示）
-  subtitle: '主人不在。門沒鎖，請自便。',
+  subtitle: '【填：一句｜例：主人剛出門，門沒鎖。】',
 
   // ---- 書桌 ----
   // 相框：正面照片（空＝用現有風景圖；要換就放 a/frame.webp，直幅 3:4、至少 600px，填 'frame.webp'），背面手寫幾行＋一個日子（＝月曆每個月鉛筆圈的那一號）
@@ -39,7 +38,7 @@ const CONTENT = {
       { title: '【填：標題】', body: '【填：做過的事，60 字內】' },
       { title: '【填：標題】', body: '【填：做過的事，60 字內】' },
     ],
-    ad: '徵求：能將魔術方塊復原者。酬謝從優，意者洽本報。',
+    ad: '徵求能把魔術方塊轉回去的人。洽本報。',
   },
 
   // 筆記本：手寫待辦（x＝已劃掉）。「回信」對到信封收件人空著、「最黃那張」對到軟木板上發黃的便條
@@ -47,21 +46,21 @@ const CONTENT = {
     { t: '澆水', x: 1 },
     { t: '回信' },
     { t: '換掉軟木板最黃那張' },
-    { t: '【填：自己的待辦】' },
-    { t: '【填：自己的待辦】', x: 1 },
+    { t: '買咖啡豆' },
+    { t: '換打字機色帶', x: 1 },
   ],
 
   // 信封裡的明信片：寫給來的人的兩三句（60 字內），署名固定「— Koros」；其他聯絡方式可空
-  postcard: '門沒鎖，是留給你的。東西儘管拿起來看。我不在的時候，這個房間比我會說話。',
+  postcard: '【填：寫給來的人的兩三句，38 字內｜例：隨便看，東西放回原位就好。】',
   postcardContact: '',
   // 字紙簍：明信片那段話寫壞的前幾版，每撿一團輪一句
-  drafts: ['您好，歡迎蒞臨本工作室。', '謝謝你來。我不在，真不好意思。', '隨便看。貘不要戳。'],
+  drafts: ['【填｜例：謝謝你來。】', '【填：另一版】', '【填：再一版】'],
 
   // 筆電：只留兩個圖示。link 空＝只剩一個圖示
   laptop: { title: '【填：正在做的東西】', lines: ['【填：兩行說明】'], shot: '', link: '' },
 
   // 便利貼：A 在筆電上蓋右上角、B 在貘窩上方的牆、C 在時鐘左邊
-  notes: { laptop: '【填：寫給自己的提醒，25 字內｜例：先問為什麼要，再問要什麼。】', tapir: '牠睡覺會打呼。不必叫，叫不醒的。', clock: '故意調快七分鐘。別幫我調回來。' },
+  notes: { laptop: '【填：寫給自己的提醒，25 字內｜例：先問為什麼要，再問要什麼。】', tapir: '【填：一句｜例：牠晚上會打呼，別叫醒。】', clock: '【填｜例：快七分鐘，別調回來。】' },
   clockFast: 7,   // 時鐘比真實時間快幾分鐘（跟便利貼 C 對得上）
 
   // 三支鉛筆筆桿上刻的字；紅的削得最短（對到資料夾的紅圈）
@@ -90,12 +89,71 @@ const CONTENT = {
     { id: 'case.5', spine: '【填：書背】', pin: 'card.3', pages: ['【填：日期】', '【填：卡住的地方，一句】', '【填：頁邊鉛筆，一句】'] },
     { id: 'case.6', spine: '【填：書背】', pin: 'card.4', pages: ['【填：日期】', '【填：頁邊鉛筆，一句】'] },
   ],
-  // 常讀的書：固定 28 格（.45 層 6 本、.81 層 11 本、1.16 層 11 本）。'' ＝書背的字磨掉了。
-  // 想多寫的可以改成物件：{ t: '書名／作者', why: '為什麼翻開', note: '頁邊一句批註', view: '檢視時那句說明' }
+  // 常讀的書（書背、內頁）。'' ＝書背的字磨掉了。book.NN 的編號＝在這個陣列裡的順序，所以換書要原位換，不要插隊（book.10 是夾蕨葉那本）。
+  // 每本：{ t: '書背上的書名', a: '書背上的作者', cat: '分類', why: '扉頁後那一頁印的字', note: '頁邊鉛筆字（可省）', view: '檢視時的說明（可省）' }
+  // 12-10 使用者：「書架別放中國書啊」「書架內容擺放請合理好看點」→ 全部西方書，書背一律用英文版書名與拉丁字母作者名（內頁與鉛筆字維持中文）。
+  // cat：eng 工程與管理 14、lit 文學與詩 14、hist 歷史與傳記 10、phil 哲學科學數學 14、big 大開本工具書 6；world.js 照分類排層。作者年份都查證過。
+  // 有 note 的五本，是房間裡幾件東西的出處：壓花標本（The Iliad）、雕像（The Histories、Odes）、水仙（Metamorphoses）、林布蘭那幅畫（Poetics）。
+  // 之後使用者會自己在書裡寫專案經驗，所以內頁只放作者年份。
   shelfBooks: [
-    '', '', '', '', '', '',
-    '', '', '', { t: '', view: '書頁間夾著一片壓扁的蕨葉。' }, '', '', '', '', '', '', '',
-    '', '', '', '', '', '', '', '', '', '', '',
+    { t: 'The Mythical Man-Month', a: 'Brooks', cat: 'eng', why: 'Frederick P. Brooks Jr.，一九七五年。' },
+    { t: 'Designing Data-Intensive Applications', a: 'Kleppmann', cat: 'eng', why: 'Martin Kleppmann，二〇一七年。' },
+    { t: 'Domain-Driven Design', a: 'Evans', cat: 'eng', why: 'Eric Evans，二〇〇三年。' },
+    { t: 'Refactoring', a: 'Fowler', cat: 'eng', why: 'Martin Fowler，一九九九年。' },
+    { t: 'Peopleware', a: 'DeMarco', cat: 'eng', why: 'Tom DeMarco、Timothy Lister，一九八七年。' },
+    { t: 'Introduction to Algorithms', a: 'Cormen', cat: 'eng', why: 'Cormen、Leiserson、Rivest、Stein。初版一九九〇年。' },
+    { t: 'The Iliad', a: 'Homer', cat: 'lit', why: '荷馬史詩，約西元前八世紀。', note: '卷六，第一四六行。' },
+    { t: 'The Odyssey', a: 'Homer', cat: 'lit', why: '荷馬史詩，約西元前八世紀。' },
+    { t: 'The Histories', a: 'Herodotus', cat: 'hist', why: '希羅多德，西元前五世紀。', note: '卷八，第七十七節。' },
+    { t: 'On the Origin of Species', a: 'Darwin', cat: 'phil', why: '查爾斯．達爾文，一八五九年。', view: '書頁間夾著一片蕨葉，壓得比紙還薄。' },
+    { t: 'History of the Peloponnesian War', a: 'Thucydides', cat: 'hist', why: '修昔底德，西元前五世紀。' },
+    { t: 'Odes', a: 'Pindar', cat: 'lit', why: '品達，西元前五世紀。', note: '奧林匹亞頌，第十三首。' },
+    { t: 'Works and Days', a: 'Hesiod', cat: 'lit', why: '赫西俄德，約西元前七百年。' },
+    { t: 'Theogony', a: 'Hesiod', cat: 'lit', why: '赫西俄德，約西元前七百年。' },
+    { t: 'Metamorphoses', a: 'Ovid', cat: 'lit', why: '奧維德，西元八年前後。', note: '卷三，納西瑟斯。' },
+    { t: 'The Republic', a: 'Plato', cat: 'phil', why: '柏拉圖，西元前四世紀。' },
+    { t: 'Elements', a: 'Euclid', cat: 'phil', why: '歐幾里得，約西元前三百年。' },
+    { t: 'Design Patterns', a: 'Gamma', cat: 'eng', why: 'Gamma、Helm、Johnson、Vlissides，一九九四年。' },
+    { t: 'The Pragmatic Programmer', a: 'Hunt', cat: 'eng', why: 'Andrew Hunt、David Thomas，一九九九年。' },
+    { t: 'The Annals', a: 'Tacitus', cat: 'hist', why: '塔西佗，西元二世紀初。' },
+    { t: 'Anabasis', a: 'Xenophon', cat: 'hist', why: '色諾芬，西元前四世紀。' },
+    { t: 'The Goal', a: 'Goldratt', cat: 'eng', why: 'Eliyahu M. Goldratt，一九八四年。' },
+    { t: 'The Twelve Caesars', a: 'Suetonius', cat: 'hist', why: '蘇埃托尼烏斯，西元二世紀初。' },
+    { t: 'The Design of Everyday Things', a: 'Norman', cat: 'eng', why: 'Donald A. Norman，一九八八年。' },
+    { t: 'Gödel, Escher, Bach', a: 'Hofstadter', cat: 'phil', why: 'Douglas R. Hofstadter，一九七九年。' },
+    { t: 'Lives of the Artists', a: 'Vasari', cat: 'hist', why: '喬爾喬．瓦薩里，初版一五五〇年。' },
+    { t: 'Essays', a: 'Montaigne', cat: 'phil', why: '蒙田，初版一五八〇年。' },
+    { t: 'Poetics', a: 'Aristotle', cat: 'phil', why: '亞里斯多德，西元前四世紀。', note: '第二十四章，談荷馬。' },
+    { t: 'Don Quixote', a: 'Cervantes', cat: 'lit', why: '塞萬提斯。第一部一六〇五年，第二部一六一五年。' },
+    { t: 'Moby-Dick', a: 'Melville', cat: 'lit', why: '赫曼．梅爾維爾，一八五一年。' },
+    { t: 'One Hundred Years of Solitude', a: 'García Márquez', cat: 'lit', why: '賈西亞．馬奎斯，一九六七年。' },
+    { t: 'War and Peace', a: 'Tolstoy', cat: 'lit', why: '列夫．托爾斯泰，一八六九年。' },
+    { t: 'Crime and Punishment', a: 'Dostoevsky', cat: 'lit', why: '杜斯妥也夫斯基，一八六六年。' },
+    { t: 'The Divine Comedy', a: 'Dante', cat: 'lit', why: '但丁，約一三二〇年寫成。' },
+    { t: 'Hamlet', a: 'Shakespeare', cat: 'lit', why: '威廉．莎士比亞，約一六〇〇年。' },
+    { t: 'On the Nature of Things', a: 'Lucretius', cat: 'phil', why: '盧克萊修，西元前一世紀。' },
+    { t: 'Nineteen Eighty-Four', a: 'Orwell', cat: 'lit', why: '喬治．歐威爾，一九四九年。' },
+    { t: 'The Civilization of the Renaissance in Italy', a: 'Burckhardt', cat: 'hist', why: '雅各．布克哈特，一八六〇年。' },
+    { t: 'Encyclopædia Britannica', a: 'Eleventh Edition', cat: 'big', why: '大英百科全書第十一版，一九一〇至一九一一年。' },
+    { t: 'The Decline and Fall of the Roman Empire', a: 'Gibbon', cat: 'hist', why: '愛德華．吉朋，一七七六年至一七八九年。' },
+    { t: 'The Gallic War', a: 'Caesar', cat: 'hist', why: '尤利烏斯．凱撒，西元前一世紀。' },
+    { t: 'Parallel Lives', a: 'Plutarch', cat: 'hist', why: '普魯塔克，西元二世紀初。' },
+    { t: 'The Times Atlas of the World', a: '', cat: 'big', why: '泰晤士世界地圖集。初版一八九五年。' },
+    { t: 'The Oxford English Dictionary', a: '', cat: 'big', why: '牛津英語詞典。一八八四年起分冊出版，一九二八年出齊。' },
+    { t: "Gray's Anatomy", a: 'Gray', cat: 'big', why: '亨利．格雷，初版一八五八年。' },
+    { t: 'The Story of Art', a: 'Gombrich', cat: 'big', why: '恩斯特．貢布里希，一九五〇年。' },
+    { t: 'Meditations', a: 'Marcus Aurelius', cat: 'phil', why: '馬可．奧理略，西元二世紀。' },
+    { t: 'Nicomachean Ethics', a: 'Aristotle', cat: 'phil', why: '亞里斯多德，西元前四世紀。' },
+    { t: 'The Prince', a: 'Machiavelli', cat: 'phil', why: '馬基維利。一五一三年寫成，一五三二年出版。' },
+    { t: 'Critique of Pure Reason', a: 'Kant', cat: 'phil', why: '伊曼努爾．康德，一七八一年。' },
+    { t: 'Principia', a: 'Newton', cat: 'phil', why: '艾薩克．牛頓《自然哲學的數學原理》，一六八七年。' },
+    { t: 'The Wealth of Nations', a: 'Smith', cat: 'phil', why: '亞當．斯密，一七七六年。' },
+    { t: 'The Art of Computer Programming', a: 'Knuth', cat: 'eng', why: 'Donald E. Knuth。第一卷一九六八年。' },
+    { t: 'Structure and Interpretation of Computer Programs', a: 'Abelson', cat: 'eng', why: 'Harold Abelson、Gerald Jay Sussman，一九八五年。' },
+    { t: 'The C Programming Language', a: 'Kernighan', cat: 'eng', why: 'Brian W. Kernighan、Dennis M. Ritchie，一九七八年。' },
+    { t: 'The Birds of America', a: 'Audubon', cat: 'big', why: '約翰．詹姆斯．奧杜邦，一八二七年至一八三八年。' },
+    { t: 'A Pattern Language', a: 'Alexander', cat: 'eng', why: 'Christopher Alexander 等，一九七七年。' },
+    { t: 'The Structure of Scientific Revolutions', a: 'Kuhn', cat: 'phil', why: 'Thomas S. Kuhn，一九六二年。' },
   ],
   // 書架各層銅牌上的層名（由下往上 .45／.81／1.16／1.50）。空＝銅牌沒刻字
   shelfLayers: ['', '', '', ''],
@@ -128,7 +186,7 @@ const CONTENT = {
   // 壓花標本的標籤：地點，不寫日期（可空）
   herbarium: '',
   // 月曆：每個月同一號用鉛筆輕輕圈起來，旁邊寫那天做什麼（不要寫生日）
-  calendar: { day: 12, note: '【填｜例：澆大盆栽】' },
+  calendar: { day: 12, note: '澆馬拉巴栗' },
 
   // 門外與選單底部的外部連結（0～3 個）：{ t: '名稱', href: 'https://…' }。連過去的網站要先清個資，沒清之前保持空的
   links: [],
@@ -141,9 +199,9 @@ const CONTENT = {
     { q: '什麼事會讓你忙到很晚？', k: ['很晚', '熬夜', '加班', '【填】'], a: ['【填】'] },
     { q: '下班都在做什麼？', k: ['下班', '興趣', '假日', '【填】'], a: ['【填：一句】'] },
     { q: '最近在讀什麼？', k: ['讀', '書', '看什麼', '【填】'], a: ['【填】'] },
-    { q: '這隻馬來貘怎麼回事？', k: ['貘', '動物', '那隻'], a: ['牠比我早住進來。', '房租我付，床牠睡。'] },
-    { q: '這個房間怎麼做的？', k: ['怎麼做', 'three', '網站', '房間'], a: ['three.js，在你的瀏覽器裡現算的。', '你看到的光和影子，沒有一樣是真的。'] },
+    { q: '這隻馬來貘怎麼回事？', k: ['貘', '動物', '那隻'], a: ['【填｜例：牠比我早住進來。】'] },
+    { q: '這個房間怎麼做的？', k: ['怎麼做', 'three', '網站', '房間'], a: ['用 three.js 做的，直接在瀏覽器裡跑。'] },
     { q: '怎麼找到你？', k: ['聯絡', '電話', '找你', '聯繫', '信箱', 'email'], a: ['寫信到 {phone}。'] },
   ],
-  fallback: ['這一題我沒有預先寫好。清單上那幾題，我都答得出來。', '寫信到 {phone}。'],
+  fallback: ['這題我沒先寫好，清單裡的我都答得出來。', '寫信到 {phone}。'],
 };

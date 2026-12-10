@@ -14,7 +14,7 @@
 
   /* ---------- 載入 ---------- */
   // 12-09 載入優化：拿掉程式已經沒在用的圖（舊 2D 書封／書頁 bk-*、nb-*、pf-*，舊軟木板 cork-board，ui-indexcard，herbarium-2）
-  const imgs = ['np-page.webp', 'specimen-board.webp', 'specimen-atlas.webp', 'specimen-height.webp', 'frame-wood.webp', 'frame-wood-n.webp', 'book-cloth.webp', 'book-cloth-n.webp', 'book-leather.webp', 'book-leather-n.webp', 'book-buckram.webp', 'book-buckram-n.webp', 'book-linen.webp', 'book-linen-n.webp', 'book-rib.webp', 'book-rib-n.webp', 'book-board.webp', 'book-board-n.webp', 'book-calf.webp', 'book-calf-n.webp', 'book-morocco.webp', 'book-morocco-n.webp', 'book-aged.webp', 'book-aged-n.webp', 'book-pages.webp', 'book-pages-n.webp','postcard-front.webp', 'postcard-back.webp', 'fr-back.webp', 'stamp-album.webp', 'cork-real.webp', 'rug.webp', 'rug-n.webp', 'paper.webp', 'art-landscape.webp', 'art-starrynight.webp', 'art-melencolia.webp', 'art-formosa-bellin.webp', 'herbarium-3.webp', 'specimen-insects.webp', 'stamp-tapir.webp', 'ui-pinnote.webp', 'ui-sticky.webp', 'fx-zzz.webp', 'fx-steam.webp', 'out-day.webp', 'out-night.webp', 'view-day.webp', 'view-night.webp'];
+  const imgs = ['np-page.webp', 'specimen-board.webp', 'specimen-atlas.webp', 'specimen-height.webp', 'frame-wood.webp', 'frame-wood-n.webp', 'book-cloth.webp', 'book-cloth-n.webp', 'book-leather.webp', 'book-leather-n.webp', 'book-buckram.webp', 'book-buckram-n.webp', 'book-linen.webp', 'book-linen-n.webp', 'book-rib.webp', 'book-rib-n.webp', 'book-board.webp', 'book-board-n.webp', 'book-calf.webp', 'book-calf-n.webp', 'book-morocco.webp', 'book-morocco-n.webp', 'book-aged.webp', 'book-aged-n.webp', 'book-pages.webp', 'book-pages-n.webp','postcard-front.webp', 'postcard-back.webp', 'fr-back.webp', 'stamp-album.webp', 'cork-real.webp', 'rug.webp', 'rug-n.webp', 'paper.webp', 'art-landscape.webp', 'art-aristotle.webp', 'art-melencolia.webp', 'art-formosa-bellin.webp', 'herbarium-3.webp', 'specimen-insects.webp', 'stamp-tapir.webp', 'ui-pinnote.webp', 'ui-sticky.webp', 'fx-zzz.webp', 'fx-steam.webp', 'out-day.webp', 'out-night.webp', 'view-day.webp', 'view-night.webp'];
   for (let i = 0; i < 41; i++) imgs.push(`sp/${String(i).padStart(2, '0')}.webp`);
   // 12-09：個人照片、作品截圖已拿掉；業主在 data.js 填了檔名（相框照片、小冊截圖、筆電截圖）才載入
   { const fill = s => typeof s === 'string' && /\.(webp|png|jpe?g)$/i.test(s) && !/^【/.test(s);
@@ -120,14 +120,16 @@
     if (P.target && (fx || fz || state !== 'play')) P.target = null;
     if (P.target) {
       const dx = P.target.x - P.x, dz = P.target.z - P.z, d = Math.hypot(dx, dz);
-      const v0 = Math.hypot(P.vx, P.vz); P.target.stuck = v0 < .12 && P.target.age > .4 ? (P.target.stuck || 0) + dt : 0; P.target.age = (P.target.age || 0) + dt;
-      if (d < .1 || P.target.stuck > .35) { P.target = null; }
+      // 12-10 使用者：「人物前進時被卡住會一直嘗試往前走」→ 原本用想走的速度判斷卡住，撞到家具時想走的速度一直很大、永遠判不到。
+      // 改看離目標的距離有沒有真的變近：0.3 秒內沒近 2 公分就停下（點的地方在家具後面時，走到家具邊就停）
+      const T0 = P.target; T0.age = (T0.age || 0) + dt; if (T0.best === undefined || d < T0.best - .02) { T0.best = d; T0.since = 0; } else T0.since = (T0.since || 0) + dt;
+      if (d < .1 || T0.since > .3) { P.target = null; }
       else { const k = Math.min(1, d * 2.2); tx = dx / d * sp * k; tz = dz / d * sp * k; fx = 1; }
     }
     const acc = (fx || fz) ? 9 : 11;
     P.vx += (tx - P.vx) * Math.min(1, dt * acc); P.vz += (tz - P.vz) * Math.min(1, dt * acc);
     if (P.sit) { const st = SEATS[P.sit]; P.x += (st.pos[0] - P.x) * Math.min(1, dt * 6); P.z += (st.pos[1] - P.z) * Math.min(1, dt * 6); P.vx = P.vz = 0; }
-    else { const [nx, nz] = collide(P.x + P.vx * dt, P.z + P.vz * dt); P.x = nx; P.z = nz; }
+    else { const [nx, nz] = collide(P.x + P.vx * dt, P.z + P.vz * dt); if (dt > 1e-4) { P.vx = (nx - P.x) / dt; P.vz = (nz - P.z) / dt; } P.x = nx; P.z = nz; }   // 速度改成實際走出去的：頂著牆不會一直踏步
     P.h += (P.hT - P.h) * Math.min(1, dt * 8);
     const v = Math.hypot(P.vx, P.vz);
     if (v > .15) { const prev = Math.floor(P.bob / Math.PI); P.bob += v * dt * 6.2; if (Math.floor(P.bob / Math.PI) !== prev) AU.play('step', null, run); }
@@ -183,6 +185,8 @@
     if (e.button === 2) return;
     drag = { moved: 0 };
     if (insp) insp.vx = insp.vy = 0;
+    // 12-10 使用者：「手機版根本無法翻頁」→ 觸控沒有 mousemove，點一下時 mouse 還停在上一次的位置，放開時射線打不到書就當成點空白、把書放回去。按下時一律更新
+    mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     if (state === 'play' && !locked && !noLock) { lock(); drag = null; return; }
     if (state === 'inspect' && insp && insp.def.book && insp.def.pages.isOpen() && readable(insp.obj)) {
       mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -198,7 +202,7 @@
     if (e.target !== cv) return;
     if (state === 'play' && MOUSE && (!d || d.moved < 6)) tapAt(e.clientX, e.clientY, true);   // 只用滑鼠：點東西互動、點地板走過去
     else if (state === 'play' && (locked || noLock) && (!d || d.moved < 6)) interact();
-    else if (state === 'inspect' && d && d.page && d.page.started) { insp.def.pages.dragEnd(); }
+    else if (state === 'inspect' && d && d.page && d.page.started) { insp.def.pages.dragEnd(); pagerSync(insp.def); }
     else if (state === 'inspect' && d && d.moved < 6) {
       ray.setFromCamera(mouse, cam); ray.far = 10; const hit = ray.intersectObjects(G.hitList, false)[0], h = hit && hit.object.userData.root;
       if (!h || h !== insp.obj) putBack(true);
@@ -233,6 +237,7 @@
     walkRing.position.set(P.target.x, .015, P.target.z); walkRing.material.opacity = .9; walkRing.scale.setScalar(.6);
   }
   G.tapAt = tapAt;   // 自動測試用（tools/cdp_mobile.mjs）：跟手指點同一條路
+  G.testInspect = id => { const r = G.items.find(o => o.userData.def && o.userData.def.id === id); if (r) inspect(r); };   // 自動測試用：直接拿起某件
   const tdist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   cv.addEventListener('touchstart', e => {
     e.preventDefault();
@@ -400,21 +405,23 @@
     AU.play('pick', G.wp(obj)); setLayer(obj, 1); held++;
     { const o = d.inspect || {}; let w;
       let hh;
-      if (d.book && obj.userData.size) { w = obj.userData.size.w * 2 + .03; hh = obj.userData.size.h + .02; }
+      if (d.book && obj.userData.size) { w = obj.userData.size.w * 2 * (innerWidth < innerHeight ? 1.22 : 1) + .03; /* 直式手機：翻開的書頁往上拱、離鏡頭近，看起來比書背那條線寬，多退一點才放得下整個跨頁 */ hh = obj.userData.size.h + .02; }
       else { const b = visBox(obj), sz = b.getSize(new T.Vector3()); w = Math.max(sz.x, sz.y, sz.z) / Math.max(1e-3, obj.scale.x) * (o.s || 1); hh = w;
         // 12-09 晚 使用者：「檢視常常物品跑出畫面外」→ 模型原點都在底部，原本拿原點去對畫面中央，高的東西上半截就衝出去、轉動也繞著底部甩。
         // 改成以「看得到的外形中心」置中和轉動：ctr＝外形中心在物品自己座標裡的位置，c＝外形中心現在的世界位置（updateInspect 把它慢慢移到鏡頭前）
         // 拿起時會變形的（報紙攤開、信封打開、便條翻面：有 onInspect 的）外框拿起那一刻量不準，原點本來就設計在中央 → 維持原本以原點置中
         if (!d.onInspect) { insp.c = b.getCenter(new T.Vector3()); insp.ctr = obj.worldToLocal(insp.c.clone());
         insp.depth = Math.min(sz.x, sz.y, sz.z) / Math.max(1e-3, obj.scale.x) * (o.s || 1); } }   // 有厚度的東西（花瓶、筆筒）前半部比中心近、看起來更大 → 距離再退半個厚度，薄的紙卡不受影響
-      insp.fit = w; insp.fitH = hh; }
+      insp.fit = w; insp.fitH = hh;
+      // 12-10 使用者：「若不打算做背面，就不要讓人可以翻到背面」→ 薄的紙類（便條、郵票卡、信封、報紙…）沒有「翻面」動作的，只能左右轉約 55°，看不到沒畫的背面
+      if (!d.book && !(d.alt && /翻面/.test(d.alt.label || ''))) { const sz = visBox(obj).getSize(new T.Vector3()); if (Math.min(sz.x, sz.y, sz.z) < .15 * Math.max(sz.x, sz.y, sz.z)) insp.yawLim = .95; } }
     if (d.onInspect) d.onInspect();
     setState('inspect'); showActions(d); readShow(d);
   }
   // 拿在手上時底部那一條（不會消失）：只列這件有的動作（2.4）
   function inspHint(d) {
     const hasF = !!(d.alt || (d.second && !(insp && insp.fromFocus))), fl = d.alt ? d.alt.label : d.second ? d.second.label : '';
-    if (TOUCH) return d.book ? '<span><kbd>拖書頁</kbd>翻頁</span><span><kbd>雙指</kbd>遠近</span>' : '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span>';
+    if (TOUCH) return d.book ? '<span><kbd>點書頁</kbd>翻頁</span><span><kbd>雙指</kbd>遠近</span>' : '<span><kbd>拖曳</kbd>轉動</span><span><kbd>雙指</kbd>遠近</span>';
     return (d.book ? '<span><kbd>拖曳書頁</kbd>翻頁</span>' : '') + '<span><kbd>拖曳</kbd>轉動・<kbd style="margin-inline-start:8px">滾輪</kbd>遠近</span><span class="sep"></span><span><kbd>E</kbd>放回</span>'
       + (hasF ? `<span><kbd>F</kbd>${esc(fl)}</span>` : '') + (readHas(d) ? '<span><kbd>T</kbd>文字</span>' : '');
   }
@@ -439,7 +446,7 @@
       const o = insp.def.inspect || {}, obj = insp.obj;
       const off = innerWidth > 900 ? -.13 : 0, dist = Math.max(o.d || .5, fitDist(insp.fit || .3, 1.12, insp.fitH || 0) + (insp.depth || 0) / 2);
       // 12-10 手機：文字面板從下面蓋住約一半畫面 → 拿在手上的東西移到上面露出來的那塊中間，距離也拉遠一點讓它放得下
-      const pf = innerWidth <= 700 && rd.el && rd.el.classList.contains('on') ? (rd.el.classList.contains('off') ? 44 : rd.el.offsetHeight) / innerHeight : 0;
+      const pf = innerWidth <= 700 && rd.el && rd.el.classList.contains('on') ? (rd.el.classList.contains('off') ? 0 : rd.el.offsetHeight * .8) / innerHeight : 0;
       const dd = dist / Math.max(.5, 1 - pf), up = pf * dd * Math.tan(cam.fov * Math.PI / 360);
       tmpV.set(off * dd, up, -dd * insp.zoom).applyQuaternion(cam.quaternion).add(cam.position);
       if (insp.ctr) insp.c.lerp(tmpV, k); else obj.position.lerp(tmpV, k);
@@ -476,7 +483,7 @@
   // 轉盤式：左右拖＝繞物品自己的直立軸轉，上下拖＝前後傾（最多約 75°），不會越轉越歪
   function rotQ(px, py) {
     const k = .0045;
-    insp.yaw = (insp.yaw || 0) + px * k;
+    insp.yaw = (insp.yaw || 0) + px * k; if (insp.yawLim) insp.yaw = Math.max(-insp.yawLim, Math.min(insp.yawLim, insp.yaw));
     insp.pitch = Math.max(-1.3, Math.min(1.3, (insp.pitch || 0) + py * k));
     qB.setFromAxisAngle(AX, insp.pitch); qA.setFromAxisAngle(AY, insp.yaw);
     insp.q.copy(qB).multiply(qA);
@@ -487,7 +494,7 @@
     obj.localToWorld(a).project(cam); obj.localToWorld(b).project(cam);
     return Math.max(80, Math.hypot((a.x - b.x) * innerWidth / 2, (a.y - b.y) * innerHeight / 2));
   }
-  function turnPage(d) { const pg = insp && insp.def.pages; if (!pg) return; if (!pg.turn(d) && insp.def.book) AU.play('ui'); }
+  function turnPage(d) { const pg = insp && insp.def.pages; if (!pg) return; if (!pg.turn(d) && insp.def.book) AU.play('ui'); pagerSync(insp.def); }
 
   /* ---------- 檢視時的操作提示（不擋畫面，只有放回去和連結） ---------- */
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -500,6 +507,7 @@
     else if ((TOUCH || MOUSE) && d) { if (d.alt || (d.second && !(insp && insp.fromFocus))) h += btn('f', 'F', d.alt ? d.alt.label : d.second.label); if (readHas(d)) h += btn('t', 'T', '文字'); h += btn('v', 'V', '檢視'); h += btn('put', 'E', '放回'); }   // 12-09 晚：只用滑鼠也要有鈕，不能還得按鍵盤
     (extra || []).forEach(([t], i) => { h += `<a class="k" href="#" data-act="x${i}"><kbd>↗</kbd>${esc(t)}</a>`; });
     ui.act.innerHTML = h; ui.act._extra = extra || [];
+    pagerSync(kind !== 'leave' && d);
     ui.act.classList.toggle('on', !!h);
     // 拿起時自動唸旁白：內容沒畫在東西上（drawn）而且 46 字內才唸，有畫的交給讀文字面板（2.4）
     const c = d && d.card && kind !== 'leave' ? d.card() : null;
@@ -511,7 +519,20 @@
     else if (k === 'f') { if (insp && insp.def.second && !insp.fromFocus) runSecond(); else if (insp && insp.def.alt) insp.def.alt.run(); }
     else if (k[0] === 'x') { const x = (ui.act._extra || [])[+k.slice(1)]; if (x) x[1](); }
   });
-  function hideActions() { ui.act.classList.remove('on'); }
+  function hideActions() { ui.act.classList.remove('on'); pagerSync(null); }
+  // 12-10 使用者：「手機版根本無法翻頁」→ 手機上拿著書時，畫面下方兩顆大鈕翻頁（拖書頁一不小心就變成轉書）
+  const pager = document.createElement('div'); pager.id = 'pager';
+  pager.innerHTML = '<a class="k" href="#" data-p="-1" aria-label="上一頁">‹ 上一頁</a><span class="pn"></span><a class="k" href="#" data-p="1" aria-label="下一頁">下一頁 ›</a>';
+  document.body.appendChild(pager);
+  pager.addEventListener('click', e => { const a = e.target.closest('[data-p]'); if (!a) return; e.preventDefault(); e.stopPropagation();
+    const d = +a.dataset.p, go = n => { if (!insp || !insp.def.pages) return; if (!insp.def.pages.isOpen() && n < 12) { setTimeout(() => go(n + 1), 120); return; } turnPage(d); };   // 書還在打開的途中就按：等它打開再翻
+    go(0); });
+  ['touchstart', 'mousedown', 'mouseup'].forEach(t => pager.addEventListener(t, e => e.stopPropagation()));
+  function pagerSync(d) {
+    const on = !!(TOUCH && d && d.book && d.pages && d.pages.count > 1); pager.classList.toggle('on', on); if (!on) return;
+    const p = d.pages.page(), n = d.pages.count; pager.querySelector('.pn').textContent = `${p + 1}／${n}`;
+    pager.querySelector('[data-p="-1"]').classList.toggle('dis', p <= 0); pager.querySelector('[data-p="1"]').classList.toggle('dis', p >= n - 1);
+  }
 
   /* ---------- 讀文字面板（2.6）：拿起有字的東西時右側滑出；可捲動、選取、複製；收起會記住，T 開關 ---------- */
   const rd = { el: $('read'), d: null, key: '' };
@@ -528,18 +549,21 @@
     if (!readHas(d) && !force) { readHide(); return; }
     // 12-10 使用者：「那個讀文字到底是什麼鬼東西？」→ 原本先 readSync 再加 on，readSync 看到面板沒開就跳過，面板永遠是空的。先開再填
     rd.el.classList.add('on'); rd.key = ''; readSync(); readLabel();
-    rd.el.classList.toggle('off', !!SET.readOff); rd.el.setAttribute('aria-hidden', 'false'); document.body.classList.toggle('reading', !SET.readOff);
+    rd.el.classList.toggle('off', readOff()); rd.el.setAttribute('aria-hidden', 'false'); document.body.classList.toggle('reading', !readOff());
     ui.tw.classList.remove('on');   // 跟打字機題目欄都在右側，不同時開
   }
   function readSync() { if (!rd.d || !rd.el.classList.contains('on')) return; const h = readHtml(rd.d); if (h !== rd.key) { rd.key = h; rd.el.querySelector('.rin').innerHTML = h; } }
   // 面板邊上那條：開著時是「收起」，收起時是「展開文字」（原本固定寫「讀文字」，看不出是做什麼的）
-  function readLabel() { const b = rd.el && rd.el.querySelector('.rtog'); if (b) b.textContent = SET.readOff ? (TOUCH ? '▴ 展開文字' : '展開文字') : (TOUCH ? '▾ 收起' : '收起'); }
+  // 12-10 使用者（手機截圖）：「這 UI 小卡拿掉，超醜」→ 手機上文字不自動出來，按「文字」才在畫面下方疊一層暗色字幕（跟檢視的說明同一種樣子），再按一次收掉
+  const readOff = () => TOUCH ? !rd.touchOn : !!SET.readOff;
+  function readLabel() { const b = rd.el && rd.el.querySelector('.rtog'); if (b) b.textContent = readOff() ? (TOUCH ? '▴ 展開文字' : '展開文字') : (TOUCH ? '▾ 收起' : '收起'); }
   G.readShow = d => readShow(d, true);
   function readHide() { if (!rd.el) return; rd.el.classList.remove('on'); rd.el.setAttribute('aria-hidden', 'true'); rd.d = null; document.body.classList.remove('reading'); }
   function readToggle() {
     const d = insp ? insp.def : rd.d; if (!d) return;
-    if (!rd.el.classList.contains('on')) { SET.readOff = 0; saveSet(); readShow(d, true); return; }
-    SET.readOff = SET.readOff ? 0 : 1; saveSet(); rd.el.classList.toggle('off', !!SET.readOff); readLabel(); document.body.classList.toggle('reading', !SET.readOff); AU.play('ui');
+    if (TOUCH) { rd.touchOn = !rd.touchOn; if (!rd.el.classList.contains('on')) { readShow(d, true); return; } }
+    else { if (!rd.el.classList.contains('on')) { SET.readOff = 0; saveSet(); readShow(d, true); return; } SET.readOff = SET.readOff ? 0 : 1; saveSet(); }
+    rd.el.classList.toggle('off', readOff()); readLabel(); document.body.classList.toggle('reading', !readOff()); AU.play('ui');
   }
   if (rd.el) {
     rd.el.querySelector('.rtog').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); readToggle(); });
@@ -555,7 +579,9 @@
   /* ---------- 近看（打字機、筆電、軟木板） ---------- */
   let foc = null; const focPos = new T.Vector3(), focLook = new T.Vector3(), camLook = new T.Vector3();
   const FOCUS = {
-    typewriter: () => { const p = W.tw.paper.getWorldPosition(new T.Vector3()); const q = W.tw.root.getWorldQuaternion(new T.Quaternion()); const d = Math.max(.36, fitDist(.3, 1.1, .3)); const rt = new T.Vector3(innerWidth > 700 ? .15 * d / .36 : 0, 0, 0).applyQuaternion(q); return { pos: p.clone().add(new T.Vector3(0, .08 * d / .36, d).applyQuaternion(q)).add(rt), look: p.clone().add(new T.Vector3(0, -.06, 0)).add(rt) }; },   // 桌機：問題欄在右側，鏡頭往右挪讓打字機落在左半邊
+    typewriter: () => { const p = W.tw.paper.getWorldPosition(new T.Vector3()); const q = W.tw.root.getWorldQuaternion(new T.Quaternion()); const port = innerWidth < innerHeight, d = Math.max(.36, fitDist(.3, 1.1, .3)) * (port ? .92 : 1); const rt = new T.Vector3(innerWidth > 700 ? .15 * d / .36 : 0, 0, 0).applyQuaternion(q);
+      // 12-10 使用者：「手機介面打字上緣被截斷」→ 直式手機下半部是問題欄，紙上的字在畫面最上緣被切掉；鏡頭往上看、退一點，紙上打的字落在上半部中間
+      const ly = port ? .065 : -.06; return { pos: p.clone().add(new T.Vector3(0, .08 * d / .36 + (port ? .05 : 0), d).applyQuaternion(q)).add(rt), look: p.clone().add(new T.Vector3(0, ly, 0)).add(rt) }; },   // 桌機：問題欄在右側，鏡頭往右挪讓打字機落在左半邊
     laptop: () => { const sc = W.lp.screen; const p = sc.getWorldPosition(new T.Vector3()); const n = new T.Vector3(0, 0, 1).applyQuaternion(sc.getWorldQuaternion(new T.Quaternion())); const rt = new T.Vector3(1, 0, 0).applyQuaternion(sc.getWorldQuaternion(new T.Quaternion())).multiplyScalar(innerWidth > 900 ? .085 : 0); return { pos: p.clone().add(n.multiplyScalar(Math.max(.27, fitDist(.31, 1.06, .2)))).add(rt), look: p.clone().add(rt) }; },
     corkboard: () => { const dz = innerWidth > 900 ? -.3 : 0, d = Math.min(3.6, Math.max(1.1, fitDist(1.36, 1.05, .6))); return { pos: new T.Vector3(-2.1 + d, 1.5, -1.0 + dz), look: new T.Vector3(-2.1, 1.5, -1.0 + dz) }; },
   };
