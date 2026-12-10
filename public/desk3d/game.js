@@ -575,7 +575,7 @@
     if (kind === 'leave') h = (TOUCH ? '' : btn('leave', foc && foc.name === 'typewriter' ? 'Esc' : 'E', '離開'));
     else if ((TOUCH || MOUSE) && d) { if (d.alt || (d.second && !(insp && insp.fromFocus))) h += btn('f', 'F', d.alt ? d.alt.label : d.second.label); if (readHas(d)) h += btn('t', 'T', '文字'); h += btn('v', 'V', '檢視'); h += btn('put', 'E', '放回'); }   // 12-09 晚：只用滑鼠也要有鈕，不能還得按鍵盤
     (extra || []).forEach(([t], i) => { h += `<a class="k" href="#" data-act="x${i}"><kbd>↗</kbd>${esc(t)}</a>`; });
-    ui.act.innerHTML = h; ui.act._extra = extra || [];
+    ui.act.innerHTML = h; ui.act._extra = extra || []; ui.act._fl = d && d.alt && kind !== 'leave' && /data-act="f"/.test(h) ? d.alt.label : undefined;
     pagerSync(kind !== 'leave' && d);
     ui.act.classList.toggle('on', !!h);
     // 拿起時自動唸旁白：內容沒畫在東西上（drawn）而且 46 字內才唸，有畫的交給讀文字面板（2.4）
@@ -1063,6 +1063,8 @@
     { const tNow = performance.now(), sinceState = tNow - stateAt;
       // 走動：第一次互動前一直顯示，之後收成「?」（H 叫回來）；坐下後「空白鍵 起身」3 秒；拿在手上、看卡片：一直顯示；近看：4.5 秒
       const want = hintFor(state); if (want !== hintKey) { ui.hint.innerHTML = hintKey = want; }
+      // 右下的鈕是拿起那一刻畫的；會變的標籤（報紙「摺起來／攤開」）要跟著改
+      if (insp && insp.def.alt && ui.act._fl !== undefined && insp.def.alt.label !== ui.act._fl) { const b = ui.act.querySelector('[data-act="f"]'); ui.act._fl = insp.def.alt.label; if (b && b.lastChild) b.lastChild.nodeValue = ui.act._fl; }
       let showH = !!want;
       if (state === 'play' && !P.sit && !helpUsed) {   // 做過的那一格淡出；看、拉近用鏡頭有沒有動來認
         playSec += dt; if (playSec > 30) helpUsed = true;

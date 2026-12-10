@@ -101,12 +101,9 @@ window.VIEWTEXT = {
   'art.formosa': '十八世紀法國製圖師貝林畫的福爾摩沙。西岸寫滿了地名，東岸幾乎是空的。',   // 對過 a/art-formosa-bellin.webp：toute cette côte est très peu connue
   calendar: '一本掛在牆上的月曆，整個月只有一天旁邊用鉛筆寫了字。',   // 對應 data.js calendar.note（有寫字）；note 清空的話這句要改
   switch: '',
-  // 門框右邊牆上的三件掛件（world.js wall.*，12-10 建模）：細節對過程式裡畫的
-  // 氣壓計的藍色指針跟著窗外天氣走（world.js BARO／baroK，同一套判斷）；金色設定針固定不動，不寫。認不得的天氣就不寫指針方向
-  'wall.barometer': () => { const G = window.G, st = G && G.envState ? G.envState() : null, k = (st && st.kind) || (G && G.WEATHER && G.WEATHER.now) || 'sunny';
-    const at = { sunny: '指著 FAIR', windy: '停在 CHANGE 和 FAIR 之間', cloudy: '停在 CHANGE 和 FAIR 之間', fog: '指著 CHANGE', overcast: '剛過 CHANGE，偏向 RAIN', rain: '指著 RAIN', storm: '指著 STORMY' }[k];
-    return (at ? '一只胡桃木殼的氣壓計，藍色的指針' + at + '。' : '一只胡桃木殼的氣壓計，黃銅框，奶白的錶盤。') + '盤面印著 AEOLUS，希臘的風神。'; },
-  'wall.keys': '一塊胡桃木的鑰匙掛板，三個黃銅鉤，中間那個空著。',
+  // 門框右邊牆上的掛件（world.js wall.*，12-10 建模）：細節對過程式裡畫的。氣壓計 12-10 拿掉了（使用者：看起來像多一個時鐘），原位改掛信插 wall.letters，等建模給外觀再補
+  'wall.letters': '一只胡桃木的信插，插著三封信和一張戲票的票根。最後面那封貼著貓頭鷹郵票，蓋著雅典的郵戳。',   // 對過 world.js：後層雅典（ΕΛΛΑΣ 貓頭鷹、郵戳 ΑΘΗΝΑ）與只露一角的航空信，前層倫敦牛皮紙信封＋埃皮達魯斯《伊底帕斯王》票根。收件人被插袋擋住，不寫
+  'wall.keys':'一塊胡桃木的鑰匙掛板，三個黃銅鉤，中間那個空著。',
   'wall.postcard': '一張舊明信片，黃銅圖釘釘著，邊角微微翹起。上面是雅典的帕德嫩神殿。',
   door: '四格鑲板的門，黃銅門把，握上去是涼的。你是從這裡進來的。',
   coatrack: '衣帽架上，大衣、圍巾和帽子都還掛著。',

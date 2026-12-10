@@ -134,10 +134,12 @@ G.buildWorld = () => {
       st.forEach(c => { c.open += (c.target - c.open) * Math.min(1, dt * 2.2); });
       const o = st[0].open, e = o * o * (3 - 2 * o), sh = 1 - e;
       for (let i = 0; i < morphs.length; i++) morphs[i].morphTargetInfluences[0] = sh;
-      // 12-10 使用者：「窗簾拉起時東西位置很怪」→ 拉上時布垂到桌面，穿過窗台上的收音機、筆筒、便條、筆電背面和檯燈底座。
-      // 拉上時布收短到窗台上緣（下襬 2.22→約 1.05，以桿下為準往上收）：收音機在布後面，桌上的東西都不碰到；拉開收在兩邊時照舊垂到桌面高度
-      { const top = 2.22, k = 1 - .25 * sh;   // 12-10 使用者：「穿模了」→ 下襬 1.05 只比窗台面（1.02）高 3 公分，布的摺子一垂就切進窗台 → 再收到約 1.12
-        for (let i = 0; i < panels.length; i++) { panels[i].scale.y = k; panels[i].position.y = top * (1 - k); } }
+      // 12-10 使用者：「窗簾拉起來時變短 超詭異」→ 原本拉上時把布收短四分之一（下襬 .79→1.15，為了不穿過桌上的東西），連窗戶下緣都蓋不住。
+      // 改成長度固定：開、關都一樣長，下襬離桌面約 7 公分（k 固定 .97，桿下 2.19 為準；原長會垂到桌面、壓進信封和報紙）。
+      // 拉上時整片以桿為軸往房內斜 1.2 度（下襬約前移 3 公分）：布的摺谷才不會切進窗台前緣（窗台凸出牆面 16 公分、布最深處 14.6 公分）。
+      // 布拉上時佔 z -1.83～-1.70、高度 .83 以上：收音機和相框在布後面，筆筒、筆電、檯燈在布前面，報紙和信封在下襬底下。這一帶的東西要挪位置先對這組數字
+      { const top = 2.19, rz = .19, k = .97, a = -.021 * sh, ca = Math.cos(a), sa = Math.sin(a);
+        for (let i = 0; i < panels.length; i++) { const p = panels[i]; p.scale.y = k; p.rotation.x = a; p.position.y = top - (k * top * ca - rz * sa); p.position.z = rz - (k * top * sa + rz * ca); } }
       // 白天拉上時布透一點光（取代原本算式窗簾的 uGlow）
       const L = W.lights, day = L ? c01(L.sun.intensity / (2.1 * (.25 + .75 * o))) : 0, gl = .05 * Math.sqrt(day) * sh;   // 自發光不吃頂點色（摺谷陰影），開太強摺痕會變平
       for (let i = 0; i < cloth.length; i++) cloth[i].emissiveIntensity = gl;
@@ -466,7 +468,7 @@ G.buildWorld = () => {
   });
 
   // ---- 相框：正面一張不露臉的照片（12-09 真人照拿掉，暫用風景圖），背面手寫幾行＋一個日子 ----
-  const fr = onDesk(-.70, -1.88, .6);   // 轉約 .6 正對坐姿的眼睛
+  const fr = onDesk(-.70, -1.91, .6);   // 轉約 .6 正對坐姿的眼睛；12-10 窗簾改回固定長度 → 往後退 3 公分，整個在拉上的布後面（布背面 z -1.83）
   const frW = .12, frH = .16;
   const frIn = group(fr, 0, frH / 2 + .002, 0); frIn.rotation.x = -.18;
   rbox(frW, frH, .014, .004, M(0xb3814f, { roughness: .5 }), frIn);
@@ -665,7 +667,7 @@ G.buildWorld = () => {
     const off = np.position.distanceTo(npHome), k = Math.min(1, Math.max(0, (off - .004) / .05)); npSh.material.opacity = .5 * (1 - k) * (1 - k); npSh.visible = k < 1; });
   reg(np, { id: 'newspaper', zone: 'desk', drawn: 1, name: '報紙', verb: '拿起', kind: 'inspect', inspect: { d: .5, s: 1, face: 1 },
     card: () => { const L = NP.lead || {}, wx = npWx(), NX = RS && RS.news(); return { t: NP.mast || '報紙', sub: '', body: (NX ? NX.html : `<p class="q">${esc(L.title)}</p>${ps(L.body)}` + (NP.items || []).map(it => `<p class="q">${esc(it.title)}</p>${ps(it.body)}`).join('')) + `<p class="tag">天氣　${esc(wx.label)}。${esc(wx.line)}</p><p class="tag">小廣告　${esc(NP.ad)}</p>` }; },
-    onInspect() { W.np.target = 0; AU.play('paper', P(np)); }, onPut() { W.np.target = 1; }, alt: { label: '摺起來', key: 'F', run() { W.np.target = W.np.target ? 0 : 1; AU.play('paper', P(np)); } } });
+    onInspect() { W.np.target = 0; AU.play('paper', P(np)); }, onPut() { W.np.target = 1; }, alt: { get label() { return W.np.target ? '攤開' : '摺起來'; }, key: 'F', run() { W.np.target = W.np.target ? 0 : 1; AU.play('paper', P(np)); } } });   // 按鈕寫的是「按下去會怎樣」：已經摺好就寫攤開
   // 天氣欄跟著窗外：每 1.5 秒看一次，變了才重畫
   { let wk = npWx().k, acc = 0; W.anim.push(dt => { acc += dt; if (acc < 1.5) return; acc = 0; const k = npWx().k; if (k === wk) return; wk = k; drawNews(); npTex.needsUpdate = true; }); }
 
@@ -756,23 +758,21 @@ G.buildWorld = () => {
   const clipP = new T.Plane(), evN = new T.Vector3(), evE = new T.Vector3(); pcF.material.clippingPlanes = pcB.material.clippingPlanes = [clipP]; G.R.localClippingEnabled = true;
   G.recenter(ev);
 
-  // ---- 便利貼 3 張（12-09 重擺）：A 筆電上蓋正面右上角（一半在邊框、一半懸出去）、B 貘窩上方的牆、C 時鐘左邊 ----
+  // ---- 便利貼只留 1 張：筆電上蓋正面右上角（一半在邊框、一半懸出去）。12-10 使用者：「牆上不要亂貼一堆便利貼」→ 貘窩上方、時鐘左邊那兩張拿掉 ----
   // 原本桌面那張會被報紙蓋住 → 刪掉、內容併進筆記本；原本貼在上蓋背面、窗洞裡、絲絨簾後面的都點不到或沒有牆
   const notes = C.notes || {};
-  [['sticky.a', notes.laptop, 'laptop', 'desk'], ['sticky.b', notes.tapir, [-1.55, 1.35, -RZ + .005], 'tapir'], ['sticky.c', notes.clock, [1.29, 1.80, -RZ + .005], 'window']].forEach(([id, t, at, zone]) => {
-    const sc = canvas(300, 296, (g, w, h) => { g.drawImage(G.IMG['ui-sticky.webp'], 0, 0, w, h); g.fillStyle = '#3b3128'; g.font = `27px ${FONT.hand}`; text(g, t || '', 28, 70, 244, 38, { max: 5 });
-      if (id === 'sticky.b') { g.strokeStyle = '#3b3128'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(228, 248, 30, 16, 0, 0, 7); g.moveTo(258, 246); g.quadraticCurveTo(276, 250, 274, 264); g.stroke(); g.fillStyle = '#3b3128'; g.fillRect(236, 236, 3, 3); } });   // 角落畫一隻小貘
+  [['sticky.a', notes.laptop, 'laptop', 'desk']].forEach(([id, t, at, zone]) => {
+    const sc = canvas(300, 296, (g, w, h) => { g.drawImage(G.IMG['ui-sticky.webp'], 0, 0, w, h); g.fillStyle = '#3b3128'; g.font = `27px ${FONT.hand}`; text(g, t || '', 28, 70, 244, 38, { max: 5 }); });
     const s = group(S);
     const m = plane(.075, .074, M(0xffffff, { map: G.texFrom(sc), roughness: .9, side: T.DoubleSide, transparent: true, alphaTest: .3 }), s); m.castShadow = true;
     if (at === 'laptop') { lid.add(s); s.position.set(.15, .19, .0045); s.rotation.z = -.08; s.scale.setScalar(.05 / .075); W.lpSticky = s; }   // 上蓋邊框只有約 1.3 公分，縮成 5 公分
-    else { s.position.set(at[0], at[1], at[2]); s.rotation.z = id === 'sticky.c' ? .05 : -.06; }
     reg(s, { id, zone, drawn: 1, name: '便利貼', verb: '拿起', kind: 'inspect', inspect: { d: .28, s: at === 'laptop' ? 2.2 : 1.5 }, card: () => ({ t: '便利貼', sub: '', body: `<p class="hand">${esc(t)}</p>` }), onInspect: () => AU.play('paper', null) });
   });
 
   // ---- 鉛筆 + 筆筒 ----
   const pencilM = [0x2f4a3a, 0xb98a3a, 0x3c5a7a, 0x7a3b33].map(c => M(c, { roughness: .5 })), woodTip = M(0xd9b083, { roughness: .8 }), lead = M(0x2a2622);
   const makePencil = (p, col) => { const g = group(p); cyl(.0045, .0045, .16, col, g, 0, 0, 0, 6); cyl(.0045, .0005, .022, woodTip, g, 0, .091, 0, 6); cyl(.0012, .0003, .006, lead, g, 0, .104, 0, 6); cyl(.0048, .0048, .012, brass, g, 0, -.083, 0, 10); cyl(.0046, .0046, .01, M(0xe58f8f), g, 0, -.094, 0, 10); return g; };
-  const cup = G.node(onDesk(.05, -1.70), 'pencil_cup');   // 12-10 使用者：「筆筒位置很怪」→ 原本 (.10,-1.93) 孤零零貼在桌子後緣；移到筆電後面、躺著的鉛筆旁邊、檯燈左邊，跟文具湊在一起
+  const cup = G.node(onDesk(.05, -1.655), 'pencil_cup');   // 12-10 使用者：「筆筒位置很怪」→ 原本 (.10,-1.93) 孤零零貼在桌子後緣；移到筆電後面、躺著的鉛筆旁邊、檯燈左邊，跟文具湊在一起
   cyl(.036, .032, .1, M(0x8fa8b4, { roughness: .3, metalness: .1, transparent: true, opacity: .55 }), cup, 0, .05, 0);
   for (let i = 0; i < 4; i++) { const pp = makePencil(cup, pencilM[i]); pp.position.set(Math.cos(i * 1.6) * .015, .1, Math.sin(i * 1.6) * .015); pp.rotation.set(Math.sin(i * 2) * .18, 0, Math.cos(i * 2) * .18); }
   reg(cup, { id: 'pencilcup', zone: 'desk', name: '筆筒', verb: '拿起', kind: 'inspect', inspect: { d: .38, s: 1.3 } });
@@ -1393,43 +1393,104 @@ G.buildWorld = () => {
   const art = G.hasImg('art-melencolia.webp') ? hangArt(S, .01, 1.67, RZ - .012, Math.PI, 'art-melencolia.webp', .34, .34 * 1152 / 900, { mat: .035, fw: .03, fd: .028, frame: 0x3d2317 }) : group(S, .01, 1.62, RZ - .01, Math.PI);
   reg(art, { id: 'art.melencolia', zone: 'tapir', name: '杜勒《憂鬱 I》', verb: '檢視', kind: 'view' });
   // 12-10 fc 轉使用者：門框和《憂鬱 I》之間、開關上方那片綠牆「可以再掛點小東西」→ 三件：
-  //   氣壓計、帕德嫩神廟舊明信片（兩件中心都對齊版畫中線 1.67）、門邊鑰匙掛板（明信片正下方、開關上方）
+  //   信插、帕德嫩神廟舊明信片（兩件中心都對齊版畫中線 1.67）、門邊鑰匙掛板（明信片正下方、開關上方）
+  //   12-10 晚 使用者看到圓形氣壓計：「怎多一個時鐘？別重複啊」→ 氣壓計拿掉，原位改掛胡桃木信插（拱頂、兩層斜插袋，不是圓的、沒有指針）
   //   空牆 x .245（版畫外框）～ .775（門框外緣）；鑰匙最低 1.41，離開關上緣 1.31 還有 10 公分，手伸過去按開關不會碰到
   {
     const WZ = RZ - .006, PI = Math.PI;
     // 程式的 brass 在牆邊被環境反光洗成米白 → 這三件用暗一點的舊黃銅
     const brassW = M(0x5e4318, { metalness: .5, roughness: .42 }), walnut = M(0x4a3020, { map: woodTex, roughness: .5, color: 0x6a4a32 });
-    // ── 氣壓計：胡桃木圓殼＋黃銅錶圈、奶油色琺瑯錶面、玻璃，直徑 18 公分；錶面中央刻 AEOLUS（風神埃俄羅斯，管風的神）
-    const bar = group(S, .395, 1.67, WZ, PI);
-    const bR = .09;
-    { const cs = new T.Mesh(new T.CylinderGeometry(bR, bR * 1.03, .03, 48), walnut); cs.rotation.x = PI / 2; cs.position.z = .015; bar.add(cs); cs.castShadow = true; }
-    { const bz = new T.Mesh(new T.TorusGeometry(bR - .012, .0055, 12, 56), brassW); bz.position.z = .031; bar.add(bz); bz.castShadow = true; }
-    const dialT = G.texFrom(canvas(512, 512, (g, w) => {
-      const c = w / 2; g.fillStyle = '#efe6cf'; g.fillRect(0, 0, w, w);
-      const rg = g.createRadialGradient(c, c, 40, c, c, c); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(110,80,30,.22)'); g.fillStyle = rg; g.fillRect(0, 0, w, w);
-      g.strokeStyle = '#2a2420'; g.fillStyle = '#2a2420';
-      const A0 = PI * .75, A1 = PI * 2.25, ang = v => A0 + (A1 - A0) * (v - 28) / 3;   // 28～31 英寸汞柱，270° 弧
-      g.lineWidth = 2; g.beginPath(); g.arc(c, c, 205, A0, A1); g.stroke(); g.beginPath(); g.arc(c, c, 190, A0, A1); g.stroke();
-      for (let v = 28; v <= 31.0001; v += .05) { const a = ang(v), big = Math.abs(v * 2 - Math.round(v * 2)) < .01, r1 = big ? 172 : 190; g.lineWidth = big ? 3 : 1.4;
-        g.beginPath(); g.moveTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1); g.lineTo(c + Math.cos(a) * 205, c + Math.sin(a) * 205); g.stroke(); }
-      g.font = '600 26px "Noto Serif TC", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      [28, 29, 30, 31].forEach(v => { const a = ang(v); g.fillText(String(v), c + Math.cos(a) * 150, c + Math.sin(a) * 150); });
-      g.font = '600 25px Georgia, serif';
-      [['STORMY', 28.25], ['RAIN', 28.85], ['CHANGE', 29.5], ['FAIR', 30.15], ['VERY DRY', 30.75]].forEach(([s, v]) => { const a = ang(v); g.save(); g.translate(c + Math.cos(a) * 221, c + Math.sin(a) * 221); g.rotate(a + PI / 2); g.fillText(s, 0, 0); g.restore(); });
-      g.font = 'italic 600 30px Georgia, serif'; g.fillText('AEOLUS', c, c + 78); g.font = '500 15px Georgia, serif'; g.fillText('BAROMETER · COMPENSATED', c, c + 108);
-      g.beginPath(); g.arc(c, c, 244, 0, PI * 2); g.lineWidth = 5; g.strokeStyle = '#8a6a32'; g.stroke();
+    // ── 信插：胡桃木拱頂背板＋兩層斜插袋（後層高、前層低），寬 19 公分；插著三封寄給 Koros 的信和一張埃皮達魯斯古劇場的戲票票根
+    //   後層：雅典來的奶油色信封（貓頭鷹郵票、雅典郵戳）＋羅馬來的航空信封（紅藍斜紋邊）；前層：倫敦來的牛皮紙信封（印刷郵資戳）＋戲票
+    const lr = group(S, .395, 1.67, WZ, PI);
+    { const sh = new T.Shape(), hw = .095, y0 = -.105, y1 = .098, ya = .138;   // 背板：下方直角、上緣拱起（拱頂高過信封，遠看得出是拱形信插）
+      sh.moveTo(-hw, y0); sh.lineTo(hw, y0); sh.lineTo(hw, y1); sh.quadraticCurveTo(hw, ya, 0, ya); sh.quadraticCurveTo(-hw, ya, -hw, y1); sh.lineTo(-hw, y0);
+      const eg = new T.ExtrudeGeometry(sh, { depth: .01, bevelEnabled: true, bevelThickness: .0015, bevelSize: .0015, bevelSegments: 2, curveSegments: 24 });
+      const uv = eg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 3);
+      const bp = new T.Mesh(eg, walnut); bp.position.z = .0015; bp.castShadow = true; bp.receiveShadow = true; lr.add(bp);
+      const hole = new T.Mesh(new T.CylinderGeometry(.0042, .0042, .002, 14), brassW); hole.rotation.x = PI / 2; hole.position.set(0, .118, .0135); lr.add(hole); }   // 掛釘的黃銅圈
+    // 插袋：前板往外斜（上緣離牆遠一點）＋兩側板＋底板
+    const pocket = (yb, h, zf, tilt) => {
+      const fb = rbox(.19, h, .007, .002, walnut, lr, 0, yb + h / 2, zf); fb.rotation.x = -tilt; fb.castShadow = true;
+      const dz = zf - .012;
+      [-.0915, .0915].forEach(x => { const s = rbox(.007, h, dz, .0015, walnut, lr, x, yb + h / 2, .012 + dz / 2); s.castShadow = true; });
+      rbox(.19, .006, dz, .0015, walnut, lr, 0, yb + .003, .012 + dz / 2);
+    };
+    pocket(-.012, .05, .036, .10);     // 後層：上緣 y .038
+    pocket(-.105, .052, .064, .10);    // 前層：上緣 y -.053
+    // 紙：信封與票根的畫面（只有插袋上緣露出來的上半部看得到：郵票、郵戳、寄件人）
+    const paperM = t => M(0xffffff, { map: t, roughness: .86, side: T.DoubleSide });
+    const stamp = (g, x, y, w, h, bg, draw, label, val) => {   // 齒孔郵票
+      g.fillStyle = '#f6f1e4'; g.fillRect(x - 6, y - 6, w + 12, h + 12);
+      g.fillStyle = bg; g.fillRect(x, y, w, h); draw(g, x, y, w, h);
+      g.fillStyle = '#f6f1e4'; g.font = '700 17px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(label, x + 7, y + 6);
+      g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText(val, x + w - 6, y + h - 5);
+      g.fillStyle = '#d9d2c1'; for (let i = x - 6; i <= x + w + 6; i += 9) { g.beginPath(); g.arc(i, y - 6, 2.6, 0, PI * 2); g.fill(); g.beginPath(); g.arc(i, y + h + 6, 2.6, 0, PI * 2); g.fill(); }
+      for (let j = y - 6; j <= y + h + 6; j += 9) { g.beginPath(); g.arc(x - 6, j, 2.6, 0, PI * 2); g.fill(); g.beginPath(); g.arc(x + w + 6, j, 2.6, 0, PI * 2); g.fill(); }
+    };
+    const postmark = (g, cx, cy, top, date, col) => {   // 圓郵戳＋右邊波浪銷票線
+      g.save(); g.strokeStyle = col; g.fillStyle = col; g.globalAlpha = .78; g.lineWidth = 3;
+      g.beginPath(); g.arc(cx, cy, 52, 0, PI * 2); g.stroke(); g.lineWidth = 1.6; g.beginPath(); g.arc(cx, cy, 34, 0, PI * 2); g.stroke();
+      g.font = '700 15px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      [...top].forEach((ch, i, a) => { const a0 = -PI / 2 + (i - (a.length - 1) / 2) * .27; g.save(); g.translate(cx + Math.cos(a0) * 43, cy + Math.sin(a0) * 43); g.rotate(a0 + PI / 2); g.fillText(ch, 0, 0); g.restore(); });
+      g.font = '700 16px Georgia, serif'; g.fillText(date, cx, cy + 2);
+      g.lineWidth = 2.6; for (let k = 0; k < 4; k++) { g.beginPath(); for (let x = 0; x < 150; x += 4) { const yy = cy - 24 + k * 16 + Math.sin(x / 11) * 4; x ? g.lineTo(cx - 70 - x, yy) : g.moveTo(cx - 70, yy); } g.stroke(); }
+      g.restore();
+    };
+    const aged = (g, w, h, base, n) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { g.fillStyle = `rgba(110,85,50,${rnd(.02, .06)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)); }
+      const eg = g.createLinearGradient(0, 0, w, h); eg.addColorStop(0, 'rgba(120,90,40,.10)'); eg.addColorStop(.5, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(120,90,40,.14)'); g.fillStyle = eg; g.fillRect(0, 0, w, h); };
+    // A 雅典：奶油色，ΕΛΛΑΣ 貓頭鷹郵票（雅典娜的貓頭鷹），郵戳 ΑΘΗΝΑ 14.IX.2025，左上手寫寄件地 Πλάκα, Αθήνα
+    const envA = G.texFrom(canvas(640, 440, (g, w, h) => {
+      aged(g, w, h, '#efe4c8', 700);
+      stamp(g, w - 128, 30, 92, 112, '#3e5d74', (g, x, y, sw, sh) => { const cx = x + sw / 2, cy = y + sh / 2 + 6; g.fillStyle = '#e8dcc0';
+        g.beginPath(); g.ellipse(cx, cy + 10, 22, 28, 0, 0, PI * 2); g.fill(); g.beginPath(); g.ellipse(cx, cy - 16, 20, 15, 0, 0, PI * 2); g.fill();
+        g.beginPath(); g.moveTo(cx - 18, cy - 26); g.lineTo(cx - 12, cy - 36); g.lineTo(cx - 7, cy - 27); g.moveTo(cx + 18, cy - 26); g.lineTo(cx + 12, cy - 36); g.lineTo(cx + 7, cy - 27); g.fill();
+        g.fillStyle = '#3e5d74'; [-8, 8].forEach(d => { g.beginPath(); g.arc(cx + d, cy - 16, 5.5, 0, PI * 2); g.fill(); }); g.fillStyle = '#e8dcc0'; [-8, 8].forEach(d => { g.beginPath(); g.arc(cx + d, cy - 16, 1.8, 0, PI * 2); g.fill(); }); }, 'ΕΛΛΑΣ', '1,80€');
+      postmark(g, w - 200, 92, 'ΑΘΗΝΑ', '14.IX.25', '#2a2a3a');
+      g.fillStyle = '#2c2a3a'; g.font = 'italic 500 26px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('Πλάκα, Αθήνα', 34, 62);
+      g.font = 'italic 500 34px Georgia, serif'; g.fillText('K. Koros', 150, 290); g.font = 'italic 500 26px Georgia, serif'; g.fillText('— by hand, if the post allows —', 150, 336);
     }));
-    { const d = new T.Mesh(new T.CircleGeometry(bR - .016, 48), M(0xffffff, { map: dialT, roughness: .45 })); d.position.z = .0305; bar.add(d); }
-    // 指針：藍鋼指針跟著窗外天氣（12-10 文案會話提醒：雨夜指 FAIR 會對不上）；黃銅設定針留在昨天的位置（稍偏 CHANGE）
-    const hand = (len, w, col, a, z) => { const h = group(bar, 0, 0, z, 0); h.rotation.z = a; const m = new T.Mesh(new T.BoxGeometry(w, len, .0008), M(col, { metalness: .7, roughness: .3 })); m.position.y = len / 2 - .012; h.add(m); return h; };
-    const vA = v => -(PI * .75 + PI * 1.5 * (v - 28) / 3) - PI / 2;   // 畫布角度 → 本地旋轉（畫布 y 向下、這裡 y 向上）
-    const BARO = { sunny: 30.2, windy: 29.8, cloudy: 29.7, fog: 29.55, overcast: 29.35, rain: 28.9, storm: 28.35 };
-    const baroK = () => { const st = G.envState ? G.envState() : null; return (st && st.kind) || (G.WEATHER && G.WEATHER.now) || 'sunny'; };
-    const needle = hand(.064, .0016, 0x1d2433, vA(BARO[baroK()] || 29.85), .0325); hand(.05, .0012, 0xc9a256, vA(29.6), .0338);
-    { let acc = 0, tgt = needle.rotation.z; W.anim.push(dt => { acc += dt; if (acc > 1) { acc = 0; tgt = vA(BARO[baroK()] || 29.85); } needle.rotation.z += (tgt - needle.rotation.z) * Math.min(1, dt * .8); }); }   // 換天氣時指針慢慢轉過去
-    { const cap = new T.Mesh(new T.CylinderGeometry(.004, .004, .003, 16), brassW); cap.rotation.x = PI / 2; cap.position.z = .035; bar.add(cap); }
-    { const gl = new T.Mesh(new T.CircleGeometry(bR - .014, 48), new T.MeshStandardMaterial({ color: 0xffffff, roughness: .04, metalness: 0, transparent: true, opacity: .1, depthWrite: false })); gl.position.z = .0355; bar.add(gl); }
-    reg(bar, { id: 'wall.barometer', zone: 'door', name: '氣壓計', verb: '檢視', kind: 'view' });
+    // B 羅馬：航空信封，紅藍斜紋邊，左上 PAR AVION 藍標，ITALIA 郵票（多立克柱頭），郵戳 ROMA 02.X.25
+    const envB = G.texFrom(canvas(560, 500, (g, w, h) => {
+      aged(g, w, h, '#f1ede2', 500);
+      g.save(); g.beginPath(); g.rect(0, 0, w, h); g.rect(18, 18, w - 36, h - 36); g.clip('evenodd');
+      for (let i = -h; i < w + h; i += 36) { g.fillStyle = (i / 36) % 2 ? '#b8322c' : '#2b4c8c'; g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 18, 0); g.lineTo(i + 18 - h, h); g.lineTo(i - h, h); g.fill(); }
+      g.restore();
+      g.fillStyle = '#2b4c8c'; g.fillRect(36, 40, 150, 44); g.fillStyle = '#f1ede2'; g.font = '700 17px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PAR AVION', 111, 55); g.font = '600 12px Georgia, serif'; g.fillText('BY AIR MAIL', 111, 74);
+      stamp(g, w - 122, 40, 84, 104, '#8a5a2a', (g, x, y, sw, sh) => { const cx = x + sw / 2; g.fillStyle = '#efe2c4';
+        g.fillRect(cx - 22, y + 34, 44, 7); g.fillRect(cx - 17, y + 41, 34, 5); for (let k = -2; k <= 2; k++) g.fillRect(cx + k * 6 - 2, y + 46, 4, 40); g.fillRect(cx - 18, y + 86, 36, 5); }, 'ITALIA', '€1,30');
+      postmark(g, w - 190, 110, 'ROMA', '02.X.25', '#33302c');
+      g.fillStyle = '#2c2a3a'; g.font = 'italic 500 30px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('Sig. K. Koros', 120, 330);
+    }));
+    // C 倫敦：牛皮紙信封，右上紅色印刷郵資框 POSTAGE PAID · GB，郵戳 LONDON 18 NOV 25，左上打字機寄件人 Printed Papers — Please do not bend
+    const envC = G.texFrom(canvas(620, 380, (g, w, h) => {
+      aged(g, w, h, '#b89466', 900);
+      g.strokeStyle = '#9b2a22'; g.lineWidth = 3; g.strokeRect(w - 168, 28, 134, 86); g.fillStyle = '#9b2a22'; g.font = '700 18px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('POSTAGE', w - 101, 52); g.fillText('PAID', w - 101, 74); g.font = '700 15px Georgia, serif'; g.fillText('GB', w - 101, 98);
+      postmark(g, w - 250, 76, 'LONDON', '18 NOV 25', '#2c2420');
+      g.fillStyle = '#2b2218'; g.font = '500 20px "Courier New", monospace'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('PRINTED PAPERS', 30, 50); g.fillText('Please do not bend', 30, 78);
+      g.font = '500 26px "Courier New", monospace'; g.fillText('K. KOROS', 170, 250);
+    }));
+    // 票根：埃皮達魯斯古劇場（ΑΡΧΑΙΟ ΘΕΑΤΡΟ ΕΠΙΔΑΥΡΟΥ），索福克勒斯《伊底帕斯王》（ΟΙΔΙΠΟΥΣ ΤΥΡΑΝΝΟΣ），19.07.2025，第 12 排 7 號；下緣撕過
+    const tick = G.texFrom(canvas(300, 640, (g, w, h) => {
+      aged(g, w, h, '#ece2c9', 300);
+      g.fillStyle = '#8c2f23'; g.fillRect(0, 0, w, 120);
+      g.fillStyle = '#f3e9d2'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 22px Georgia, serif'; g.fillText('ΑΡΧΑΙΟ ΘΕΑΤΡΟ', w / 2, 40); g.fillText('ΕΠΙΔΑΥΡΟΥ', w / 2, 72); g.font = '600 13px Georgia, serif'; g.fillText('EPIDAURUS · ANCIENT THEATRE', w / 2, 102);
+      g.fillStyle = '#2a201a'; g.font = '700 25px Georgia, serif'; g.fillText('ΟΙΔΙΠΟΥΣ', w / 2, 175); g.fillText('ΤΥΡΑΝΝΟΣ', w / 2, 207);
+      g.font = '500 18px Georgia, serif'; g.fillText('19.07.2025 · 21:00', w / 2, 255);
+      g.strokeStyle = 'rgba(40,30,20,.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(26, 285); g.lineTo(w - 26, 285); g.stroke();
+      g.font = '600 20px Georgia, serif'; g.fillText('ΣΕΙΡΑ 12', w / 2, 320); g.fillText('ΘΕΣΗ 7', w / 2, 350);
+      g.strokeStyle = 'rgba(140,47,35,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(w / 2, 470, 70, PI, 0); g.stroke(); for (let k = 1; k < 4; k++) { g.beginPath(); g.arc(w / 2, 470, 70 - k * 16, PI, 0); g.stroke(); }   // 劇場半圓看台的線條
+      g.setLineDash([6, 6]); g.strokeStyle = 'rgba(40,30,20,.45)'; g.beginPath(); g.moveTo(10, 560); g.lineTo(w - 10, 560); g.stroke(); g.setLineDash([]);
+      g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 12) g.lineTo(x, h - 18 - Math.random() * 16); g.lineTo(w, h); g.fill(); g.globalCompositeOperation = 'source-over';   // 撕過的下緣
+    }));
+    const sheet = (tex, w, h, x, yb, z, rz, rx, transparent) => { const m = paperM(tex); if (transparent) { m.transparent = true; m.alphaTest = .5; }
+      const s = new T.Mesh(new T.PlaneGeometry(w, h), m); const p = group(lr, x, yb, z, 0); p.rotation.set(-rx, 0, rz); s.position.y = h / 2; p.add(s); s.castShadow = true; s.receiveShadow = true; return s; };
+    sheet(envB, .124, .111, .022, -.006, .018, -.05, .05);
+    sheet(envA, .150, .103, -.014, -.006, .026, .03, .07);
+    sheet(envC, .146, .089, .016, -.099, .045, -.025, .06);
+    sheet(tick, .040, .085, -.052, -.099, .054, .09, .08, true);
+    reg(lr, { id: 'wall.letters', zone: 'door', name: '信插', verb: '檢視', kind: 'view' });
 
     // ── 鑰匙掛板：胡桃木板＋三個黃銅鉤；左鉤一串兩把鑰匙、右鉤一個皮革吊牌掛一把，中間空著
     const kr = group(S, .66, 1.52, WZ, PI);
@@ -1459,7 +1520,7 @@ G.buildWorld = () => {
       const kh = group(f, 0, -.055, 0, 0); key(kh, brassK, .032, .05); }
     reg(kr, { id: 'wall.keys', zone: 'door', name: '鑰匙掛板', verb: '檢視', kind: 'view' });
 
-    // ── 明信片（中心也在 1.67，跟版畫、氣壓計排成一條線）：一八九〇年代 Photoglob 彩色照相版（photochrom）〈Athènes. Parthénon〉（美國國會圖書館，公有領域），黃銅圖釘釘在掛板上方
+    // ── 明信片（中心也在 1.67，跟版畫、信插排成一條線）：一八九〇年代 Photoglob 彩色照相版（photochrom）〈Athènes. Parthénon〉（美國國會圖書館，公有領域），黃銅圖釘釘在掛板上方
     const pcImg = G.hasImg('postcard-parthenon.webp') ? G.tex('postcard-parthenon.webp').image : null;
     const pcT = G.texFrom(canvas(740, 524, (g, w, h) => {
       g.fillStyle = '#e9dfc6'; g.fillRect(0, 0, w, h);
