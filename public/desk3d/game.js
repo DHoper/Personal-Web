@@ -14,7 +14,7 @@
 
   /* ---------- 載入 ---------- */
   // 12-09 載入優化：拿掉程式已經沒在用的圖（舊 2D 書封／書頁 bk-*、nb-*、pf-*，舊軟木板 cork-board，ui-indexcard，herbarium-2）
-  const imgs = ['np-page.webp', 'specimen-board.webp', 'specimen-atlas.webp', 'specimen-height.webp', 'frame-wood.webp', 'frame-wood-n.webp', 'book-cloth.webp', 'book-cloth-n.webp', 'book-leather.webp', 'book-leather-n.webp', 'book-buckram.webp', 'book-buckram-n.webp', 'book-linen.webp', 'book-linen-n.webp', 'book-rib.webp', 'book-rib-n.webp', 'book-board.webp', 'book-board-n.webp', 'book-calf.webp', 'book-calf-n.webp', 'book-morocco.webp', 'book-morocco-n.webp', 'book-aged.webp', 'book-aged-n.webp', 'book-pages.webp', 'book-pages-n.webp','postcard-front.webp', 'postcard-back.webp', 'postcard-parthenon.webp', 'fr-back.webp', 'stamp-album.webp', 'cork-real.webp', 'rug.webp', 'rug-n.webp', 'paper.webp', 'art-landscape.webp', 'art-babel.webp', 'art-melencolia.webp', 'art-formosa-bellin.webp', 'herbarium-3.webp', 'specimen-insects.webp', 'stamp-tapir.webp', 'ui-pinnote.webp', 'ui-sticky.webp', 'fx-zzz.webp', 'fx-steam.webp', 'out-day.webp', 'out-night.webp', 'view-day.webp', 'view-night.webp'];
+  const imgs = ['np-page.webp', 'specimen-board.webp', 'specimen-atlas.webp', 'specimen-height.webp', 'frame-wood.webp', 'frame-wood-n.webp', 'book-cloth.webp', 'book-cloth-n.webp', 'book-leather.webp', 'book-leather-n.webp', 'book-buckram.webp', 'book-buckram-n.webp', 'book-linen.webp', 'book-linen-n.webp', 'book-rib.webp', 'book-rib-n.webp', 'book-board.webp', 'book-board-n.webp', 'book-calf.webp', 'book-calf-n.webp', 'book-morocco.webp', 'book-morocco-n.webp', 'book-aged.webp', 'book-aged-n.webp', 'book-pages.webp', 'book-pages-n.webp','postcard-front.webp', 'postcard-parthenon.webp', 'fr-back.webp', 'stamp-album.webp', 'cork-real.webp', 'rug.webp', 'rug-n.webp', 'paper.webp', 'art-landscape.webp', 'art-babel.webp', 'art-melencolia.webp', 'art-formosa-bellin.webp', 'herbarium-3.webp', 'specimen-insects.webp', 'stamp-tapir.webp', 'ui-pinnote.webp', 'ui-sticky.webp', 'fx-zzz.webp', 'fx-steam.webp', 'out-day.webp', 'out-night.webp', 'view-day.webp', 'view-night.webp'];
   for (let i = 0; i < 41; i++) imgs.push(`sp/${String(i).padStart(2, '0')}.webp`);
   // 12-09：個人照片、作品截圖已拿掉；業主在 data.js 填了檔名才載入。12-10：作品截圖與個人網站截圖的檔名問 resume.js（RESUME.preload）
   { const fill = s => typeof s === 'string' && /\.(webp|png|jpe?g)$/i.test(s) && !/^【/.test(s);
@@ -453,7 +453,7 @@
      ・固定的：不能拿。有動作的照舊（開關燈、抽屜、坐下、開窗…）；值得細看的是「走近看」（kind look，鏡頭靠過去）；其餘只顯示名稱（kind view）
      表在這裡一次改完（world.js 各處的登記不動）：欄位同 def.inspect（d 最近距離、s 放大、face 平躺的東西立起來正對鏡頭、yaw／pitch 一拿起的角度） */
   const HOLD_ALSO = {   // 有自己的動作、也拿得起來：兩顆鈕〔動作〕〔拿起〕
-    mug: { d: .36, s: 1.4, yaw: -1.55, pitch: .22 }, stamp: { d: .3, s: 1.8, yaw: -.5, pitch: .14 }, radio: { d: .45, s: 1.25, yaw: -.45, pitch: .14 },
+    mug: { d: .36, s: 1.4, yaw: -1.55, pitch: .42 }, stamp: { d: .3, s: 1.8, yaw: -.5, pitch: .14 }, radio: { d: .45, s: 1.25, yaw: -.45, pitch: .14 },
     globe: { d: .5, s: 1.15, yaw: -.4, pitch: .1 }, cube: { d: .3, s: 1.9, yaw: -.6, pitch: .4 }, cactus: { d: .34, s: 1.6, yaw: -.4, pitch: .14 } };   // 俯角給小一點：東西在畫面左半邊，俯太多看起來會歪
   const HOLD_NOW = {    // 原本只能看、現在拿得起來
     phonepad: { d: .32, s: 1.5, face: 1 }, addrbook: { d: .36, s: 1.3, face: 1 }, magazines: { d: .5, s: 1, face: 1 }, 'wall.postcard': { d: .3, s: 1.7 },
@@ -1186,7 +1186,9 @@
     S.updateMatrixWorld(); shaders.kick(); G.shaderMs = await shaders.wait(15000);
     R.compile(S, cam); shaders.check();
   } catch (e) { console.warn('預先編 shader 時出錯（不影響）', e); }
-  if (G.stage && G.stage.warm) G.stage.warm(G.items.filter(o => G.canHold(o.userData.def)), cam);   // 手上展示層的著色器也先編好（viewer.js），不然第一次拿起書會卡一兩秒；不等它，標題畫面期間分段做
+  // 12-11 手機改成進房間後才做：這是第二個繪圖內容，跟載入擠在一起會把 iPhone 的記憶體尖峰墊高
+  const warmGo = () => { if (TOUCH && state !== 'play') return setTimeout(warmGo, 800); G.stage.warm(G.items.filter(o => G.canHold(o.userData.def)), cam); };
+  if (G.stage && G.stage.warm) warmGo();   // 手上展示層的著色器也先編好（viewer.js），不然第一次拿起書會卡一兩秒；不等它，標題畫面期間分段做
   /* 12-11 效能：模型貼圖傳上顯示卡之後，瀏覽器裡解開的那一份（每張 2048 的圖 16 MB，全部一 GB 多）就沒有用了 → 傳完放掉。
      拿得起來的東西除外：手上展示層是另一個繪圖內容，每次拿起都要再傳一次（viewer.js）。
      放掉之後萬一顯示卡畫面遺失又救回來，這些圖沒得重傳 → 重新載入頁面（core.js 遺失時本來就會重載，這裡補救回來的那一刻） */

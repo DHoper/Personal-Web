@@ -817,6 +817,7 @@ G.buildWorld = () => {
   //   封口蓋正反兩面（外面是紙、裡面是內襯和一圈膠）；收件人、郵票、郵戳在正面（翻過來看）
   const EW = .2, ED = .125, EHW = EW / 2, EHD = ED / 2, ETH = .0019, EVD = .052, EFH = .07, EK = HI2 ? 2 : 1, ETY = EVD / ED * 320;
   const evPN = G.paperNormal ? G.paperNormal() : null, evNO = evPN ? { normalMap: evPN, normalScale: new T.Vector2(.32, .32) } : {};
+  const evHand = {};   // 12-11 協調：拿在手上時，檢視層的陰影圖把蓋子和抽出的卡片在信封面上投成一大片刀切的深灰 → 手上時外層紙也不接陰影圖，改貼一層跟著蓋子開合變淡的柔影（放在桌上照舊接房間的陰影）
   const evNoSh = [];   // 夾在裡面的幾片（內襯、卡片、封口蓋）不接陰影圖：夾層只有 2mm，陰影圖分不出來，整個開口會發灰。拿在手上時檢視層會把整件的陰影旗標打開，所以每格再關一次（見下面動畫）
   const evFlapW = t => Math.pow(1 - t, .86), evSS = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
   const evGrid = (nu, nv, fn) => { const P = [], U = [], I = []; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = fn(i, j); P.push(q[0], q[1], q[2]); U.push(q[3], q[4]); }
@@ -881,6 +882,9 @@ G.buildWorld = () => {
     const top = new T.Mesh(evGrid(exs.length, ETS.length, (i, j) => { const x = exs[i], ax = EHW - Math.abs(x), zt = -EHD + EVD * (1 - Math.abs(x) / EHW), z = zt + ETS[j] * (EHD - zt);
       return [x, .0003 + ETH * evSS(ax / .008) * evSS((EHD - z) / .008) + .0005 * Math.pow(1 - ETS[j], 4) * evSS(ax / .03), z, (x + EHW) / EW, 1 - (z + EHD) / ED * 320 / 820]; }), evOutM);
     top.receiveShadow = true; ev.add(top);
+    { const fsT = G.texFrom(canvas(128, 205, g => { const path = () => { g.beginPath(); for (let t = 0; t <= 1.001; t += .05) g.lineTo(64 - 66 * evFlapW(Math.min(1, t)), 1.5 + t * 46.5); for (let t = 1; t >= -.001; t -= .05) g.lineTo(64 + 66 * evFlapW(Math.max(0, t)), 1.5 + t * 46.5); g.closePath(); };
+        g.fillStyle = 'rgba(30,22,12,.15)'; path(); g.fill(); g.lineJoin = 'round'; [[11, .035], [7, .045], [3.5, .05]].forEach(([lw, a]) => { g.strokeStyle = `rgba(30,22,12,${a})`; g.lineWidth = lw; path(); g.stroke(); }); }));
+      const fs = new T.Mesh(top.geometry, new T.MeshBasicMaterial({ map: fsT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); fs.renderOrder = 1; fs.visible = false; ev.add(fs); evHand.top = top; evHand.fs = fs; }
     const bot = evVmap(plane(EW, ED, evOutM, ev, 0, 0, 0), 1 - 640 / 820, 1 - 320 / 820); bot.rotation.set(Math.PI / 2, 0, Math.PI); bot.castShadow = true;
     const lin = evVmap(plane(EW - .0006, ED - .0006, evInM, ev, 0, .00028, 0), 1 - 320 / 500, 1); lin.rotation.x = -Math.PI / 2; evNoSh.push(lin);
     // 開口紙邊落在內襯和卡片上的影子：改貼兩條貼著 V 邊的漸層影子
@@ -901,7 +905,7 @@ G.buildWorld = () => {
       for (let i = 0; i <= 18; i++) { const a = a0 + i / 18 * Math.PI, r = rr(a); if (i) sh.lineTo(Math.cos(a) * r, Math.sin(a) * r); else sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
       (s ? crack.slice().reverse() : crack).forEach(([k, o]) => sh.lineTo(k * R0 * .98, o * R0)); sh.closePath();
       const hf = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: .0012, bevelEnabled: true, bevelThickness: .0007, bevelSize: .0008, bevelOffset: -.0008, bevelSegments: 3, curveSegments: 4 }), waxM);
-      hf.rotation.x = -Math.PI / 2; hf.rotation.z = s ? -.1 : .07; hf.position.set(s ? -.0005 : .0007, .0006, s ? .0008 : -.0006); hf.castShadow = true; seal.add(hf); }); }
+      hf.rotation.x = -Math.PI / 2; hf.rotation.z = s ? -.1 : .07; hf.position.set(s ? -.0005 : .0007, .0006, s ? .0008 : -.0006); hf.castShadow = true; seal.add(hf); evNoSh.push(hf); }); }   // 封蠟也不接陰影圖（卡片抽出來懸在上面時會整塊發黑）
   const card = group(ev, 0, .0011, 0);
   // 12-11：明信片背面原本是一張卡通水彩圖（自帶深色毛邊、粗灰條）→ 跟牆上那張同一種舊明信片印刷格式；字是文案，沒填就空著
   const pcBack = G.texFrom(canvas(720 * EK, 462 * EK, g => { const w = 720, h = 462, BT = G.bookText, INKC = 'rgba(62,50,38,.88)', lat = tr => ({ w: 400, f: FONT.serif, tr }); g.scale(EK, EK);
@@ -931,6 +935,7 @@ G.buildWorld = () => {
     onInspect() { AU.play('paper', P(ev)); }, onPut() { W.env.target = EV_REST; W.env.ftarget = 0; },
     alt: { label: '抽出明信片', key: 'F', run() { const e = W.env, out = e.ftarget; e.target = out ? EV_REST : 1; e.ftarget = out ? 0 : 1; if (out) { if (G.readHide) G.readHide(); } else if (G.readShow) G.readShow(evDef); AU.play('paper', P(ev)); } } }).userData.def;
   W.anim.push(dt => { const e = W.env; for (let i = 0; i < evNoSh.length; i++) evNoSh[i].receiveShadow = false;
+    { const held = ev.parent !== S, fk = held ? Math.max(0, 1 - Math.min(1, e.open * 2.2) * 1.4) : 0; if (held) evHand.top.receiveShadow = false; evHand.fs.visible = fk > .01; evHand.fs.material.opacity = fk; }
     // 12-11：原本一邊抽一邊翻，卡片會穿過信封（靠裁切平面遮）→ 照手的順序：蓋子先翻平、卡片整張抽出來、才抬起來頭尾翻面停在信封上方；收回去時反過來
     const ot = e.target < e.open && e.flip > .05 ? e.open : e.target, ft = e.ftarget && e.open < .955 ? 0 : e.ftarget;
     e.open += (ot - e.open) * Math.min(1, dt * 5); e.flip += (ft - e.flip) * Math.min(1, dt * 5.5);
