@@ -236,15 +236,15 @@ const AU = (() => {
     rStation = S.radio = -1; hissG.gain.setTargetAtTime(0, t, .03); rBus.gain.setTargetAtTime(0, t, .04); setTimeout(() => { if (rStation < 0 && rBus.gain.value < .05) rEl.pause(); }, 260); lyric(null, -1); };
   phono.progress = () => rEl && rStation >= 0 && rEl.duration > 0 ? Math.min(1, rEl.currentTime / rEl.duration) : 0;
   /* ---------- 收音機：廣播（12-11 晚 使用者：「收音機可能要改成廣播」） ----------
-     節目在 casts.js 的 CASTS（錄好的播報＋逐句字幕）。radio(clip)：開台放這一段；radio({})：只有沙沙聲；radio(null)：關掉。聲音比留聲機更窄、更悶，底下一直有雜訊 */
+     節目在 casts.js 的 CASTS（錄好的播報＋逐句字幕）。radio(clip)：開台放這一段；radio({})：只有沙沙聲；radio(null)：關掉。12-11 使用者：「1950」→ 五〇年代真空管收音機：溫厚、清楚，底下只有很輕的底噪（音質做在錄音檔裡） */
   let bEl = null, bBus = null, bHiss = null, bPan = null, bClip = null;
   function radio(clip) {
     if (!ctx) return; const t = now();
     if (!bBus) {
       bBus = ctx.createGain(); bBus.gain.value = 0;
-      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300;
-      const md = ctx.createBiquadFilter(); md.type = 'peaking'; md.frequency.value = 1500; md.Q.value = .8; md.gain.value = 5;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3300;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110;
+      const md = ctx.createBiquadFilter(); md.type = 'peaking'; md.frequency.value = 1400; md.Q.value = .6; md.gain.value = 2;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4800;
       bPan = ctx.createPanner(); bPan.panningModel = 'HRTF'; bPan.refDistance = 1.1; bPan.rolloffFactor = .8; setPos(bPan, radio.pos || [.4, 1.1, -1.9]);
       bBus.connect(hp); hp.connect(md); md.connect(lp); lp.connect(bPan); bPan.connect(musicBus);
       const hs = ctx.createBufferSource(); hs.buffer = nbuf; hs.loop = true; const hf = ctx.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 2200; hf.Q.value = .4;
@@ -255,7 +255,7 @@ const AU = (() => {
     const n = noise(bPan, t, .7, 2400, .5, 'bandpass', .22, .01); n.fl.frequency.linearRampToValueAtTime(700, t + .6);   // 轉台雜訊
     tone(bPan, t, 1900, .6, 'sine', .03, .05, 420);
     bClip = clip; lyric(null, -1); bBus.gain.cancelScheduledValues(t); bBus.gain.setValueAtTime(0, t);
-    bHiss.gain.setTargetAtTime(!clip ? 0 : clip.src ? .028 : .07, t + (clip ? .2 : 0), .1);
+    bHiss.gain.setTargetAtTime(!clip ? 0 : clip.src ? .008 : .07, t + (clip ? .2 : 0), .1);
     if (!clip || !clip.src) { bEl.pause(); return; }
     bEl.src = clip.src; const p = bEl.play(); if (p) p.catch(() => { }); bBus.gain.setTargetAtTime(1, t + .25, .12);
   }
