@@ -45,5 +45,8 @@
   "fireplace": "models/fireplace.glb",
   "amphora": "models/amphora.glb",
   "ionic_capital": "models/ionic_capital.glb",
-  "candlesticks": "models/candlesticks.glb"
+  "candlesticks": "models/candlesticks.glb",
+  "key_rack": "models/key_rack.glb",
+  "letter_rack": "models/letter_rack.glb",
+  "drawer_key": "models/drawer_key.glb"
 }
