@@ -18,7 +18,8 @@ OWNER.tel = () => OWNER.phone();
 OWNER.hasPhone = () => /^[^@\s]+@[^@\s]+\.[a-z]+$/i.test(OWNER.phone());
 
 // 貘的名字。可能會改，所以只寫在這一處：待辦清單、月曆、貘窩的名牌、旁白都從這裡讀（12-10 使用者：「這名稱可能會改，坐墊可能需要補個名牌」）
-const TAPIR_NAME = '阿道';
+// 12-11 使用者：「改名不要叫阿道，取個英文名字，跟黑白或道家概念相關的希臘神」→ Nyx（尼克斯）：黑夜女神，黑夜生下白晝（陰生陽，一半黑一半白）；也是睡神和夢的母親（貘吃夢）
+const TAPIR_NAME = 'Nyx';
 
 const CONTENT = {
   tapirName: TAPIR_NAME,
@@ -59,7 +60,7 @@ const CONTENT = {
     { t: '回信' },
     { t: '換打字機色帶', x: 1 },
     { t: '查去雅典的機票' },
-    { t: `替${TAPIR_NAME}的坐墊做名牌`, x: 1 },
+    { t: `替 ${TAPIR_NAME} 的坐墊做名牌`, x: 1 },
   ],
 
   // 信封裡的明信片：別人寄給 Koros 的（12-10 使用者：「Koros 才是收信者才對」）。信封拆開過，收件人寫 Koros。
@@ -210,7 +211,7 @@ const CONTENT = {
   // 壓花標本的標籤：地點，不寫日期（可空）
   herbarium: '',
   // 月曆：某一天旁邊鉛筆寫的事（不要寫生日）。12-10：每月圈同一號、跟相框背面日子對上的設計拿掉了，只留 note。月曆的旁白寫「記的是跟一隻貘的約」
-  calendar: { note: `帶${TAPIR_NAME}出門散步` },
+  calendar: { note: `帶 ${TAPIR_NAME} 出門散步` },
 
   // 12-10：「門外連結」（CONTENT.links）拿掉了。使用者看不懂它是什麼，名片上有 GitHub、筆電裡有個人網站，夠了
 

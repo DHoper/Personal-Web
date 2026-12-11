@@ -1102,16 +1102,17 @@ G.buildWorld = () => {
     if (W.stamp.t >= 0 || sCard.parent !== S) return;   // 卡片拿在手上時不蓋
     if (W.decals.length >= 9) { W.decals.forEach(d => sCard.remove(d)); W.decals = []; AU.play('paper', P(sCard)); }   // 換一張新的
     const i = W.decals.length, slot = new T.Vector3(((i % 3) - 1) * .038 + rnd(-.003, .003), 0, (((i / 3) | 0) - 1) * .025 + rnd(-.002, .002));
-    const wp = sCard.localToWorld(slot.clone()); W.stamp.t = 0; W.stamp.at = [wp.x, wp.z]; W.stamp.slot = slot; } });
+    const wp = sCard.localToWorld(slot.clone()); W.stamp.t = 0; W.stamp.home = stp.position.clone(); W.stamp.at = [wp.x, wp.z]; W.stamp.slot = slot; } });
   W.anim.push(dt => {
+    /* 12-11 晚 使用者：「蓋章後穿模」→ 起點、終點原本寫死在舊位置 (.6,-1.24)，桌面重擺之後那裡是筆記本，印章就插進去了；而且落下時會壓進卡片裡、半路瞬間跳高 3 公分。
+       改成從它現在擺的地方拿起來、放回同一個地方：垂直拿高 11 公分（越得過筆記本、杯子）→ 平移 → 壓到卡面剛好碰到 → 停一下 → 拿高 → 回原位 */
     const s = W.stamp; if (s.t < 0) return; s.t += dt;
-    const k = s.t; const home = [.6, -1.24], tgt = s.at;
-    const go = Math.min(1, k / .35), back = Math.max(0, Math.min(1, (k - .7) / .35));
-    const x = home[0] + (tgt[0] - home[0]) * (go - back), z = home[1] + (tgt[1] - home[1]) * (go - back);
-    const y = TOPY + Math.sin(Math.min(1, k / .35) * Math.PI) * .08 * (1 - back) + (k > .35 && k < .7 ? Math.max(0, .03 - (k - .35) * .3) : 0) + Math.sin(back * Math.PI) * .06;
+    const k = s.t, c = (a, b) => Math.max(0, Math.min(1, (k - a) / (b - a))), E = u => u * u * (3 - 2 * u), UP = .11;
+    const go = E(c(.1, .52)) - E(c(.96, 1.4)), h = s.home, x = h.x + (s.at[0] - h.x) * go, z = h.z + (s.at[1] - h.z) * go;
+    const y = h.y + UP * E(c(0, .22)) - (UP - SCH) * c(.5, .62) ** 2 + (UP - SCH) * E(c(.76, .98)) - UP * E(c(1.3, 1.54));
     stp.position.set(x, y, z);
-    if (k > .45 && !s.done) { s.done = 1; AU.play('stamp', [x, TOPY, z]); const d = plane(.034, .024, decalM, sCard, s.slot.x, SCH + .0006 + W.decals.length * .00005, s.slot.z); d.rotation.x = -Math.PI / 2; d.rotation.z = rnd(-.25, .25); W.decals.push(d); G.say(W.decals.length >= 9 ? 'stampFull' : 'stamp', { once: W.decals.length < 9 }); }
-    if (k > 1.1) { s.t = -1; s.done = 0; stp.position.set(home[0], TOPY, home[1]); }
+    if (k > .62 && !s.done) { s.done = 1; AU.play('stamp', [x, TOPY, z]); const d = plane(.034, .024, decalM, sCard, s.slot.x, SCH + .0006 + W.decals.length * .00005, s.slot.z); d.rotation.x = -Math.PI / 2; d.rotation.z = rnd(-.25, .25); W.decals.push(d); G.say(W.decals.length >= 9 ? 'stampFull' : 'stamp', { once: W.decals.length < 9 }); }
+    if (k > 1.54) { s.t = -1; s.done = 0; stp.position.copy(h); }
   });
 
   // ---- 收音機（窗台；12-09 晚 使用者：收音機不要搬，放回窗台 → 捲簾拿掉，遮光改成絲絨簾本身可以拉上） ----
@@ -1146,23 +1147,41 @@ G.buildWorld = () => {
   // 12-11 v4 使用者：「不要擋手擋腳…包括馬來貘位置」→ 壁爐搬到左牆中段，窩放進胸牆靠門那側的壁龕（貼左牆、緊鄰爐床、在扶手椅左手邊），不在任何走道上；
   // 窩外緣 x -2.88～-2.10、z .80～1.84；貘頭朝爐火（往 -z、稍微偏向房間）
   const TPX = -2.49, TPZ = 1.32;
-  const bed = G.node(group(S, TPX, 0, TPZ, -Math.PI / 4), 'petbed');   // 貘的窩（模型另外一件）
+  const bed = G.node(group(S, TPX, 0, TPZ, -Math.PI / 4), 'petbed', () => W.bedTag && W.bedTag());   // 貘的窩（模型另外一件）
   const tp = G.node(group(S, TPX, .078, TPZ, 1.72), 'tapir');   // 12-09 晚 使用者：「跟畸形怪物一樣」→ 這裡不准再縮放（之前 1.72／1.72／1.95 非等比，臉壓扁、頭腳陷進窩邊）；大小、胖瘦一律在模型裡定（koros-3d/blender/assets/tapir.py 的 LEN），窩是配牠身長的橢圓（petbed.py） // 書桌左邊的角落（原本在書架前會擋路）
   const cushM = M(0xc96f52, { roughness: 1 });
   G.col(TPX - .39, TPZ - .52, TPX + .39, TPZ + .52);   // 窩外緣（窩 1.02×.76 橢圓轉正後外框 .76×1.02；右緣 -.93 剛好貼著扶手椅的框）
   // 12-10 使用者：「坐墊可能需要補個名牌」→ 窩邊朝房間那面縫一塊小布標，繡貘的名字（CONTENT.tapirName；沒填就是一塊空白布標）。
-  // 位置是射線量到的窩外壁：離地 10.5 公分那圈在 (-1.093, -1.101)，法線約 (.77, 0, .63)；布標跟著外壁彎一點
+  // 12-11 晚 使用者：「馬來貘名牌呢？」→ 窩搬到壁龕後，布標還照舊窩的位置貼，浮在窩外 12 公分、埋進扶手椅裡看不到；而且貼在外壁下緣，站著本來就看不清。
+  // 改成模型載入後用射線量窩的表面，縫在人走得到的那一側（朝爐火前面）的窩邊上緣，布面跟著窩邊起伏，站著低頭就讀得到
   {
     const nm = filled(C.tapirName) ? String(C.tapirName) : '';
     const tagC = canvas(320, 128, (g, w, h) => { g.fillStyle = '#efe6d2'; g.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += 3) { g.fillStyle = 'rgba(120,100,70,.07)'; g.fillRect(0, y, w, 1); } for (let x = 0; x < w; x += 3) { g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x, 0, 1, h); }   // 棉布織紋
       g.strokeStyle = '#8a3a2e'; g.lineWidth = 3; g.setLineDash([9, 6]); g.strokeRect(10, 10, w - 20, h - 20); g.setLineDash([]);   // 車縫線
       if (nm) { g.fillStyle = '#2a3550'; g.font = `700 ${nm.length > 3 ? 54 : 80}px ${FONT.hand}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(nm.slice(0, 6), w / 2, h / 2 + 3); } });
-    const tg = new T.PlaneGeometry(.11, .044, 8, 1), tpos = tg.attributes.position;
-    for (let i = 0; i < tpos.count; i++) { const x = tpos.getX(i); tpos.setZ(i, -x * x / (2 * .42)); }   // 外壁曲率半徑約 42 公分
-    tg.computeVertexNormals();
-    const tag = new T.Mesh(tg, M(0xffffff, { map: G.texFrom(tagC), roughness: 1 })); tag.position.set(.357 + .77 * .003, .105, -(.359 + .63 * .003)); tag.rotation.y = Math.atan2(.77, -.63);   // 12-11 v4：窩靠牆 → 布標換到窩的另一側，轉完朝房間（+x）
-     tag.receiveShadow = true; tag.userData.keep = true; bed.add(tag);   // 12-11 v3：掛在窩底下跟著窩轉（轉 -45° 後朝門那面）；keep：換成模型時不被藏起來
+    const tagM = M(0xffffff, { map: G.texFrom(tagC), roughness: 1, side: T.DoubleSide });
+    W.bedTag = () => {
+      if (W.bedTagMesh) return; bed.updateWorldMatrix(true, true);
+      const ms = [], V = (x, y, z) => new T.Vector3(x, y, z), rc = new T.Raycaster(); bed.children.forEach(c => { if (c.visible && !c.userData.swappedOut) c.traverse(o => { if (o.isMesh) ms.push(o); }); });
+      const out = V(.82, 0, -.57).normalize(), re = 1 / Math.hypot(out.x / .39, out.z / .52), on = V(out.x / .1521, 0, out.z / .2704).normalize(), from = V(on.x * .62, .78, on.z * .62).normalize(), aim = V(TPX, .12, TPZ).addScaledVector(out, re * .84);   // out＝窩邊的哪一側（世界座標），re＝那一側窩外緣有多遠，on＝窩邊在那裡朝外的方向（名牌順著滾邊擺正）
+      const cast = (p, d) => { rc.set(p.clone().addScaledVector(d, .4), d.clone().negate()); const q = rc.intersectObjects(ms, false)[0]; return q ? q.point : null; };
+      const u0 = V(0, 1, 0).addScaledVector(from, -from.y).normalize(), r0 = u0.clone().cross(from), at = (x, y) => cast(aim.clone().addScaledVector(r0, x).addScaledVector(u0, y), from);
+      const cp = at(0, 0), pl = at(-.06, 0), pr = at(.06, 0), pb = at(0, -.025), pt = at(0, .025); if (!cp || !pl || !pr || !pb || !pt) return;
+      const R = pr.sub(pl).normalize(), U = pt.sub(pb).normalize(), N = R.clone().cross(U).normalize(); U.copy(N).cross(R).normalize();
+      const TW = .15, TH = .06, NX = 20, NY = 8, H = [];
+      for (let k = 0; k < (NX + 1) * (NY + 1); k++) H.push(-1);
+      const mF = new T.Matrix4().makeBasis(R, U, N).setPosition(cp).invert(), mm = new T.Matrix4(), v3 = V(0, 0, 0);   // 窩的每個頂點換到名牌的座標裡，記下名牌每一格底下最高多高（滾邊只有 3 公釐粗，用射線抽樣會漏掉、從布裡穿出來）
+      ms.forEach(m => { const a = m.geometry.attributes.position; mm.multiplyMatrices(mF, m.matrixWorld);
+        for (let k = 0; k < a.count; k++) { v3.fromBufferAttribute(a, k).applyMatrix4(mm); const gx = (v3.x / TW + .5) * NX, gy = (.5 - v3.y / TH) * NY; if (gx < -1 || gy < -1 || gx > NX + 1 || gy > NY + 1 || Math.abs(v3.z) > .02) continue;
+          for (let y = Math.floor(gy); y <= Math.floor(gy) + 1; y++) for (let x = Math.floor(gx); x <= Math.floor(gx) + 1; x++) if (x >= 0 && y >= 0 && x <= NX && y <= NY) { const q = y * (NX + 1) + x; if (v3.z > H[q]) H[q] = v3.z; } } });
+      for (let t = 0; t < 30 && H.includes(-1); t++) { const h0 = H.slice(); h0.forEach((v, k) => { if (v !== -1) return; const i = k % (NX + 1), j = (k / (NX + 1)) | 0; let a = 0, n = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const q = (j + y) * (NX + 1) + i + x; if (i + x >= 0 && i + x <= NX && j + y >= 0 && j + y <= NY && h0[q] !== -1) { a += h0[q]; n++; } } if (n) H[k] = a / n; }); }   // 沒有頂點的格子跟鄰格補平
+      const id = (i, j) => Math.max(0, Math.min(NY, j)) * (NX + 1) + Math.max(0, Math.min(NX, i)), blur = a => a.map((v, k) => { const i = k % (NX + 1), j = (k / (NX + 1)) | 0; let t = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) t += a[id(i + x, j + y)]; return t / 9; });
+      let z = blur(blur(blur(H))); z = blur(z.map((v, k) => Math.max(v, H[k]))).map((v, k) => Math.max(v, H[k]) + .0015);   // 跟著窩邊的大起伏走，小皺摺繃過去，不會穿進布裡
+      const tg = new T.PlaneGeometry(TW, TH, NX, NY), tp2 = tg.attributes.position; for (let k = 0; k < tp2.count; k++) tp2.setZ(k, z[k]); tg.computeVertexNormals();
+      const tag = W.bedTagMesh = new T.Mesh(tg, tagM), m4 = new T.Matrix4().makeBasis(R, U, N).setPosition(cp); m4.premultiply(new T.Matrix4().copy(bed.matrixWorld).invert()); m4.decompose(tag.position, tag.quaternion, tag.scale);
+      tag.receiveShadow = true; tag.userData.keep = true; bed.add(tag);
+    };
   }
   const tBlack = M(0x29282a, { roughness: .9 }), tWhite = M(0xf1ede4, { roughness: .9 });
   const body = group(tp, 0, .03, 0);
