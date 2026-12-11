@@ -101,16 +101,20 @@
   const RAD = .22;
   // 座位改成資料（2.5）：P.sit 存座位名稱；起身回到 rise、把那張椅子的碰撞框放回去
   const SEATS = {
-    desk: { pos: [0, -.92], eye: 1.13, yaw: 0, turn: 1.3, down: 1.05, up: .9, rise: [0, -.42], col: () => G.chairCol, say: 'sit', before() { W.chair.position.z = -.82; } },
+    desk: { pos: [0, -.92], eye: 1.13, yaw: 0, turn: 1.3, down: 1.05, up: .9, rise: [0, -.31], col: () => G.chairCol, say: 'sit', before() { W.chair.position.z = -.82; } },
     armchair: { pos: [-1.45, 1.35], eye: 1.05, yaw: .42, pitch: -.1, turn: 1.3, down: .7, up: .9, rise: [-1.45, .80],   // 12-11 配置 v4：扶手椅在胸牆靠門那側、朝窗（ry π）；坐下視線往左轉 20°，壁爐在畫面左邊、書桌和窗在右邊；起身站到椅子正前方
       col: () => W.armCol, say: 'sitArm', reach: .95 },   // 12-11 v3：貘窩搬到扶手椅右手邊 → 起身站到扶手椅和爐床之間   // 12-10 深夜 配置 v2：椅子回原本朝向、在 (-1.35,.50)；坐下看向窗和書桌，壁爐在左前方
   };
-  let sitAt = 0;
+  /* 起身照一般第一人稱遊戲的做法（12-11 晚 使用者：「其他遊戲通常怎設計起身的」）：
+     ・按移動鍵就站起來走（W A S D，畫面下方一直寫著）；坐下用的那顆 E、離開用的右鍵、空白鍵也都能起身。E 只在準星沒對著東西時才算起身，剛看過東西半秒內不算（免得對偏了突然站起來）
+     ・手機、只用滑鼠：畫面下方一直有一顆「起身」；點地板直接站起來走過去
+     ・坐下、起身鏡頭都花半秒平順移過去，不瞬移 */
+  let sitAt = 0, hovAt = 0; const EASE = k => k * k * (3 - 2 * k);
   G.toggleSit = seat => {
-    if (P.sit) { const s = SEATS[P.sit]; P.sit = false; P.x = s.rise[0]; P.z = s.rise[1]; P.hT = 1.6; const c = s.col(); if (c && !G.cols.includes(c)) G.cols.push(c); AU.play('step', null, 1); _pk = -1e9; return; }
+    if (P.sit) { const s = SEATS[P.sit]; P.sit = false; document.body.classList.remove('sit'); P.turn = null; P.rise = { t: 0, x0: P.x, z0: P.z, x1: s.rise[0], z1: s.rise[1], lx: P.x, lz: P.z }; P.vx = P.vz = 0; P.hT = 1.6; const c = s.col(); if (c && !G.cols.includes(c)) G.cols.push(c); AU.play('step', null, 1); _pk = -1e9; return; }
     const s = SEATS[seat || 'desk']; if (!s) return;
-    P.sit = seat || 'desk'; P.hT = s.eye; const c = s.col(), i = c ? G.cols.indexOf(c) : -1; if (i >= 0) G.cols.splice(i, 1);
-    if (s.before) s.before(); AU.play('step', null, 1); P.yaw = s.yaw; P.pitch = s.pitch || 0; sitAt = performance.now(); _pk = -1e9; G.say(s.say, { once: 1 });
+    P.sit = seat || 'desk'; document.body.classList.add('sit'); P.hT = s.eye; const c = s.col(), i = c ? G.cols.indexOf(c) : -1; if (i >= 0) G.cols.splice(i, 1);
+    if (s.before) s.before(); AU.play('step', null, 1); P.rise = null; P.target = null; P.turn = { t: 0, y0: s.yaw + Math.atan2(Math.sin(P.yaw - s.yaw), Math.cos(P.yaw - s.yaw)), p0: P.pitch, y1: s.yaw, p1: s.pitch || 0 }; sitAt = performance.now(); _pk = -1e9; G.say(s.say, { once: 1 });
   };
   function collide(nx, nz) {
     for (const [a, b, c, d] of G.cols) {
@@ -136,7 +140,7 @@
     const s = Math.sin(P.yaw), c = Math.cos(P.yaw);
     let tx = (fx * c + fz * s) * sp, tz = (-fx * s + fz * c) * sp;
     if (P.target && (fx || fz || state !== 'play')) P.target = null;
-    if (P.target) {
+    if (P.target && !P.rise) {
       const dx = P.target.x - P.x, dz = P.target.z - P.z, d = Math.hypot(dx, dz);
       // 12-10 使用者：「人物前進時被卡住會一直嘗試往前走」→ 原本用想走的速度判斷卡住，撞到家具時想走的速度一直很大、永遠判不到。
       // 改看離目標的距離有沒有真的變近：0.3 秒內沒近 2 公分就停下（點的地方在家具後面時，走到家具邊就停）
@@ -146,8 +150,11 @@
     }
     const acc = (fx || fz) ? 9 : 11;
     P.vx += (tx - P.vx) * Math.min(1, dt * acc); P.vz += (tz - P.vz) * Math.min(1, dt * acc);
-    if (P.sit) { const st = SEATS[P.sit]; P.x += (st.pos[0] - P.x) * Math.min(1, dt * 6); P.z += (st.pos[1] - P.z) * Math.min(1, dt * 6); P.vx = P.vz = 0; }
-    else { const [nx, nz] = collide(P.x + P.vx * dt, P.z + P.vz * dt); if (dt > 1e-4) { P.vx = (nx - P.x) / dt; P.vz = (nz - P.z) / dt; } P.x = nx; P.z = nz; }   // 速度改成實際走出去的：頂著牆不會一直踏步
+    if (P.turn) { const r = P.turn; r.t = Math.min(1, r.t + dt / .5); const k = EASE(r.t); P.yaw = r.y0 + (r.y1 - r.y0) * k; P.pitch = r.p0 + (r.p1 - r.p0) * k; if (r.t >= 1) P.turn = null; }
+    if (P.rise && (Math.abs(P.x - P.rise.lx) > 1e-6 || Math.abs(P.z - P.rise.lz) > 1e-6)) P.rise = null;   // 途中被送到別的地方（選單「走到」）→ 不再移回來
+    if (P.rise) { const r = P.rise; r.t = Math.min(1, r.t + dt / .45); const k = EASE(r.t); P.x = r.lx = r.x0 + (r.x1 - r.x0) * k; P.z = r.lz = r.z0 + (r.z1 - r.z0) * k; P.vx = P.vz = 0; if (r.t >= 1) P.rise = null; }
+    else if (P.sit) { const st = SEATS[P.sit]; P.x += (st.pos[0] - P.x) * Math.min(1, dt * 6); P.z += (st.pos[1] - P.z) * Math.min(1, dt * 6); P.vx = P.vz = 0; }
+    else { const [nx, nz] = collide(P.x + P.vx * dt, P.z + P.vz * dt); if (dt > 1e-4) { const lim = (r, w) => r * w > 0 ? Math.sign(w) * Math.min(Math.abs(r), Math.abs(w)) : 0; P.vx = lim((nx - P.x) / dt, P.vx); P.vz = lim((nz - P.z) / dt, P.vz); }   /* 12-11 晚：被家具擠出來的那一下不算走路速度（原本起身時會被椅子彈飛一公尺多） */ P.x = nx; P.z = nz; }   // 速度改成實際走出去的：頂著牆不會一直踏步
     P.h += (P.hT - P.h) * Math.min(1, dt * 8);
     const v = Math.hypot(P.vx, P.vz);
     if (v > .15) { const prev = Math.floor(P.bob / Math.PI); P.bob += v * dt * 6.2; if (Math.floor(P.bob / Math.PI) !== prev) AU.play('step', null, run); }
@@ -218,7 +225,7 @@
   function onUp(e) {
     const d = drag; drag = null;
     if (insp && performance.now() - (insp.lastMove || 0) > 90) insp.vx = insp.vy = 0;
-    if (e.button === 2) { if (state === 'inspect') putBack(true); else if (state === 'focus' || state === 'card') leave(true); return; }
+    if (e.button === 2) { if (state === 'play' && P.sit) G.toggleSit(); else if (state === 'inspect') putBack(true); else if (state === 'focus' || state === 'card') leave(true); return; }
     if (e.target !== cv) return;
     if (state === 'play' && MOUSE && (!d || d.moved < 6)) tapAt(e.clientX, e.clientY, true);   // 只用滑鼠：點東西互動、點地板走過去
     else if (state === 'play' && (locked || noLock) && (!d || d.moved < 6)) interact();
@@ -237,7 +244,7 @@
   /* ---------- 觸控：點地板走過去、拖曳看、直接點東西、雙指縮放 ---------- */
   let tch = null;
   // 拿在手上或近看時，鏡頭旁多一盞柔光，晚上也看得清楚
-  const handLight = new T.PointLight(0xfff1dc, 0, 2.2, 1.5); handLight.position.set(.15, .25, .1); cam.add(handLight);
+  const handLight = new T.PointLight(0xfff1dc, 0, 2.2, 1.5); handLight.position.set(.15, .25, .1); cam.add(handLight); let handAt = 0;
   const walkRing = new T.Mesh(new T.RingGeometry(.11, .14, 32), new T.MeshBasicMaterial({ color: 0xfbf3e4, transparent: true, opacity: 0, depthWrite: false }));
   walkRing.rotation.x = -Math.PI / 2; walkRing.position.y = .015; S.add(walkRing);
   const floorPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -342,6 +349,7 @@
   }, { passive: false });
   addEventListener('touchcancel', () => { if (tch) { clearTimeout(tch.lp); tch = null; drag = null; } });   // 來電、系統手勢打斷：這一下不算
   $('mExit').addEventListener('click', () => { AU.play('ui'); if (state === 'inspect') putBack(false); else leave(false); });
+  $('stand').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (state === 'play' && P.sit) { AU.play('ui'); G.tapReset(); G.toggleSit(); } });
   $('mMenu').addEventListener('click', () => { AU.play('ui'); setState('pause'); });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   // 滾輪：拿在手上時調遠近；走動時拉近視角（望遠）；近看時靠近／退後
@@ -351,7 +359,7 @@
     keys.add(e.code);
     if (e.code === 'KeyH' && state === 'play') { helpOn = !helpOn; return; }
     if (state === 'play') {
-      if (e.code === 'KeyE') { if (MOUSE && !hover) return; interact(); }
+      if (e.code === 'KeyE') { if (P.sit && !hover) { if (!e.repeat && performance.now() - Math.max(sitAt, hovAt) > 500) G.toggleSit(); return; } if (MOUSE && !hover) return; interact(); }
       if (e.code === 'KeyV' && hover && !e.repeat) second(hover);   // V＝拿起（拿得起來的才有）
       if (e.code === 'Space' && P.sit) G.toggleSit();
       if (e.code === 'Tab') { e.preventDefault(); }
@@ -901,7 +909,7 @@
     hintDone.add(k); hintFade.set(k, performance.now() + 650);
     if (playCells().every(c => hintDone.has(c[0]))) setTimeout(() => { helpUsed = true; }, 650);
   }
-  const hintFor = s => s === 'play' && P.sit ? (TOUCH || MOUSE ? '<span><kbd>點地板</kbd>起身</span>' : '<span><kbd>空白鍵</kbd>起身</span>') : s === 'play' ? playHint() : s === 'inspect' && insp ? inspHint(insp.def) : s === 'focus' && foc && foc.name === 'look' ? (TOUCH ? '<span><kbd>雙指</kbd>遠近</span><span><kbd>✕</kbd>離開</span>' : MOUSE ? '<span><kbd>滾輪</kbd>遠近</span><span><kbd>右鍵</kbd>離開</span>' : '<span><kbd>滾輪</kbd>遠近</span><span><kbd>E</kbd>離開</span>') : ((MOUSE && HINTS_M[s]) || (TOUCH ? HINTS_T : HINTS)[s] || '');
+  const hintFor = s => s === 'play' && P.sit ? (TOUCH || MOUSE ? '' : '<span><kbd>W A S D</kbd>起身</span>') : s === 'play' ? playHint() : s === 'inspect' && insp ? inspHint(insp.def) : s === 'focus' && foc && foc.name === 'look' ? (TOUCH ? '<span><kbd>雙指</kbd>遠近</span><span><kbd>✕</kbd>離開</span>' : MOUSE ? '<span><kbd>滾輪</kbd>遠近</span><span><kbd>右鍵</kbd>離開</span>' : '<span><kbd>滾輪</kbd>遠近</span><span><kbd>E</kbd>離開</span>') : ((MOUSE && HINTS_M[s]) || (TOUCH ? HINTS_T : HINTS)[s] || '');
   function helpSeen() { }   // 舊的「第一次互動就整排收起」拿掉了，呼叫的地方留著不動
   $('help') && $('help').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); helpOn = !helpOn; });
   $('help') && $('help').addEventListener('mousedown', e => e.stopPropagation());
@@ -945,7 +953,7 @@
   $('quick').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; AU.play('ui'); const q = QUICK[+b.dataset.i][1];
     if (P.sit) G.toggleSit(); P.target = null;
-    if (q.sit) { const s = SEATS[q.sit]; P.x = s.pos[0]; P.z = s.pos[1]; G.toggleSit(q.sit); P.h = s.eye; }
+    if (q.sit) { const s = SEATS[q.sit]; P.x = s.pos[0]; P.z = s.pos[1]; G.toggleSit(q.sit); P.h = s.eye; P.turn = null; P.yaw = s.yaw; P.pitch = s.pitch || 0; }
     else { [P.x, P.z, P.yaw, P.pitch] = q.at; }
     updateCamera(1);
     if (noLock) setState('play'); else lock();
@@ -1131,15 +1139,17 @@
     }
     else if (!(state === 'play' && MOUSE)) canvasHot = false;
     curFrame();
-    { const want = state === 'focus' ? .35 + nightK * .75 : 0; handLight.intensity += (want - handLight.intensity) * Math.min(1, dt * 5); }
+    { const cd = W.candle && W.candle.share, foc = state === 'focus', at = cd && !foc ? 1 : 0;   // 手機：走近看以外的時候，這盞燈借去當燭光（world.js 蠟燭）
+      if (at !== handAt && handLight.intensity < .02) { handAt = at; if (at) { S.add(handLight); handLight.position.copy(cd.pos); handLight.color.set(0xffa850); handLight.distance = 2.4; handLight.decay = 2; } else { cam.add(handLight); handLight.position.set(.15, .25, .1); handLight.color.set(0xfff1dc); handLight.distance = 2.2; handLight.decay = 1.5; } }
+      const want = at !== handAt ? 0 : at ? cd.k : foc ? .35 + nightK * .75 : 0; handLight.intensity += (want - handLight.intensity) * Math.min(1, dt * (at && handAt ? 12 : 5)); }
     if (walkRing.material.opacity > 0) { walkRing.material.opacity = P.target ? .9 : Math.max(0, walkRing.material.opacity - dt * 2.5); walkRing.scale.setScalar(Math.min(1, walkRing.scale.x + dt * 2)); }
     walkRing.visible = walkRing.material.opacity > 0;   // 透明度 0 時不畫（原本照樣每格畫一次半透明）
     { const tNow = performance.now(), sinceState = tNow - stateAt;
-      // 走動：第一次互動前一直顯示，之後收成「?」（H 叫回來）；坐下後「空白鍵 起身」3 秒；拿在手上、看卡片：一直顯示；近看：4.5 秒
+      // 走動：第一次互動前一直顯示，之後收成「?」（H 叫回來）；坐著時「W A S D 起身」一直在；拿在手上、看卡片：一直顯示；近看：4.5 秒
       const want = hintFor(state); if (want !== hintKey) { ui.hint.innerHTML = hintKey = want; }
       // 右下的鈕是拿起那一刻畫的；會變的標籤（報紙「摺起來／攤開」）要跟著改
       if (insp && insp.def.alt && ui.act._fl !== undefined && insp.def.alt.label !== ui.act._fl) { const b = ui.act.querySelector('[data-act="f"]'); ui.act._fl = insp.def.alt.label; if (b && b.lastChild) b.lastChild.nodeValue = ui.act._fl; }
-      let showH = !!want;
+      let showH = !!want; if (hover) hovAt = tNow;
       if (state === 'play' && !P.sit && !helpUsed) {   // 做過的那一格淡出；看、拉近用鏡頭有沒有動來認
         playSec += dt; if (playSec > 30) helpUsed = true;
         if (P.vx || P.vz || P.target) hintDid('walk');
@@ -1148,7 +1158,7 @@
         if (TOUCH && ui.prompt.classList.contains('on')) hintDid('use');
       } else hintLook = null;
       if (hintFade.size) hintFade.forEach((t, k) => { if (tNow > t) hintFade.delete(k); });
-      if (state === 'play') showH = P.sit ? tNow - sitAt < 3000 : (!helpUsed || helpOn);
+      if (state === 'play') showH = P.sit ? !!want : (!helpUsed || helpOn);   // 12-11 晚 使用者：「現在起身的操作很不直覺，讓人不知道要按啥鍵」→ 原本 3 秒就消失；改成坐著的時候一直在（手機、只用滑鼠是一顆「起身」鈕 #stand）
       else if (state === 'focus') showH = sinceState < 4500 && !(foc && foc.name === 'typewriter');
       else if (state === 'pause' || state === 'title') showH = false;
       ui.hint.classList.toggle('on', showH);
@@ -1181,6 +1191,7 @@
      標題畫面每格最多花約 10 ms 傳貼圖（進房間後降到 4 ms），最多 20 秒，剩下的照舊用到才傳；出任何錯都直接跳過、不影響進入 */
   try {
     if (G.texJobs && G.texJobs.length) await Promise.race([Promise.all(G.texJobs.splice(0)), new Promise(r => setTimeout(r, 5000))]);   // 手機縮貼圖（core.js）
+    try { const t0m = performance.now(); G.mergeStat = G.mergeRoom(); G.mergeStat.ms = Math.round(performance.now() - t0m); } catch (e) { console.warn('併網格沒做成（不影響）', e); }
     try { const t0b = performance.now(); G.batchStat = G.batchBooks(W.skillBooks, S); G.batchStat.ms = Math.round(performance.now() - t0b); } catch (e) { console.warn('書架合併繪製沒做成（不影響）', e); }
     if (window.__diag) __diag('編著色器');
     S.updateMatrixWorld(); shaders.kick(); G.shaderMs = await shaders.wait(15000);

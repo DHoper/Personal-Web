@@ -243,7 +243,12 @@ G.buildWorld = () => {
   W.drawer = { open: 0, target: 0 };
   G.node(drawer, 'drawer');
   reg(drawer, { id: 'drawer', part: 1, zone: 'desk', name: '抽屜', verb: () => W.drawer.target ? '關上' : '打開', kind: 'use', use() { W.drawer.target = W.drawer.target ? 0 : 1; AU.play('slide', [0, .6, -1.2], !!W.drawer.target); if (W.drawer.target) G.say('drawer', { once: 1 }); } });
-  W.anim.push(dt => { const d = W.drawer; d.open += (d.target - d.open) * Math.min(1, dt * 4); drawer.position.z = .33 + d.open * .3; });
+  W.anim.push(dt => { const d = W.drawer; d.open += (d.target - d.open) * Math.min(1, dt * 4); drawer.position.z = .33 + d.open * .3;
+    // 12-11 晚 效能：抽屜關著時，裡面的東西（五十幾塊）不畫；一拉開就畫。剛進房間頭五秒照畫（讓貼圖先傳好，第一次拉開才不會頓）
+    const shut = d.target === 0 && d.open < .004 && (dShown += dt) > 5; if (d.open > .004) dShown = 5;
+    dHid.forEach(c => { if (!shut || c.parent !== drawer) { c.visible = true; dHid.delete(c); } });
+    if (shut) drawer.children.forEach(c => { if (c.visible && !c.userData.glb && !dShell.has(c)) { c.visible = false; dHid.add(c); } }); });
+  const dShell = new Set(drawer.children), dHid = new Set(); let dShown = 0;   // dShell＝抽屜本身（面板、箱子），不藏
   // 抽屜裡（12-10 使用者：「抽屜有穿模問題」「裡面太雜太亂沒啥意義、建模也沒建好，可以有個佔面積的東西當填充（如一大疊文件），剩下再擺些小物件」）
   // 原本十幾件雜物散一地，而且是照程式畫的抽屜尺寸擺的：換成模型後前板內側往後了 4 公分、絨布面高了 1.5 公釐，
   // 放大鏡、零錢、鑰匙穿過前板，鉛筆、收據穿過側板，薄的東西陷進底板。
@@ -992,7 +997,7 @@ G.buildWorld = () => {
   // 12-09 使用者：鉛筆要成群一組、不要一支支分開看 → 並排放成一組，整組拿起來看。筆桿上刻的字在 CONTENT.pencils；紅的削得最短
   const pset = group(S, -.13, TOPY + .0046, -1.665); pset.rotation.y = .32;   // 12-10 筆電後面、報紙前面那一條空位
   PENCILS.forEach((_, i) => { const pp = makePencil(pset, pencilM[i + 1]); pp.rotation.set(0, 0, Math.PI / 2); pp.position.set((i - 1) * .012 + [0, .018, -.011][i], 0, (i - 1) * .0094); if (i === 2) { pp.scale.y = .72; pp.position.x += .02; } });
-  reg(pset, { id: 'pencils', zone: 'desk', name: '鉛筆', verb: '拿起', kind: 'inspect', inspect: { d: .32, s: 1.3, rz: .6 }, card: () => ({ t: '鉛筆', sub: '筆桿上刻的字', body: PENCILS.map(([nm, d]) => `<p class="q">${esc(nm)}</p>` + (filled(d) ? `<p>${esc(d)}</p>` : '')).join('') }) });
+  reg(pset, { id: 'pencils', zone: 'desk', name: '鉛筆', verb: '拿起', kind: 'inspect', inspect: { d: .32, s: 1.3, face: 1 }, card: () => ({ t: '鉛筆', sub: '筆桿上刻的字', body: PENCILS.map(([nm, d]) => `<p class="q">${esc(nm)}</p>` + (filled(d) ? `<p>${esc(d)}</p>` : '')).join('') }) });
   G.recenter(pset);
 
   // ---- 馬克杯：右手邊，坐著拿得到、熱氣看得到。只摸，不喝（那是主人的咖啡） ----
@@ -1687,7 +1692,7 @@ G.buildWorld = () => {
     const cg = group(S, MX, MT, FP_Z, Math.PI / 2), CTOUCH = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
     reg(G.node(cg, 'candlesticks'), { id: 'mantel.candles', zone: 'reading', name: '黃銅燭台', verb: () => candle.on ? '吹熄' : '點燃', kind: 'use', use() { candle.on = !candle.on; AU.play(candle.on ? 'match' : 'puff', G.wp(cg)); } });
     /* 12-11 晚 使用者：「蠟燭應該要可以點燃吧且預設點燃」。每枝一片火苗（著色器畫的水滴形，繞直軸轉向鏡頭）＋一圈光暈；
-       光：電腦一枝一盞，手機兩枝合一盞（多一盞，整個房間的材質每格都要多算），低效模式沒有光、火苗不動 */
+       光：電腦一枝一盞，手機兩枝合一盞、借用鏡頭那盞手燈（game.js handLight，平常是暗的；多一盞的話整個房間每個像素都要多算），低效模式沒有光、火苗不動 */
     const candle = W.candle = { on: true, k: 1 };
     const CF = `varying vec2 vUv; uniform float uT, uK, uS;
       void main() { float y = vUv.y, sw = (sin(uT * 2.3 + uS * 9.0) * .10 + sin(uT * 7.1 + uS * 4.0) * .05) * y * y, x = (vUv.x - .5) * 2.0 - sw;
@@ -1703,9 +1708,10 @@ G.buildWorld = () => {
       const f = new T.Mesh(cfG, new T.ShaderMaterial({ uniforms: { uT: { value: i * 3.1 }, uK: { value: 1 }, uS: { value: .3 + i * .47 } }, vertexShader: FV, fragmentShader: CF, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
       const h = new T.Mesh(new T.PlaneGeometry(.26, .26), new T.MeshBasicMaterial({ map: hTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); h.position.y = .024;
       f.renderOrder = 5; h.renderOrder = 4; g.add(h, f);
-      let L = null; if (!G.LOW && (!CTOUCH || i === 0)) { L = new T.PointLight(0xffa850, 0, CTOUCH ? 2.4 : 1.9, 2); if (CTOUCH) L.position.set(.56, .03, .12); else L.position.set(0, .035, .02); g.add(L); }
+      let L = null; if (!G.LOW && !CTOUCH) { L = new T.PointLight(0xffa850, 0, 1.9, 2); L.position.set(0, .035, .02); g.add(L); }
       return { g, f, h, L, ph: i * 2.7 }; });
     const cL = new T.Vector3();
+    if (CTOUCH && !G.LOW) candle.share = { pos: (cg.updateWorldMatrix(true, false), cg.localToWorld(new T.Vector3(0, .3725, .12))), k: 0 };
     W.anim.push((dt, t) => {
       candle.k += ((candle.on ? 1 : 0) - candle.k) * Math.min(1, dt * (candle.on ? 4 : 9));
       const vis = candle.k > .02;
@@ -1713,7 +1719,8 @@ G.buildWorld = () => {
         const tt = G.LOW ? 2 : t + c.ph, fl = G.LOW ? 1 : .9 + .06 * Math.sin(tt * 3.1) + .04 * Math.sin(tt * 8.3 + Math.sin(tt * 1.3) * 2);
         c.g.worldToLocal(cL.copy(G.cam.position)); const ry = Math.atan2(cL.x, cL.z); c.f.rotation.y = c.h.rotation.y = ry;
         c.f.material.uniforms.uT.value = tt; c.f.material.uniforms.uK.value = candle.k; c.f.scale.set(1, (.92 + .08 * fl) * (.4 + .6 * candle.k), 1);
-        c.h.material.opacity = candle.k * fl; if (c.L) c.L.intensity = candle.k * fl * (CTOUCH ? .75 : .6); });
+        c.h.material.opacity = candle.k * fl; if (c.L) c.L.intensity = candle.k * fl * .6; if (candle.share) candle.share.k = candle.k * fl * .75; });
+      if (!vis && candle.share) candle.share.k = 0;
     });
   }
 

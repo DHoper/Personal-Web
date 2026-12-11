@@ -149,6 +149,11 @@ body.touch[data-state=view] #mExit{z-index:45}
 /* 12-09 晚 使用者：只用滑鼠結果還要鍵盤 → 滑鼠模式也有右上選單鈕、左上離開鈕、拿在手上的動作鈕 */
 body.mouse[data-state=inspect] #mExit,body.mouse[data-state=focus] #mExit,body.mouse[data-state=card] #mExit,body.mouse[data-state=play] #mMenu{display:grid}
 body.mouse .mI{cursor:pointer}
+/* 12-11 晚 使用者：「起身的操作很不直覺，不知道要按啥鍵」→ 坐著時畫面下方一顆「起身」（手機、只用滑鼠）；鍵盤模式是一直亮著的「W A S D 起身」 */
+#stand{display:none;position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));translate:-50% 0;z-index:9;min-height:44px;padding:0 26px;border-radius:22px;background:rgba(22,15,10,.72);border:1px solid rgba(251,243,228,.35);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);color:#fbf3e4;font:500 16px 'Noto Sans TC';letter-spacing:.06em;cursor:pointer}
+#stand:hover{border-color:rgba(251,243,228,.7)}
+body.sit.touch[data-state=play] #stand,body.sit.mouse[data-state=play] #stand{display:block}
+body.sit.touch[data-state=play] #say,body.sit.mouse[data-state=play] #say{bottom:calc(86px + env(safe-area-inset-bottom))}
 @media (max-width:700px){#say{font-size:16px;max-width:90vw}#hint{gap:14px;font-size:12.5px}#hint kbd{min-width:20px;height:20px;font-size:11px;padding:0 4px;margin-inline-end:5px}#act{right:calc(14px + env(safe-area-inset-right));left:auto;translate:none;bottom:auto;top:calc(70px + env(safe-area-inset-top));flex-direction:column;align-items:flex-end;gap:12px}#title .sub{font-size:15px;line-height:1.7}body.touch .keys.tk{display:grid;grid-template-columns:auto auto;gap:14px 28px;justify-content:center;margin-top:24px}body.touch .keys.tk span{justify-content:flex-start}}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(20,12,6,.38));z-index:2}
 #resume{place-items:end center;padding-bottom:16vh;pointer-events:none;z-index:6}
@@ -162,6 +167,7 @@ body.mouse .mI{cursor:pointer}
 <div id="lowNote" role="status"><span>這台裝置的記憶體較少，已切換為低效模式，畫面細節將簡化。建議使用電腦查看。</span><button id="lowOk" aria-label="關閉">✕</button></div>
 <button class="mI" id="mExit" aria-label="離開">✕</button>
 <button class="mI" id="mMenu" aria-label="選單">☰</button>
+<button id="stand">起身</button>
 <style>
 /* 游標：和準星同一套的小圓點＋細圓環 */
 #cur{position:fixed;left:0;top:0;pointer-events:none;z-index:100;display:none}

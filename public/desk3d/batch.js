@@ -35,6 +35,50 @@
     return c + [m.map ? (m.defines.BK_MAP !== undefined ? 'P' : 'T') : 'C', m.roughnessMap ? 1 : 0, m.normalMap ? m.normalMap.uuid : '', m.normalScale.x, b.bkDet.value ? b.bkDet.value.uuid : '', b.bkAmt.value, b.bkAvg.value].join('|');
   };
 
+  /* 12-11 晚：一件東西拆成一堆同材質的小零件（窗框四十幾根木條、筆記本二十幾個線圈、字紙簍十一團紙）→ 併成一個網格，一次畫完，畫面一樣。
+     root 底下所有看得到、不透明、沒有子物件的網格，照材質併起來掛在 root 上；stop＝這幾個底下不要動（會自己動的部分，另外各併各的）。
+     min＝同一種至少幾個才併；sib＝只併同一個父層的（父層自己會動也沒關係）。游標點選照樣打得到。 */
+  G.mergeStatic = (root, { stop = [], min = 2, sib = false } = {}) => {
+    const set = new Map(), M = new T.Matrix4(), N = new T.Matrix3(), v = new T.Vector3(); let cut = 0; root.updateWorldMatrix(true, true);
+    (function walk(o) {
+      if (!o.visible || (o !== root && stop.includes(o))) return;
+      const m = o.material, g = o.geometry;
+      if (o !== root && o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !o.morphTargetInfluences && !o.children.length && m && !Array.isArray(m) && !m.transparent && !o.userData.keep
+        && Object.values(g.attributes).every(a => a.array instanceof Float32Array && !a.isInterleavedBufferAttribute)) {
+        const k = [m.uuid, o.castShadow, o.receiveShadow, o.renderOrder, o.layers.mask, Object.keys(g.attributes).sort(), o.userData.root ? o.userData.root.uuid : '', sib ? o.parent.uuid : ''].join('|'); if (!set.has(k)) set.set(k, []); set.get(k).push(o);
+      }
+      o.children.forEach(walk);
+    })(root);
+    set.forEach(list => {
+      if (list.length < min) return;
+      const top = sib ? list[0].parent : root, inv = new T.Matrix4().copy(top.matrixWorld).invert(), names = Object.keys(list[0].geometry.attributes), buf = {}, idx = []; names.forEach(n => buf[n] = []); let base = 0;
+      list.forEach(o => {
+        const g = o.geometry, A = g.attributes, cnt = A.position.count; M.multiplyMatrices(inv, o.matrixWorld); N.getNormalMatrix(M); const flip = M.determinant() < 0;
+        names.forEach(n => { const a = A[n], out = buf[n], s = a.itemSize;
+          if (n === 'position' || n === 'normal' || n === 'tangent') for (let i = 0; i < cnt; i++) { v.fromBufferAttribute(a, i); if (n === 'position') v.applyMatrix4(M); else if (n === 'normal') v.applyMatrix3(N).normalize(); else v.transformDirection(M); out.push(v.x, v.y, v.z); if (s === 4) out.push(flip ? -a.getW(i) : a.getW(i)); }
+          else for (let i = 0; i < cnt * s; i++) out.push(a.array[i]); });
+        const n = g.index ? g.index.count : cnt, at = i => base + (g.index ? g.index.getX(i) : i);
+        for (let i = 0; i + 2 < n; i += 3) flip ? idx.push(at(i), at(i + 2), at(i + 1)) : idx.push(at(i), at(i + 1), at(i + 2));
+        base += cnt;
+      });
+      const o0 = list[0], g = new T.BufferGeometry(); names.forEach(n => g.setAttribute(n, new T.Float32BufferAttribute(buf[n], o0.geometry.attributes[n].itemSize)));
+      g.setIndex(new T.BufferAttribute(base > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1)); g.computeBoundingSphere(); g.computeBoundingBox();
+      const mesh = new T.Mesh(g, o0.material); mesh.name = 'merged'; mesh.castShadow = o0.castShadow; mesh.receiveShadow = o0.receiveShadow; mesh.renderOrder = o0.renderOrder; mesh.layers.mask = o0.layers.mask; mesh.userData.merged = 1;
+      top.add(mesh); const gone = new Set(list); list.forEach(o => o.parent.remove(o)); cut += list.length - 1;
+      if (o0.userData.root) { mesh.userData.root = o0.userData.root; for (let i = G.hitList.length - 1; i >= 0; i--) if (gone.has(G.hitList[i])) G.hitList.splice(i, 1); G.hitList.push(mesh); }
+    });
+    return cut;
+  };
+  // 整個房間要併的那幾件（game.js 模型都換好之後叫一次）
+  G.mergeRoom = () => {
+    const item = id => G.items.find(o => o.userData.def && o.userData.def.id === id), out = {}, go = (id, r, o) => { if (r) try { out[id] = G.mergeStatic(r, o); } catch (e) { console.warn('併網格沒做成（不影響）', id, e); } };
+    const win = item('window'), sash = []; if (win) win.traverse(o => { if (/^(Upper)?Sash$/.test(o.name)) sash.push(o); });
+    if (sash.length) { go('window', win, { stop: sash }); sash.forEach(s => go(s.name, s)); }
+    ['wastebin', 'pencilcup', 'pencils'].forEach(id => go(id, item(id)));
+    go('notebook', item('notebook'), { sib: true, min: 4 });
+    return out;
+  };
+
   G.batchBooks = (roots, S) => {
     S.updateMatrixWorld(true);
     const bks = new Map(), parts = [];
