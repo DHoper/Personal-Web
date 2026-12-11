@@ -171,7 +171,44 @@ G.buildWorld = () => {
   ball(.035, pBulbM, pend, 0, -.55, 0);
   const pLight = new T.PointLight(0xffd9a0, 0, 7, 1.6); pLight.position.set(0, -.58, 0); pLight.castShadow = true; pLight.shadow.mapSize.set(1024, 1024); pLight.shadow.radius = 3; pLight.shadow.bias = -.002; pLight.shadow.normalBias = .03; pend.add(pLight);   // 12-11 v4：1 公分在 v3 截圖裡還看得到弧紋（光幾乎平行掠過胸牆側面，越斜越要退）→ 3 公分；12-11 v3：胸牆轉角那面（吊燈的光斜斜掠過）晚上有一圈圈淺色弧紋像木紋＝影子自己打到自己 → 沿法線退 1 公分
   W.pendant = { on: false, k: 0, light: pLight, bulb: pBulbM };
-  G.node(pend, 'pendant_lamp', n => { const b = n.Bulb || n.Shade; if (b) { b.add(pLight); pLight.position.set(0, -.03, 0); } if (n.Bulb && n.Bulb.isMesh) { n.Bulb.material = pBulbM; n.Bulb.castShadow = false; } });
+  /* 12-11 晚 協調：燈罩是素白圓筒 → 亞麻布燈罩。模型的支架、內襯不動；外層布面換成自己的圓筒（貼圖座標自己定）：
+     本色亞麻、經緯紋、粗節紗、背後一道接縫；上下各一圈棉織帶滾邊（包過邊緣）；開燈時布面透出暖光——中段最亮、往上下淡，粗節紗和接縫擋光所以是暗的 */
+  const pendShade = n => {
+    const so = n.ShadeOuter; if (!so || !so.isMesh) return;
+    const R = .1892, H = .279, GK = HI2 ? 2 : 1, TW = 1024, TH = 256;
+    const slub = []; for (let i = 0; i < 380; i++) slub.push([rnd(0, TW), 2 * Math.floor(rnd(1, TH / 2 - 1)) + .5, i % 9 ? rnd(4, 20) : rnd(20, 48), rnd(.8, 1.7)]);       // 粗節紗（緯線上一段段變粗）
+    const vsl = []; for (let i = 0; i < 150; i++) vsl.push([2 * Math.floor(rnd(1, TW / 2 - 1)), rnd(0, TH), rnd(8, 40)]);                        // 經線上的少一點
+    const colT = G.texFrom(canvas(TW * GK, TH * GK, g => { g.scale(GK, GK); g.fillStyle = '#d9ccb0'; g.fillRect(0, 0, TW, TH);
+      for (let i = 0; i < 70; i++) { const x = rnd(0, TW), y = rnd(0, TH), r = rnd(30, 120), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rnd(0, 1) > .5 ? '236,226,202' : '190,174,140'},${rnd(.05, .12)})`); gr.addColorStop(1, 'rgba(210,196,166,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+      for (let y = 0; y < TH; y += 2) { let x = 0; while (x < TW) { const l = rnd(24, 150); g.fillStyle = `rgba(248,240,220,${rnd(.06, .2)})`; g.fillRect(x, y, l, 1); g.fillStyle = `rgba(84,66,36,${rnd(.05, .14)})`; g.fillRect(x, y + 1, l, 1); x += l; } }   // 緯線：一條亮、縫隙暗
+      for (let x = 0; x < TW; x += 2) { let y = 0; while (y < TH) { const l = rnd(16, 80); g.fillStyle = `rgba(84,66,36,${rnd(.03, .11)})`; g.fillRect(x + 1, y, 1, l); y += l; } }                                                                           // 經線的縫隙
+      slub.forEach(([x, y, l, t]) => { g.fillStyle = 'rgba(70,54,28,.16)'; g.beginPath(); g.ellipse(x + l / 2, y + .6, l / 2, t / 2, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(250,243,224,.36)'; g.beginPath(); g.ellipse(x + l / 2, y, l / 2, t / 2, 0, 0, 7); g.fill(); });
+      vsl.forEach(([x, y, l]) => { g.fillStyle = 'rgba(246,238,216,.26)'; g.beginPath(); g.ellipse(x, y + l / 2, .7, l / 2, 0, 0, 7); g.fill(); });
+      g.fillStyle = 'rgba(70,54,28,.3)'; g.fillRect(9, 0, 1, TH); g.fillStyle = 'rgba(250,243,224,.22)'; g.fillRect(0, 0, 9, TH); }));                                                                                                                  // 接縫：布頭疊過去 1 公分
+    const emT = G.texFrom(canvas(TW, TH, g => { const gr = g.createLinearGradient(0, 0, 0, TH); gr.addColorStop(0, '#8a6030'); gr.addColorStop(.18, '#c99552'); gr.addColorStop(.5, '#f6c27a'); gr.addColorStop(.82, '#c99552'); gr.addColorStop(1, '#8a6030'); g.fillStyle = gr; g.fillRect(0, 0, TW, TH);
+      for (let y = 0; y < TH; y += 2) { let x = 0; while (x < TW) { const l = rnd(24, 150); g.fillStyle = `rgba(40,22,4,${rnd(.04, .2)})`; g.fillRect(x, y, l, 1); x += l; } }
+      for (let x = 0; x < TW; x += 2) { let y = 0; while (y < TH) { const l = rnd(16, 80); g.fillStyle = `rgba(40,22,4,${rnd(.03, .16)})`; g.fillRect(x, y, 1, l); y += l; } }
+      slub.forEach(([x, y, l, t]) => { g.fillStyle = 'rgba(40,22,4,.36)'; g.beginPath(); g.ellipse(x + l / 2, y, l / 2, t / 2 + .3, 0, 0, 7); g.fill(); }); vsl.forEach(([x, y, l]) => { g.fillStyle = 'rgba(40,22,4,.28)'; g.beginPath(); g.ellipse(x, y + l / 2, .8, l / 2, 0, 0, 7); g.fill(); });
+      g.fillStyle = 'rgba(40,22,4,.5)'; g.fillRect(0, 0, 10, TH); }));
+    colT.wrapS = emT.wrapS = T.RepeatWrapping;
+    const shM = M(0xffffff, { map: colT, bumpMap: colT, bumpScale: .0004, roughness: .93, emissive: 0xffffff, emissiveMap: emT, emissiveIntensity: 0 });
+    const geo = new T.CylinderGeometry(R, R, H, 96, 1, true, Math.PI); geo.translate(0, H / 2, 0);                                                 // 接縫朝窗那面牆
+    so.geometry.dispose(); so.geometry = geo; so.material = shM;
+    const tapeT = G.texFrom(canvas(8, 4, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 4); g.fillStyle = '#cdcdcd'; g.fillRect(5, 0, 3, 4); })); tapeT.wrapS = tapeT.wrapT = T.RepeatWrapping; tapeT.repeat.set(600, 1);
+    const tapeM = M(0x9a8256, { map: tapeT, bumpMap: tapeT, bumpScale: .0003, roughness: .86, side: T.DoubleSide });
+    [[n.ShadeTrimBottom, 1], [n.ShadeTrimTop, -1]].forEach(([t, s]) => { if (!t || !t.isMesh) return; t.geometry.dispose();
+      t.geometry = new T.LatheGeometry([[R - .0042, .008], [R - .0046, .0015], [R - .003, -.0014], [R, -.0022], [R + .0019, -.001], [R + .0024, .003], [R + .0022, .0125], [R + .0009, .014]].map(p => new T.Vector2(p[0], p[1] * s)), 96); t.material = tapeM; });
+    W.anim.push(() => { shM.emissiveIntensity = W.pendant.k * .95; });
+  };
+  /* 燈泡（12-11 晚 協調）：模型的燈泡跟黑色燈座是同一塊網格、同一張深色貼圖，開燈從下面看是一顆黑的 → 外面套一顆霧面玻璃燈泡（梨形，包住原本那顆）；開燈整顆發亮 */
+  const pendBulb = n => {
+    const body = n.PendantBody; if (!body || !body.parent) return;
+    const bm = M(0xe8e1d2, { roughness: .38, emissive: 0xffdca8, emissiveIntensity: 0 });
+    const g = new T.LatheGeometry([[0, -.608], [.012, -.6075], [.023, -.603], [.0335, -.594], [.0415, -.58], [.0455, -.561], [.0465, -.545], [.0455, -.525], [.0425, -.502], [.0395, -.482], [.0355, -.463], [.0295, -.45], [.021, -.443]].map(p => new T.Vector2(p[0], p[1])), 32);
+    const q = new T.Mesh(g, bm); q.castShadow = false; q.receiveShadow = false; body.parent.add(q); if (n.Bulb001) n.Bulb001.visible = false;
+    W.anim.push(() => { bm.emissiveIntensity = W.pendant.k * 1.5; });
+  };
+  G.node(pend, 'pendant_lamp', n => { const b = n.Bulb || n.Shade; if (b) { b.add(pLight); pLight.position.set(0, -.03, 0); } if (n.Bulb && n.Bulb.isMesh) { n.Bulb.material = pBulbM; n.Bulb.castShadow = false; } pendShade(n); pendBulb(n); });
   // 12-09：開關移到門框旁約 13 公分（x .68，伸手就到）；吊燈本身也能開關，兩個共用 W.pendant.on
   const sw = G.node(group(S, .68, 1.25, RZ - .01, Math.PI), 'light_switch');
   // 12-11 精修：原本是一塊圓角方塊加一顆小黑方塊 → 老式黃銅撥桿開關：倒角銅面板（直向拉絲、邊緣和螺絲周圍氧化發暗、撥桿旁被手磨亮）、兩顆一字螺絲、車出來的銅座、圓頭撥桿
@@ -1259,9 +1296,32 @@ G.buildWorld = () => {
   const hH = mkHand(.07, .008), hM = mkHand(.105, .005), hS = mkHand(.11, .002); hS.children[0].material = M(0xa3362c);
   AU.setClock([1.52, 1.98, -RZ + .05]);   // 12-09：聲音跟著時鐘本體（早就移到 x 1.52）
   W.clock = { h: hH, m: hM, s: hS };
-  G.node(clk, 'clock', n => { if (n.HourHand) W.clock.h = n.HourHand; if (n.MinuteHand) W.clock.m = n.MinuteHand; if (n.SecondHand) W.clock.s = n.SecondHand; });
+  /* 12-11 晚 協調：鐘面是平的印刷面 → 做出深度。模型本身不動，掛上去的：黃銅錶圈、微凸的玻璃、指針墊高離開鐘面。
+     指針離鐘面只有幾公釐，影子圖畫不出來 → 指針與錶圈落在鐘面上的影子用貼片（跟著指針轉）；真的影子關掉 */
+  const clockDepth = n => {
+    const df = n.DialFace; if (!df || !df.parent) return;
+    const cg = new T.Group(); cg.position.copy(df.position); df.parent.add(cg);                                     // 鐘面中心，z 0＝鐘面
+    const flat = (geo, mat, z, ro) => { const m = new T.Mesh(geo, mat); m.position.z = z; m.renderOrder = ro; m.castShadow = false; m.receiveShadow = false; cg.add(m); return m; };
+    const bz = new T.Mesh(new T.LatheGeometry([[.1418, -.004], [.1418, .0034], [.1398, .0074], [.1362, .0098], [.1326, .0105], [.129, .0099], [.1268, .0083], [.126, .006], [.126, .0002]].map(p => new T.Vector2(p[0], p[1])), 72),
+      M(0xa5813f, { metalness: .88, roughness: .32, side: T.DoubleSide }));
+    bz.rotation.x = Math.PI / 2; bz.receiveShadow = true; cg.add(bz);                                               // 錶圈：外牆、圓肩、頂、往裡收到玻璃座
+    // 錶圈在鐘面邊上的影子（上緣深、下緣淺）
+    const rimT = G.texFrom(canvas(256, 256, g => { const gr = g.createRadialGradient(128, 136, 96, 128, 128, 128); gr.addColorStop(0, 'rgba(20,14,8,0)'); gr.addColorStop(.55, 'rgba(20,14,8,.1)'); gr.addColorStop(1, 'rgba(20,14,8,.62)'); g.fillStyle = gr; g.beginPath(); g.arc(128, 128, 128, 0, 7); g.fill(); }));
+    flat(new T.CircleGeometry(.1262, 64), new T.MeshBasicMaterial({ map: rimT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), .0004, 1);
+    // 指針墊高（時針 3.5、分針 5.5、秒針 7 公釐），軸心拉長；各自一片影子貼在鐘面上，往右下偏
+    const sdM = new T.MeshBasicMaterial({ color: 0x140e08, transparent: true, opacity: .26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    W.clock.sd = [['HourHand', .0035], ['MinuteHand', .0055], ['SecondHand', .007]].map(([k, z]) => { const hd = n[k]; if (!hd) return null; hd.position.z = df.position.z + z;
+      const sg = new T.Group(); sg.position.set(z * .55, -z * .8, .0006); cg.add(sg);
+      hd.traverse(o => { o.userData.shStatic = 1; if (o.isMesh) { o.castShadow = false; const s = new T.Mesh(o.geometry, sdM); s.renderOrder = 2; s.scale.set(1.25, 1.01, 1); sg.add(s); } });
+      return [hd, sg]; }).filter(Boolean);
+    if (n.HandPin) { n.HandPin.scale.y = 1.9; n.HandPin.traverse(o => { if (o.isMesh) o.castShadow = false; }); flat(new T.CircleGeometry(.0062, 20), sdM, .0005, 2).position.set(.002, -.003, .0005); }
+    // 玻璃：微凸的球面一片（只加反光，不遮鐘面）
+    const Rg = 1.326, gl = new T.Mesh(new T.SphereGeometry(Rg, 48, 5, 0, Math.PI * 2, 0, .09517), new T.MeshStandardMaterial({ color: 0x141414, metalness: 1, roughness: .22, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    gl.material.userData.envK = .5; gl.rotation.x = Math.PI / 2; gl.position.z = .006 + .006 - Rg; gl.renderOrder = 4; gl.castShadow = false; gl.receiveShadow = false; cg.add(gl);
+  };
+  G.node(clk, 'clock', n => { if (n.HourHand) W.clock.h = n.HourHand; if (n.MinuteHand) W.clock.m = n.MinuteHand; if (n.SecondHand) W.clock.s = n.SecondHand; clockDepth(n); });
   // 時鐘讀 G.clockNow()：窗外選了夜晚，鐘就不會停在下午；12-10 起跟真實時間一樣，不再走快
-  W.anim.push(() => { const d = G.clockNow(), s = d.getSeconds() + d.getMilliseconds() / 1000, m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60, c = W.clock; c.s.rotation.z = -s / 60 * Math.PI * 2; c.m.rotation.z = -m / 60 * Math.PI * 2; c.h.rotation.z = -h / 12 * Math.PI * 2; });
+  W.anim.push(() => { const d = G.clockNow(), s = d.getSeconds() + d.getMilliseconds() / 1000, m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60, c = W.clock; c.s.rotation.z = -s / 60 * Math.PI * 2; c.m.rotation.z = -m / 60 * Math.PI * 2; c.h.rotation.z = -h / 12 * Math.PI * 2; if (c.sd) for (const [hd, sg] of c.sd) sg.rotation.z = hd.rotation.z; });
   reg(clk, { id: 'clock', zone: 'window', name: '時鐘', verb: '看時間', kind: 'use', use() { AU.play('chime', [1.52, 1.98, -1.95]); G.toast(`鐘上 ${hhmm(G.clockNow())}`); } });
 
   /* ================= 盆栽 ================= */
