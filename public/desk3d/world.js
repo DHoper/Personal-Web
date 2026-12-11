@@ -311,15 +311,20 @@ G.buildWorld = () => {
   // inDrawer：抽屜沒拉開時點不到（game.js 判斷）
   const bcard = group(drawer, .142, DIN.fl + .001, -.03, -.18);
   const bcIn = group(bcard);
-  box(.09, .0016, .055, M(0xf6efe2, { roughness: .9 }), bcIn);
-  const bcFront = canvas(360, 220, (g, w, h) => { G.paperFill(g, w, h, '#f6efe2'); g.fillStyle = '#2a2622'; g.font = `900 40px ${FONT.serif}`; g.fillText(`${OWNER.name}　${OWNER.nick}`, 24, 84); g.fillStyle = '#6b6257'; const role = RS ? RS.card().role : ''; if (role) { g.font = `500 22px ${FONT.serif}`; text(g, role, 24, 124, 312, 28, { max: 1 }); } g.font = `24px ${FONT.mono}`; g.fillText(OWNER.phone(), 24, 170); });
-  const bcBack = canvas(360, 220, (g, w, h) => { G.paperFill(g, w, h, '#f6efe2'); g.fillStyle = '#3b3128'; g.font = `24px ${FONT.hand}`; text(g, C.cardBack || '', 24, 90, 312, 34, { max: 3 }); });
-  plane(.09, .055, M(0xffffff, { map: G.texFrom(bcFront), roughness: .9 }), bcIn, 0, .0009, 0).rotation.x = -Math.PI / 2;
-  plane(.09, .055, M(0xffffff, { map: G.texFrom(bcBack), roughness: .9 }), bcIn, 0, -.0009, 0).rotation.x = Math.PI / 2;
+  // 12-11：名片原本 1.6 公釐厚（像塑膠片）、名字是最粗的 40 像素大字 → 0.6 公釐的厚卡紙、紙有纖維起伏、字置中用明體小字（跟書名同一套）、畫布放大 2 倍
+  const BCK = G.LOW ? 1 : 2, bcN = G.paperNormal ? G.paperNormal() : null, bcO = bcN ? { normalMap: bcN, normalScale: new T.Vector2(.3, .3) } : {};
+  box(.09, .0006, .055, M(0xe9e0cd, { roughness: .92 }), bcIn);
+  const bcFront = canvas(360 * BCK, 220 * BCK, g => { const w = 360, h = 220, BT = G.bookText, nm = `${OWNER.name}　${OWNER.nick}`; g.scale(BCK, BCK); G.paperFill(g, w, h, '#f6efe2'); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#2a2622'; BT.hText(g, nm, w / 2, 94, 25, BT.tf(nm, 600, .28)); g.fillStyle = 'rgba(42,38,34,.45)'; g.fillRect(w / 2 - 20, 112, 40, .9);
+    const role = RS ? RS.card().role : ''; if (role) { const f = BT.tf(role, 500, .14), sz = Math.min(14, 14 * 300 / Math.max(1, BT.hW(g, role, 14, f))); g.fillStyle = '#5d554b'; BT.hText(g, role, w / 2, 138, sz, f); }
+    g.fillStyle = '#4a433a'; g.font = `15px ${FONT.mono}`; g.textAlign = 'center'; g.fillText(OWNER.phone(), w / 2, 184); g.textAlign = 'left'; });
+  const bcBack = canvas(360 * BCK, 220 * BCK, g => { const w = 360, h = 220; g.scale(BCK, BCK); G.paperFill(g, w, h, '#f6efe2'); g.fillStyle = '#3b3128'; g.font = `22px ${FONT.hand}`; text(g, C.cardBack || '', 24, 90, 312, 34, { max: 3 }); });
+  plane(.09, .055, M(0xffffff, Object.assign({ map: G.texFrom(bcFront), roughness: .9 }, bcO)), bcIn, 0, .00035, 0).rotation.x = -Math.PI / 2;
+  plane(.09, .055, M(0xffffff, Object.assign({ map: G.texFrom(bcBack), roughness: .9 }, bcO)), bcIn, 0, -.00035, 0).rotation.x = Math.PI / 2;
   const bcFlip = flipper(bcIn, 'z');
   reg(bcard, { id: 'bizcard', zone: 'desk', inDrawer: 1, drawn: 1, name: '名片', verb: '拿起', kind: 'inspect', inspect: { d: .3, s: 1.6, face: 1 },
     card: () => { const k = RS ? RS.card() : { top: '', links: '' }; return { t: '名片', sub: '', body: `<h4>${esc(OWNER.name)}　${esc(OWNER.nick)}</h4>` + k.top + G.phoneHtml() + k.links + G.linksHtml() + (filled(C.cardBack) ? `<h5>背面</h5><p class="hand">${esc(C.cardBack)}</p>` : '') }; },
-    alt: { label: '翻面', key: 'F', run() { bcFlip.t = bcFlip.t ? 0 : 1; AU.play('paper', P(bcard)); } }, onPut() { bcFlip.t = 0; } });
+    alt: filled(C.cardBack) ? { label: '翻面', key: 'F', run() { bcFlip.t = bcFlip.t ? 0 : 1; AU.play('paper', P(bcard)); } } : undefined, onPut() { bcFlip.t = 0; } });   // 12-11 背面還沒有文案就不給翻面（跟便條同一個規則）
   // 備用鑰匙：老式的長柄鑰匙（圓環握柄、兩道箍、圓桿、有缺口的齒片），平放在右邊；環上用細繩綁著一張紙牌
   const key = group(drawer, .215, DIN.fl + .0029, -.105, -1.25);
   { const kb = (o, x, y = 0, z = 0) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; key.add(o); return o; }, rod = (r, x0, x1, n = 16) => { const o = new T.Mesh(new T.CylinderGeometry(r, r, x1 - x0, n), brass); o.rotation.z = -Math.PI / 2; return kb(o, (x0 + x1) / 2); };
@@ -519,7 +524,7 @@ G.buildWorld = () => {
     return [noon - 4 * ha, noon + 4 * ha]; };
   const npHM = m => { m = Math.round(((m % 1440) + 1440) % 1440); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
   // 印刷字塊：一格一個字，段首縮兩格、段尾短行、偶爾空一格當標點；種子固定，重畫不會變樣。y 是基線
-  const npGreek = (g, x, y0, y1, cw, seed, lh0 = 26, em0 = 15) => { const em = em0 * .62, lh = lh0 * .62;   // 12-11 第二次：字再縮到六成、調淡（協調：近看像一格格亂碼筆畫）
+  const npGreek = (g, x, y0, y1, cw, seed, lh0 = 26, em0 = 15) => { const em = em0 * .62, lh = lh0 * .53;   // 12-11 第二次：字再縮到六成、調淡（協調：近看像一格格亂碼筆畫）
     let s = seed >>> 0; const R = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
     // 12-11：原本每個字是一塊灰方塊，近看像被塗掉的稿子 → 每格畫幾道橫豎筆畫（橫細豎粗、長短不一，像縮小的鉛字），遠看是字、近看讀不出來
     const n = Math.max(2, Math.floor(cw / em)); let left = 5 + ((R() * 9) | 0), first = true; g.fillStyle = 'rgba(46,39,32,.4)';
@@ -862,10 +867,13 @@ G.buildWorld = () => {
   // 12-09：蓋章卡（一疊小卡，最上面一張）：印子只蓋在卡上 3×3 的格位、掛在卡片底下（拿起卡片會跟著走）；蓋滿 9 個換一張新的
   const sCard = onDesk(.22, -1.245, .1);
   // 卡面原本是一張什麼都沒印的素色卡，拿起來或檢視時只看到一片白 → 印上細框和九個蓋章的格位（位置跟下面蓋章的 3×3 格位一致）
-  const scM = M(0xffffff, { roughness: .9, map: G.texFrom(canvas(480, 320, (g, w, h) => { G.paperFill(g, w, h, '#f3ead8'); g.strokeStyle = 'rgba(120,70,50,.55)'; g.lineWidth = 3; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 1.2; g.strokeRect(21, 21, w - 42, h - 42);
-    g.setLineDash([5, 5]); g.strokeStyle = 'rgba(120,70,50,.45)'; g.lineWidth = 2; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(w / 2 + ((i % 3) - 1) * .038 / .12 * w, h / 2 + (((i / 3) | 0) - 1) * .025 / .08 * h, 42, 0, 7); g.stroke(); } })) });
-  plane(.12, .08, M(0xeee6d6, { roughness: .9 }), sCard, .002, .0003, .002).rotation.x = -Math.PI / 2;   // 底下那張
-  plane(.12, .08, scM, sCard, 0, .0007, 0).rotation.x = -Math.PI / 2;
+  // 12-11：原本是兩張零厚度的平面 → 一疊卡片（側面看得到一張張卡邊，約 2.6 公釐）、最底下一張沒對齊；最上面那張的圖放大 2 倍、紙有纖維起伏
+  const SCH = .0026, SCK = G.LOW ? 1 : 2, scN = G.paperNormal ? G.paperNormal() : null;
+  const scM = M(0xffffff, Object.assign({ roughness: .9, map: G.texFrom(canvas(480 * SCK, 320 * SCK, g => { const w = 480, h = 320; g.scale(SCK, SCK); G.paperFill(g, w, h, '#f3ead8'); g.strokeStyle = 'rgba(120,70,50,.55)'; g.lineWidth = 2; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = .9; g.strokeRect(20, 20, w - 40, h - 40);
+    g.setLineDash([5, 5]); g.strokeStyle = 'rgba(120,70,50,.45)'; g.lineWidth = 1.6; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(w / 2 + ((i % 3) - 1) * .038 / .12 * w, h / 2 + (((i / 3) | 0) - 1) * .025 / .08 * h, 42, 0, 7); g.stroke(); } })) }, scN ? { normalMap: scN, normalScale: new T.Vector2(.3, .3) } : {}));
+  { const st = new T.Mesh(G.bookMerge([G.bookBox(.12, SCH - .0004, .08, 0, .0004 + (SCH - .0004) / 2, 0, 0)]), G.bookPagesMat('#efe6d4')); st.castShadow = st.receiveShadow = true; sCard.add(st); }   // 一疊卡片
+  box(.12, .0004, .08, M(0xe9e0cc, { roughness: .9 }), sCard, .0022, .0002, .0018).rotation.y = .02;   // 最底下那張沒對齊
+  plane(.12, .08, scM, sCard, 0, SCH + .0001, 0).rotation.x = -Math.PI / 2;
   reg(sCard, { id: 'stampcard', zone: 'desk', name: '蓋章卡', verb: '拿起', kind: 'inspect', inspect: { d: .3, s: 1.6, face: 1 } });
   W.decals = [];
   W.stamp = { t: -1 };
@@ -881,7 +889,7 @@ G.buildWorld = () => {
     const x = home[0] + (tgt[0] - home[0]) * (go - back), z = home[1] + (tgt[1] - home[1]) * (go - back);
     const y = TOPY + Math.sin(Math.min(1, k / .35) * Math.PI) * .08 * (1 - back) + (k > .35 && k < .7 ? Math.max(0, .03 - (k - .35) * .3) : 0) + Math.sin(back * Math.PI) * .06;
     stp.position.set(x, y, z);
-    if (k > .45 && !s.done) { s.done = 1; AU.play('stamp', [x, TOPY, z]); const d = plane(.034, .024, decalM, sCard, s.slot.x, .0012 + W.decals.length * .00005, s.slot.z); d.rotation.x = -Math.PI / 2; d.rotation.z = rnd(-.25, .25); W.decals.push(d); G.say(W.decals.length >= 9 ? 'stampFull' : 'stamp', { once: W.decals.length < 9 }); }
+    if (k > .45 && !s.done) { s.done = 1; AU.play('stamp', [x, TOPY, z]); const d = plane(.034, .024, decalM, sCard, s.slot.x, SCH + .0006 + W.decals.length * .00005, s.slot.z); d.rotation.x = -Math.PI / 2; d.rotation.z = rnd(-.25, .25); W.decals.push(d); G.say(W.decals.length >= 9 ? 'stampFull' : 'stamp', { once: W.decals.length < 9 }); }
     if (k > 1.1) { s.t = -1; s.done = 0; stp.position.set(home[0], TOPY, home[1]); }
   });
 
@@ -1265,52 +1273,81 @@ G.buildWorld = () => {
   const RDX = 0, RDZ = 0;   // 12-10 深夜 配置 v2：小圓桌從 (-1.78,-.42) 搬到扶手椅右手邊 (-1.80,1.22)，桌上桌下的東西一起平移
   {
     const TT = .552, LOW = .104;   // 小圓桌桌面、下層板（射線量到的）
-    const padC = canvas(256, 340, (g, w, h) => { G.paperFill(g, w, h, '#fbf6e6'); g.fillStyle = '#9a3b2c'; g.fillRect(0, 0, w, 46); g.fillStyle = '#fbf3e0'; g.font = `700 26px ${FONT.serif}`; g.textAlign = 'center'; g.fillText('電話留言', w / 2, 32); g.textAlign = 'left';
-      g.fillStyle = '#7a5040'; g.font = `18px ${FONT.serif}`; ['致', '來電', '時間', '電話'].forEach((t, i) => { const y = 92 + i * 40; g.fillText(t, 18, y); g.strokeStyle = 'rgba(122,80,64,.5)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(66, y + 4); g.lineTo(w - 16, y + 4); g.stroke(); });
-      g.strokeStyle = 'rgba(122,80,64,.35)'; for (let y = 268; y < h - 10; y += 22) { g.beginPath(); g.moveTo(16, y); g.lineTo(w - 16, y); g.stroke(); } });
+    /* 12-11 重做（4.4）：原本是一塊咖啡色方塊上面貼一張 256 像素的圖，鉛筆是便條的子物件、拿起來時斜插出去一大截
+       → 一疊紙（側面看得到一張張紙邊）黏在灰紙板底上，頂端一條布膠；表頭改明體小字；鉛筆留在桌上，不跟著拿 */
+    const PDK = G.LOW ? 1 : 2, padC = canvas(256 * PDK, 340 * PDK, g => { const w = 256, h = 340, BT = G.bookText; g.scale(PDK, PDK); G.paperFill(g, w, h, '#fbf6e6'); g.textBaseline = 'alphabetic';
+      g.fillStyle = '#7c2e23'; g.fillRect(0, 0, w, 54); g.fillStyle = '#fbf3e0'; g.textAlign = 'center'; BT.hText(g, '電話留言', w / 2, 43, 15, BT.tf('電話留言', 600, .6)); g.fillRect(48, 49, w - 96, .8); g.textAlign = 'left';
+      ['致', '來電', '時間', '電話'].forEach((t, i) => { const y = 96 + i * 38; g.fillStyle = '#7a5040'; BT.hText(g, t, 18, y, 13, BT.tf(t, 600, .25)); g.strokeStyle = 'rgba(122,80,64,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(62, y + 4); g.lineTo(w - 16, y + 4); g.stroke(); });
+      g.strokeStyle = 'rgba(122,80,64,.32)'; g.lineWidth = 1; for (let y = 256; y < h - 10; y += 22) { g.beginPath(); g.moveTo(16, y); g.lineTo(w - 16, y); g.stroke(); } });
     const pad = rdg(-1.60, TT, -.47, .35);   // 12-10 電話簿放大後，便條挪到電話右前方
-    box(.078, .012, .104, M(0x6b4a33, { roughness: .8 }), pad, 0, .006, 0);   // 硬紙板底
-    const pt = plane(.074, .1, M(0xffffff, { map: G.texFrom(padC), roughness: .92 }), pad, 0, .0122, .001); pt.rotation.x = -Math.PI / 2;
-    const pen = group(pad, .052, .004, .005, .12); const penW = M(0xd9a43a, { roughness: .6 });
-    cyl(.0035, .0035, .15, penW, pen, 0, 0, 0, 6).rotation.x = Math.PI / 2;
-    cyl(.0035, .0008, .014, M(0xe7cfa6, { roughness: .8 }), pen, 0, 0, -.082, 6).rotation.x = -Math.PI / 2;
-    cyl(.0036, .0036, .012, M(0xd98a8a, { roughness: .9 }), pen, 0, 0, .081).rotation.x = Math.PI / 2;
+    { const sh2 = m => { m.castShadow = m.receiveShadow = true; pad.add(m); return m; }, pn = G.paperNormal ? G.paperNormal() : null;
+      sh2(new T.Mesh(G.bookMerge([G.bookBox(.079, .0014, .106, 0, .0007, 0, 0)]), M(0xffffff, { map: G.texFrom(nbBack), roughness: .95 })));   // 灰紙板底，比紙大一圈（跟筆記本封底同一張紙板圖）
+      sh2(new T.Mesh(G.bookMerge([G.bookBox(.074, .0098, .1, 0, .0063, .001, 0)]), G.bookPagesMat('#f1e9d6')));   // 一疊紙
+      sh2(new T.Mesh(G.bookMerge([G.bookBox(.0746, .0104, .0075, 0, .0066, -.0458, 0)]), M(0x5c241c, { roughness: .9 })));   // 頂端的布膠（包住上緣）
+      const pt = plane(.074, .1, M(0xffffff, Object.assign({ map: G.texFrom(padC), roughness: .92 }, pn ? { normalMap: pn, normalScale: new T.Vector2(.3, .3) } : {})), pad, 0, .01125, .001); pt.rotation.x = -Math.PI / 2; pt.receiveShadow = true; }
+    { const pen = group(pad, .054, .0035, .005, .12), penW = M(0xd9a43a, { roughness: .55 });   // 鉛筆：六角桿、削過的木頭與筆芯、金屬箍、橡皮擦
+      cyl(.0035, .0035, .15, penW, pen, 0, 0, 0, 6).rotation.x = Math.PI / 2;
+      cyl(.0035, .0009, .014, M(0xe7cfa6, { roughness: .8 }), pen, 0, 0, -.082, 6).rotation.x = -Math.PI / 2;
+      cyl(.0009, .0002, .004, M(0x2a2a2c, { roughness: .5 }), pen, 0, 0, -.091, 6).rotation.x = -Math.PI / 2;
+      cyl(.0037, .0037, .008, M(0xb9b2a0, { metalness: .8, roughness: .35 }), pen, 0, 0, .079).rotation.x = Math.PI / 2;
+      cyl(.0035, .0035, .009, M(0xd98a8a, { roughness: .9 }), pen, 0, 0, .0875).rotation.x = Math.PI / 2;
+      S.attach(pen); }   // 留在桌上：拿起便條時不跟著走（原本斜插出畫面）
     reg(pad, { id: 'phonepad', zone: 'reading', name: '電話留言便條', verb: '檢視', kind: 'view' });
     // 12-10 使用者：「電話旁可以放個電話本之類的」（原本那本皮面通訊錄 9×13 公分，從房間中央看不出來）→ 放大成真的電話簿：14×20 公分、3.4 公分厚，
     // 平放在電話前面、書名朝房間中央；封面燙金大字「電話簿」＋話筒圖樣，書口一排注音索引耳朵，看得到一頁一頁的紙層
     const ab = rdg(-1.70, TT, -.31, Math.PI / 2 + .12);   // 本地 -z（封面字的上方）朝牆、書口（本地 -x）朝扶手椅
-    { const leaM = M(0x5a1f19, { map: G.tex('book-leather.webp'), roughness: .5 }), ABW = .14, ABL = .2, ABT = .034;
-      box(ABW, .004, ABL, leaM, ab, 0, .002, 0); box(ABW, .004, ABL, leaM, ab, 0, ABT - .002, 0);   // 封底、封面硬板
-      box(.007, ABT, ABL, leaM, ab, ABW / 2 - .0035, ABT / 2, 0);   // 書背（朝電話那側）
-      const edgeC = canvas(64, 256, (g, w, h) => { g.fillStyle = '#efe5cc'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(110,90,60,${.1 + Math.random() * .16})`; g.fillRect(0, y, w, 1); } });
-      const edgeT = G.texFrom(edgeC); edgeT.rotation = Math.PI / 2; edgeT.center.set(.5, .5);
-      box(ABW - .01, ABT - .008, ABL - .008, M(0xffffff, { map: edgeT, roughness: .95 }), ab, -.004, ABT / 2, 0);   // 書頁：側面一條一條紙層
-      const TABS = ['ㄅ', 'ㄉ', 'ㄍ', 'ㄐ', 'ㄓ', 'ㄗ', 'ㄧ'], tabM = TABS.map((t, k) => M(0xffffff, { map: G.texFrom(canvas(32, 48, (g, w, h) => { g.fillStyle = ['#b84a3a', '#3c6a9a', '#4a7a4a', '#c9a24a'][k % 4]; g.fillRect(0, 0, w, h); g.fillStyle = '#f6efe0'; g.font = `700 26px ${FONT.serif}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, w / 2, h / 2 + 1); })), roughness: .7 }));
-      TABS.forEach((t, k) => box(.006, .008, .02, tabM[k], ab, -ABW / 2 + .001, .007 + (k % 3) * .009, -.075 + k * .025));   // 索引耳朵：上中下錯開，像真的電話簿
-      const abC = canvas(420, 600, (g, w, h) => {
-        g.fillStyle = '#5a1f19'; g.fillRect(0, 0, w, h);
-        for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,220,190'},${Math.random() * .06})`; g.fillRect(Math.random() * w, Math.random() * h, 3 + Math.random() * 14, 2 + Math.random() * 8); }
-        g.strokeStyle = '#c9a25a'; g.lineWidth = 5; g.strokeRect(22, 22, w - 44, h - 44); g.lineWidth = 2; g.strokeRect(34, 34, w - 68, h - 68);
-        g.fillStyle = '#d8b56a'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-        g.font = `900 104px ${FONT.serif}`; g.fillText('電話簿', w / 2, 230);
-        g.font = `600 30px ${FONT.serif}`; g.fillText('TELEPHONE', w / 2, 290);
-        g.save(); g.translate(w / 2, 410); g.lineCap = 'round'; g.strokeStyle = '#d8b56a';   // 話筒圖樣
-        g.lineWidth = 22; g.beginPath(); g.arc(0, 40, 70, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
-        g.lineWidth = 2; [-1, 1].forEach(s => { g.beginPath(); g.ellipse(s * 64, 0, 26, 15, s * .5, 0, 7); g.fill(); });
-        g.restore();
-      });
-      const abt = plane(ABW - .002, ABL - .002, M(0xffffff, { map: G.texFrom(abC), roughness: .45, metalness: .05 }), ab, 0, ABT + .0002, 0); abt.rotation.x = -Math.PI / 2; abt.receiveShadow = true; }
-    reg(ab, { id: 'addrbook', zone: 'reading', name: '電話簿', verb: '檢視', kind: 'view' });
+    /* 12-11 重做：封面原本是 104 像素最粗的大金字加卡通話筒、皮面是一張圖拉大貼上 → 深色舊皮（跟書同一批料子，有毛孔起伏）、細的暗金雙線框、明體小字、細線刻的話筒徽；
+       封底只壓一圈素框；書口是一張張紙邊（跟書同一套）。 */
+    { const ABW = .14, ABL = .2, ABT = .034, COL = '#4a1b17', sk = G.bookSkin('leather'), skO = sk ? { skin: sk, amt: .42, ns: .65, rough: .55 } : null;
+      const lm = cv => sk ? G.bookMat(Object.assign(cv ? { map: G.texFrom(cv) } : { color: COL }, skO)) : cv ? M(0xffffff, { map: G.texFrom(cv), roughness: .55 }) : M(COL, { roughness: .55 });
+      const abArt = (g, front) => { const w = 420, h = 600, BT = G.bookText, gold = front ? 'rgba(204,170,104,.85)' : 'rgba(18,8,6,.5)';
+        g.strokeStyle = gold; g.lineWidth = 2.4; g.strokeRect(24, 24, w - 48, h - 48); g.lineWidth = 1; g.strokeRect(32, 32, w - 64, h - 64);
+        if (!front) return;
+        g.fillStyle = 'rgba(214,182,118,.92)'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+        BT.hText(g, '電話簿', w / 2, 206, 38, BT.tf('電話簿', 600, .42)); g.fillRect(w / 2 - 34, 230, 68, 1.2); BT.hText(g, 'TELEPHONE', w / 2, 258, 14, { w: 400, f: FONT.serif, tr: .4 });
+        g.save(); g.translate(w / 2, 396); g.strokeStyle = gold; g.lineCap = 'round'; g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, 58, 0, 7); g.stroke(); g.lineWidth = .7; g.beginPath(); g.arc(0, 0, 63, 0, 7); g.stroke();   // 徽：雙圈裡一支話筒
+        g.lineWidth = 1.8; g.beginPath(); g.arc(0, 40, 46, Math.PI * 1.21, Math.PI * 1.79); g.stroke(); g.beginPath(); g.arc(0, 40, 37, Math.PI * 1.24, Math.PI * 1.76); g.stroke();
+        [-1, 1].forEach(s => { g.save(); g.translate(s * 37, 12); g.rotate(s * .6); g.beginPath(); g.ellipse(0, 0, 13, 8, 0, 0, 7); g.stroke(); g.beginPath(); g.ellipse(0, 0, 8, 4, 0, 0, 7); g.stroke(); g.restore(); });
+        g.restore(); };
+      const abC = realCover(420, 600, COL, { k: 2, grain: .3, vig: .3, draw: g => abArt(g, true) }), abB = realCover(420, 600, COL, { grain: .3, vig: .3, draw: g => abArt(g, false) });
+      const leaM = lm(null), sh2 = m => { m.castShadow = m.receiveShadow = true; ab.add(m); return m; };
+      sh2(new T.Mesh(G.bookMerge([G.bookBox(ABW, .004, ABL, 0, .002, 0, [0, 0, 0, 1, 0, 0]), G.bookBox(.007, ABT, ABL, ABW / 2 - .0035, ABT / 2, 0, 0)]), [leaM, lm(abB)]));   // 封底（底面壓素框）＋書背（朝電話那側）
+      sh2(new T.Mesh(G.bookMerge([G.bookBox(ABW, .004, ABL, 0, ABT - .002, 0, [0, 0, 1, 0, 0, 0])]), [leaM, lm(abC)]));   // 封面
+      sh2(new T.Mesh(G.bookMerge([G.bookBox(ABW - .01, ABT - .008, ABL - .008, -.004, ABT / 2, 0, 0)]), G.bookPagesMat('#efe5cc')));   // 書頁：書口一張張紙邊
+      const TABS = ['ㄅ', 'ㄉ', 'ㄍ', 'ㄐ', 'ㄓ', 'ㄗ', 'ㄧ'], tabM = TABS.map((t, k) => M(0xffffff, { map: G.texFrom(canvas(32, 48, (g, w, h) => { g.fillStyle = ['#9c4234', '#3a5f86', '#46704a', '#b3903f'][k % 4]; g.fillRect(0, 0, w, h); g.fillStyle = '#f6efe0'; g.font = `600 22px ${FONT.serif}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, w / 2, h / 2 + 1); })), roughness: .8 }));
+      TABS.forEach((t, k) => box(.006, .008, .02, tabM[k], ab, -ABW / 2 + .001, .007 + (k % 3) * .009, -.075 + k * .025)); }   // 索引耳朵：上中下錯開，像真的電話簿
+    reg(ab, { id: 'addrbook', zone: 'reading', name: '電話簿', verb: '檢視', kind: 'view', meterSat: 132 });   // meterSat：拿在手上時大片紅皮不要被測光拉亮成磚紅（viewer.js）
     // 下層：兩本舊雜誌，沒對齊
     const mag = rdg(-1.79, LOW, -.43, .5);
-    [[0x2f4a5c, 0, 0], [0xb8923e, .012, .1]].forEach(([c, dx, ry], k) => {
-      const mc = canvas(220, 290, (g, w, h) => { g.fillStyle = '#' + c.toString(16).padStart(6, '0'); g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(245,236,214,.9)'; g.fillRect(16, 18, w - 32, 34); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(16, 70, w - 32, 150); g.fillStyle = 'rgba(245,236,214,.7)'; g.fillRect(16, 236, 90, 8); g.fillRect(16, 252, 130, 8); });
-      const mg = group(mag, dx, k * .005, dx * 2, ry); box(.2, .004, .27, M(0xeee6d4, { roughness: .9 }), mg, 0, .002, 0);
-      const mt = plane(.2, .27, M(0xffffff, { map: G.texFrom(mc), roughness: .6 }), mg, 0, .0042, 0); mt.rotation.x = -Math.PI / 2; });
+    /* 12-11 重做（4.3）：原本是兩片薄方塊貼色塊圖 → 騎馬釘的舊雜誌：封面有刊名、一張單色刻線圖、期別與日期；封底素面；三邊是一張張紙邊，裝訂那邊是摺過來的封面紙和兩根釘。
+       刊名是虛構的（不用真的雜誌名）：SIGNAL（無線電）、ATLAS（地圖與旅行）；要換改 MAGS。 */
+    const MAGS = [{ c: '#2f4a5c', ink: '#efe6d2', name: 'SIGNAL', sub: 'RADIO · ELECTRONICS', date: 'MARCH 1971', no: 'No. 114', art: 'wave', dx: 0, ry: 0 }, { c: '#a9853a', ink: '#2b2219', name: 'ATLAS', sub: 'MAPS · TRAVEL · SURVEY', date: 'AUTUMN 1968', no: 'No. 27', art: 'globe', dx: .012, ry: .1 }];
+    MAGS.forEach((mz, k) => {
+      const art = (g, w, h) => { const BT = G.bookText, lat = (wt, tr) => ({ w: wt, f: FONT.serif, tr }); g.fillStyle = mz.ink; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+        BT.hText(g, mz.name, w / 2, 50, 34, lat(600, .2)); g.fillRect(18, 60, w - 36, 1.2); g.fillRect(18, 63.5, w - 36, .5); BT.hText(g, mz.sub, w / 2, 76, 7, lat(400, .3));
+        const X = 18, Y = 88, PW = w - 36, PH = 166, INK = '#2b2620'; g.fillStyle = '#dccfb1'; g.fillRect(X, Y, PW, PH); g.save(); g.beginPath(); g.rect(X, Y, PW, PH); g.clip(); g.strokeStyle = INK; g.fillStyle = INK; g.lineCap = 'round';
+        g.lineWidth = .5; for (let j = 0; j < PH * .7; j += 2.6) { g.globalAlpha = .3 * (1 - j / (PH * .7)) + .04; g.beginPath(); g.moveTo(X, Y + j); g.lineTo(X + PW, Y + j); g.stroke(); } g.globalAlpha = 1;   // 天空的排線
+        if (mz.art === 'globe') { const cx = X + PW / 2, cy = Y + PH * .46, r = 54; g.save(); g.translate(cx, cy); g.rotate(-.4);
+          g.fillStyle = '#e4d8bc'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.save(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip(); g.lineWidth = .6; g.globalAlpha = .4; g.beginPath(); for (let t = 0; t < r * 2.2; t += 2.4) { g.moveTo(r * .1 + t, -r); g.lineTo(r * .1 + t - r * .5, r); } g.stroke(); g.restore();   // 暗面排線
+          g.lineWidth = 1.3; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); g.lineWidth = .7; [.38, .72, .93].forEach(q => { g.beginPath(); g.ellipse(0, 0, r * Math.sin(Math.acos(q)) , r, 0, 0, 7); g.stroke(); }); g.beginPath(); g.moveTo(0, -r); g.lineTo(0, r); g.stroke();
+          [-.66, -.33, 0, .33, .66].forEach(q => { const hw = r * Math.sqrt(1 - q * q); g.beginPath(); g.ellipse(0, r * q, hw, hw * .16, 0, 0, Math.PI); g.stroke(); });
+          g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, r + 6, -Math.PI * .5, Math.PI * .5); g.stroke(); g.beginPath(); g.moveTo(0, -r - 9); g.lineTo(0, -r + 1); g.moveTo(0, r - 1); g.lineTo(0, r + 9); g.stroke(); g.restore();   // 經線弧與兩極的軸
+          g.lineWidth = 1.6; g.beginPath(); g.moveTo(cx + 24, cy + r + 2); g.lineTo(cx + 6, cy + r + 20); g.stroke(); g.fillStyle = INK; g.beginPath(); g.ellipse(cx, cy + r + 24, 30, 5, 0, 0, 7); g.fill(); g.fillRect(cx - 4, cy + r + 14, 8, 8); }   // 底座
+        else { const cx = X + PW / 2, by = Y + PH - 12, ty = Y + 34; g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx - 15, by); g.lineTo(cx, ty); g.lineTo(cx + 15, by); g.stroke();
+          g.lineWidth = .7; g.beginPath(); for (let i = 0; i < 9; i++) { const u0 = i / 9, u1 = (i + 1) / 9, y0 = by + (ty - by) * u0, y1 = by + (ty - by) * u1, w0 = 15 * (1 - u0), w1 = 15 * (1 - u1), sgn = i % 2 ? 1 : -1; g.moveTo(cx - sgn * w0, y0); g.lineTo(cx + sgn * w1, y1); g.moveTo(cx - w1, y1); g.lineTo(cx + w1, y1); } g.stroke();   // 鐵塔的斜撐
+          g.beginPath(); g.arc(cx, ty - 3, 3, 0, 7); g.fill(); g.lineWidth = 1; [14, 27, 40, 53, 66].forEach((r, i) => { g.globalAlpha = 1 - i * .16; [[-.95, -.2], [Math.PI + .2, Math.PI + .95]].forEach(([a, b]) => { g.beginPath(); g.arc(cx, ty - 3, r, a, b); g.stroke(); }); }); g.globalAlpha = 1;   // 一圈圈電波
+          g.lineWidth = 1; g.beginPath(); g.moveTo(X, by); g.lineTo(X + PW, by); g.stroke(); g.lineWidth = .6; g.globalAlpha = .5; for (let j = 1; j < 4; j++) { g.beginPath(); g.moveTo(X, by + j * 3); g.lineTo(X + PW, by + j * 3); g.stroke(); } g.globalAlpha = 1; }
+        g.restore(); g.strokeStyle = mz.ink; g.lineWidth = .8; g.strokeRect(X, Y, PW, PH);
+        g.fillStyle = mz.ink; g.textAlign = 'left'; BT.hText(g, mz.date, 18, h - 22, 8, lat(600, .25)); g.textAlign = 'right'; BT.hText(g, mz.no, w - 18, h - 22, 8, lat(600, .2)); g.textAlign = 'left'; };
+      const ft = G.texFrom(realCover(220, 297, mz.c, { k: k ? 3 : 1, grain: .5, vig: .22, draw: art })), bt = G.texFrom(realCover(220, 297, mz.c, { grain: .5, vig: .22, draw: (g, w, h) => { g.strokeStyle = mz.ink; g.globalAlpha = .5; g.lineWidth = .8; g.strokeRect(18, 18, w - 36, h - 36); g.globalAlpha = 1; } }));
+      const mg = group(mag, mz.dx, k * .0042, mz.dx * 2, mz.ry);
+      const mm = new T.Mesh(G.bookMerge([G.bookBox(.2, .004, .27, 0, .002, 0, [2, 0, 1, 3, 2, 2])]), [M(mz.c, { roughness: .6 }), M(0xffffff, { map: ft, roughness: .55 }), G.bookPagesMat('#e9dfc8'), M(0xffffff, { map: bt, roughness: .6 })]); mm.castShadow = mm.receiveShadow = true; mg.add(mm);
+      [-.07, .07].forEach(z => box(.0006, .0006, .012, M(0xb9b6ae, { metalness: .8, roughness: .4 }), mg, -.1001, .002, z)); });   // 兩根騎馬釘
     reg(mag, { id: 'magazines', zone: 'reading', name: '舊雜誌', verb: '檢視', kind: 'view' });
   }
+  // 12-11 模型檢查第 6 項：書櫃頂面實測 1.948（外框最高的 1.96 是前緣線腳）→ 胸像從 1.96 降到 1.948，原本浮空 1.2 公分
   // 12-10 使用者：「繼續優化和製作模型／布局也設計一下」→ 書架頂上一尊大理石胸像（Poly Haven marble_bust_01，CC0；blender/assets/marble_bust.py），不佔地板、右牆不再只有一座矮書架
-  reg(G.node(group(S, RX - .20, 1.96, -.55, -Math.PI / 2), 'marble_bust'), { id: 'bust', zone: 'shelf', name: '大理石胸像', verb: '檢視', kind: 'view' });
+  reg(G.node(group(S, RX - .20, 1.948, -.55, -Math.PI / 2), 'marble_bust'), { id: 'bust', zone: 'shelf', name: '大理石胸像', verb: '檢視', kind: 'view' });
   // 12-10 使用者：「衣架後面沒牆裝飾很怪…但若掛上又也不合理」→ 衣帽架上方、比帽子（1.75）高的胡桃木壁架：板頂 1.98、深 20 公分、沿牆 z .27～.97，
   // 油燈在靠門那頭、三本舊書在靠書櫃那頭（模型 koros-3d/blender/assets/hall_shelf.py，原點＝托架底、貼牆）
   reg(G.node(group(S, RX, 1.798, .62, -Math.PI / 2), 'hall_shelf'), { id: 'hallshelf', zone: 'door', name: '壁架', verb: '檢視', kind: 'view' });
@@ -1726,7 +1763,19 @@ G.buildWorld = () => {
     { const PW = .148, PH = .105, gm = new T.PlaneGeometry(PW, PH, 10, 8), pp = gm.attributes.position;
       for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i), t = Math.max(0, -y / PH * 2), cx = Math.abs(x) / (PW / 2); pp.setZ(i, .0008 + t * t * .003 * (.5 + .5 * cx * cx)); }   // 下緣離牆、兩角翹一點
       gm.computeVertexNormals();
-      const card = new T.Mesh(gm, M(0xffffff, { map: pcT, roughness: .82, side: T.DoubleSide })); card.rotation.z = -.035; card.castShadow = true; card.receiveShadow = true; pc.add(card);
+      // 12-11：原本整張是雙面材質，拿起來翻到背面是正面圖的鏡像 → 背面另外一張：舊明信片的印刷格式（CARTE POSTALE、通信欄／地址欄、貼郵票的框），沒寫字
+      const pcBk = G.texFrom(canvas(G.LOW ? 512 : 1024, G.LOW ? 363 : 726, (g, cw) => { const w = 1024, h = 726, BT = G.bookText, INKC = 'rgba(70,58,44,.78)', lat = tr => ({ w: 400, f: FONT.serif, tr }); g.scale(cw / w, cw / w);
+        g.fillStyle = '#e6dbc0'; g.fillRect(0, 0, w, h); if (G.IMG['paper.webp']) { g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .6; g.drawImage(G.IMG['paper.webp'], 0, 0, w, h); g.restore(); }
+        for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(${120 + rnd(-20, 20)},${95 + rnd(-20, 20)},60,${rnd(.02, .06)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)); }
+        g.fillStyle = INKC; g.strokeStyle = INKC; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; BT.hText(g, 'CARTE POSTALE', w / 2, 92, 40, lat(.34)); g.fillRect(w / 2 - 150, 108, 300, 1.4);
+        BT.hText(g, 'CORRESPONDANCE', w * .27, 150, 15, lat(.3)); BT.hText(g, 'ADRESSE', w * .74, 150, 15, lat(.3));
+        g.fillRect(w / 2 - .8, 132, 1.6, h - 190); g.lineWidth = 1.2; g.setLineDash([2, 5]); [380, 450, 520, 590].forEach(y => { g.beginPath(); g.moveTo(w * .56, y); g.lineTo(w - 70, y); g.stroke(); }); g.setLineDash([]);
+        g.lineWidth = 1.4; g.setLineDash([7, 5]); g.strokeRect(w - 196, 150, 126, 150); g.setLineDash([]); BT.hText(g, 'TIMBRE', w - 133, 232, 13, lat(.3));
+        const eg = g.createRadialGradient(w / 2, h / 2, h * .3, w / 2, h / 2, w * .62); eg.addColorStop(0, 'rgba(120,90,40,0)'); eg.addColorStop(1, 'rgba(120,90,40,.2)'); g.fillStyle = eg; g.fillRect(0, 0, w, h); }));
+      const gmB = gm.clone(), ub = gmB.attributes.uv; for (let i = 0; i < ub.count; i++) ub.setX(i, 1 - ub.getX(i));   // 背面：同一個形狀，圖左右反過來貼（從後面看才是正的）
+      const cardG = group(pc); cardG.rotation.z = -.035;
+      const card = new T.Mesh(gm, M(0xffffff, { map: pcT, roughness: .82 })); card.castShadow = true; card.receiveShadow = true; cardG.add(card);
+      cardG.add(new T.Mesh(gmB, M(0xffffff, { map: pcBk, roughness: .9, side: T.BackSide })));
       const pin = new T.Mesh(new T.CylinderGeometry(.0055, .0058, .0022, 18), brassW); pin.rotation.x = PI / 2; pin.position.set(-.002, PH / 2 - .008, .0022); pc.add(pin); pin.castShadow = true; }
     reg(pc, { id: 'wall.postcard', zone: 'door', name: '明信片', verb: '檢視', kind: 'view' });
   }
@@ -1760,7 +1809,7 @@ G.buildWorld = () => {
   const drawGrid = () => { const g = calGrid.getContext('2d'), w = CPX, h = CPY, d = G.now(); g.clearRect(0, 0, w, h); G.paperFill(g, w, h, '#f3eee4');
     const first = new Date(calYr, calMo, 1).getDay(), days = new Date(calYr, calMo + 1, 0).getDate(), prevDays = new Date(calYr, calMo, 0).getDate(), rows = Math.ceil((first + days) / 7);
     const X0 = 56, X1 = w - 56, Y0 = 268, Y1 = h - 54, CW = (X1 - X0) / 7, CH = (Y1 - Y0) / rows, INK = '#2a2622', RED = '#a3362c';
-    g.fillStyle = INK; g.textAlign = 'left'; g.font = `700 92px ${FONT.serif}`; g.fillText('一二三四五六七八九十'.split('').concat(['十一', '十二'])[calMo] + '月', X0, 168);
+    g.fillStyle = INK; g.textAlign = 'left'; { const mt = '一二三四五六七八九十'.split('').concat(['十一', '十二'])[calMo] + '月', BT = G.bookText; BT.hText(g, mt, X0, 164, 72, Object.assign(BT.tf(mt, 600, .1), { fat: .035 })); }   // 12-11 月份原本是最粗的 92 像素字 → 明體（跟書名同一套）
     g.textAlign = 'right'; g.fillStyle = RED; g.font = `600 46px ${FONT.serif}`; g.fillText(String(calYr), X1, 168); g.fillStyle = '#7a6f62'; g.font = `500 26px ${FONT.serif}`; g.fillText(FR_MO[calMo], X1, 112);
     g.fillStyle = INK; g.fillRect(X0, 192, X1 - X0, 3); g.fillRect(X0, 200, X1 - X0, 1);   // 雙線
     g.textAlign = 'left'; g.font = `500 30px ${FONT.serif}`; '日一二三四五六'.split('').forEach((c, i) => { g.fillStyle = i ? '#5a5048' : RED; g.fillText(c, X0 + i * CW + 14, 250); });
@@ -1868,8 +1917,13 @@ G.buildWorld = () => {
   }
   // 12-09：一箱紙很重，不拿起來；「翻翻看」只出字幕。標籤空＝貼一張空白紙標
   const boxLab = filled(C.boxLabel) ? C.boxLabel : '';
-  const lab = canvas(256, 96, (g, w, h) => { g.fillStyle = '#f6efe2'; g.fillRect(0, 0, w, h); if (boxLab) { g.fillStyle = '#3b3128'; g.font = `30px ${FONT.hand}`; g.textAlign = 'center'; g.fillText(boxLab, w / 2, 58); } });
-  plane(.16, .06, M(0xffffff, { map: G.texFrom(lab) }), boxG, 0, .052, .1205);   // 紙標貼在箱子正面下半（上半是影印紙的字樣）
+  // 12-11：標籤原本是一塊純白色塊 → 一張印好框線的舊標籤紙（紙紋、泛黃、紅色細框、兩條填寫線），沒寫字也看得出是標籤
+  const lab = canvas(512, 192, g => { const w = 512, h = 192; G.paperFill(g, w, h, '#efe5cf'); g.save(); g.globalCompositeOperation = 'multiply'; const yg = g.createLinearGradient(0, 0, w, h); yg.addColorStop(0, 'rgba(226,204,150,.2)'); yg.addColorStop(1, 'rgba(200,170,110,.4)'); g.fillStyle = yg; g.fillRect(0, 0, w, h); g.restore();
+    g.strokeStyle = 'rgba(150,52,40,.7)'; g.lineWidth = 3; g.strokeRect(12, 12, w - 24, h - 24); g.lineWidth = 1; g.strokeRect(19, 19, w - 38, h - 38);
+    g.strokeStyle = 'rgba(90,70,50,.4)'; g.lineWidth = 1.2; [92, 144].forEach(y => { g.beginPath(); g.moveTo(40, y); g.lineTo(w - 40, y); g.stroke(); });
+    if (boxLab) { g.fillStyle = '#3b3128'; g.font = `44px ${FONT.hand}`; g.textAlign = 'center'; g.fillText(boxLab, w / 2, 84); g.textAlign = 'left'; }
+    const eg = g.createRadialGradient(w / 2, h / 2, h * .3, w / 2, h / 2, w * .6); eg.addColorStop(0, 'rgba(90,60,20,0)'); eg.addColorStop(1, 'rgba(90,60,20,.16)'); g.fillStyle = eg; g.fillRect(0, 0, w, h); });
+  plane(.16, .06, M(0xffffff, { map: G.texFrom(lab), roughness: .92 }), boxG, 0, .052, .1205);   // 紙標貼在箱子正面下半（上半是影印紙的字樣）
   reg(boxG, { id: 'box', zone: 'shelf', name: '紙箱', verb: '翻翻看', kind: 'use', use() { AU.play('rustle', G.wp(boxG)); if (filled(C.box)) G.sayText(G.fillText(C.box)); } });
 
   /* ================= 書的封面、書背、內頁 ================= */
