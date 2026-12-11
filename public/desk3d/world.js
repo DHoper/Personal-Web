@@ -449,7 +449,7 @@ G.buildWorld = () => {
   // 12-11 晚 使用者：「目前燈角度和光照方向根本不合理」→ v5 把燈頭挪右時光還瞄著原本的地方，燈罩朝正下、光卻斜射到左邊 30°。
   // 改成燈罩跟光同一個方向：底座 (.675,-1.555) 轉 1.05，燈頭在頂關節往左轉 87°、軸朝下 67°（lamp_repose.py .56 7 -9.5 .4276 -20.8 .05 87），
   //   燈泡在 (.39,-1.33)，罩口斜對著筆電和資料夾中間；光直接瞄模型裡的 LightAim（罩軸上 60 公分），以後重擺不會再對不上
-  const lamp = onDesk(.625, -1.568, 1.115);   // 12-12 使用者：「有些物體都放在快掉下去」→ 底座原本超出桌緣 1 公分，整座往左收 5 公分（離桌緣 4 公分），微轉讓燈罩少往窗戶移
+  const lamp = onDesk(.595, -1.568, 1.115);   // 12-12 使用者：「有些物體都放在快掉下去」→ 底座原本超出桌緣 1 公分，整座往左收 5 公分（離桌緣 4 公分），微轉讓燈罩少往窗戶移
   //   // （以下是之前的紀錄）12-11 v5 協調：坐書桌正看窗，燈罩還蓋到窗框右上角 → 底座移到桌面右後、轉 .84，燈頭往右、往人這邊（燈泡 (.43,-1.32)，高度不變 58cm）；
   //   從眼睛 (0,1.13,-.92) 投影到窗面，燈罩左緣落在 x .85（窗框外緣 .76）；光圈中心 lt 不動。底座離印台、詩冊、拉上的窗簾都還有空隙
   //   （v4：整座往右 7 公分，燈頭 x .15→.22，只讓開一半）
@@ -484,7 +484,7 @@ G.buildWorld = () => {
   reg(lamp, { id: 'lamp', zone: 'desk', name: '檯燈', verb: () => W.lamp.on ? '關燈' : '開燈', kind: 'use', use() { W.lamp.on = !W.lamp.on; AU.play('click', P(lamp)); G.say(W.lamp.on ? 'lampOn' : 'lampOff'); } });
 
   // ---- 打字機（問答） ----
-  const tw = onDesk(-.56, -1.47, .16);
+  const tw = onDesk(-.47, -1.47, .16);   // 12-12：滾筒旋鈕原本伸出桌子左緣 4 公分 → 整台往右 9 公分
   const twM = M(0x5d6670, { roughness: .4, metalness: .25 }), twDark = M(0x24262a, { roughness: .45, metalness: .3 });
   rbox(.34, .09, .27, .03, twM, tw, 0, .05, 0);
   rbox(.3, .05, .1, .02, twM, tw, 0, .11, -.06);
@@ -573,14 +573,14 @@ G.buildWorld = () => {
     const s = Math.sin(tilt);
     if (prev) { const xm = Math.min(prev.w, wd), f = x => prev.th * Math.cos(prev.a) + (prev.w - x) * prev.s - (wd - x) * s; stackY += Math.max(f(0), f(xm)) + .0003; }
     // 書長沿 x、書背朝房間（-z）；左邊是收音機（到 x≈-1.06）、右邊是乾燥花（x≈-.62）；書口那邊的底貼在 stackY
-    bk.position.set(XL + .238 + rnd(-.004, .012), stackY + wd * s, -1.262 + rnd(-.008, .008)); bk.rotation.set(0, -Math.PI + rnd(-.06, .06), -tilt); S.add(bk);   // 12-11 配置 v4：矮櫃搬進靠窗壁龕（正面朝 +x）→ 書疊跟著搬、轉 -90°，書背還是朝房間
+    bk.position.set(XL + .238 + rnd(-.004, .012), stackY + wd * s, -1.232 + rnd(-.008, .008)); bk.rotation.set(0, -Math.PI + rnd(-.06, .06), -tilt); S.add(bk);   // 12-11 配置 v4：矮櫃搬進靠窗壁龕（正面朝 +x）→ 書疊跟著搬、轉 -90°，書背還是朝房間
     prev = { w: wd, th, s, a: tilt };
     const jd = bookDef(bk, `${jid}.${i + 1}`, title ? `「${title}」小冊` : '小冊', '翻開', title || '小冊', '', 'credenza'); if (wk.card) jd.card = () => wk.card;   // 閱讀欄是整段文字，不跟頁走
     reg(bk, jd);
   });
 
   // ---- 相框：正面一張不露臉的照片（12-09 真人照拿掉，暫用風景圖），背面手寫幾行＋一個日子 ----
-  const fr = onDesk(-.70, -1.91, .6);   // 轉約 .6 正對坐姿的眼睛；12-10 窗簾改回固定長度 → 往後退 3 公分，整個在拉上的布後面（布背面 z -1.83）
+  const fr = onDesk(-.66, -1.91, .6);   // 轉約 .6 正對坐姿的眼睛；12-10 窗簾改回固定長度 → 往後退 3 公分，整個在拉上的布後面（布背面 z -1.83）
   const frW = .12, frH = .16;
   const frIn = group(fr, 0, frH / 2 + .002, 0); frIn.rotation.x = -.18;
   rbox(frW, frH, .014, .004, M(0xb3814f, { roughness: .5 }), frIn);
@@ -847,7 +847,7 @@ G.buildWorld = () => {
   } });
   // 12-09：資料夾 6 頁照 CONTENT.folder（我是誰、做事的順序、開工前會問的事、在意的事、卡住的時候、工作以外）
   const pf = G.makeBook({ w: .21, h: .3, th: .028, ct: .005, color: '#3a2e26', coverCanvas: pfCover, pages: (RS ? RS.folder(C.folder) : C.folder || []).map((p, i, all) => p.rows ? dossierPage(p, i, all.length) : folderPage(p)), paper: '#f7f1e3', skin: 'morocco', skinAmt: .35, skinNs: .6, rough: .62, backCanvas: pfBack, inner: '#8d7a62' });
-  pf.position.set(.15, TOPY + .0005, -1.50); pf.rotation.y = -.1; S.add(pf);   // 12-10 筆電右邊、檯燈底下
+  pf.position.set(.15, TOPY + .0005, -1.535); pf.rotation.y = -.1; S.add(pf);   // 12-10 筆電右邊、檯燈底下
   reg(pf, bookDef(pf, 'folder', '資料夾', '翻開', RS && RS.has ? '個人檔案' : '資料夾', '', 'desk'));
 
   // ---- 筆記本：攤開那頁是手寫待辦（12-09 從「書架目錄」改；位置往前讓開檯燈座） ----
@@ -875,7 +875,7 @@ G.buildWorld = () => {
       ln += ls.length + 1; }); };   // 每項之間空一行
   const nbPages = [{ html: '' }, { draw: todoDraw, html: '<ul class="todo">' + (C.todo || []).map(it => `<li${it.x ? ' class="x"' : ''}>${it.x ? '☑' : '☐'} ${esc(it.t)}</li>`).join('') + '</ul>' }];
   const nb = G.makeBook({ w: .15, h: .21, th: .016, ct: .0025, color: '#6e5a4c', coverCanvas: nbCover, pages: nbPages, spiral: 1, ruled: 1, pageRes: 1024, paper: '#f7f2e6', skin: 'board', skinAmt: .5, skinNs: .35, rough: .92, backCanvas: nbBack, inner: '#8b7a64' });
-  nb.position.set(.44, TOPY + .0005, -1.39); nb.rotation.y = -.12; S.add(nb);
+  nb.position.set(.43, TOPY + .0005, -1.385); nb.rotation.y = -.12; S.add(nb);
   reg(nb, bookDef(nb, 'notebook', '筆記本', '翻開', '筆記本', '', 'desk'));
   // 郵票冊 12-09 移到書架 .45 層、地球儀旁（見書架段）
 
@@ -1065,7 +1065,7 @@ G.buildWorld = () => {
 
   // ---- 馬克杯：右手邊，坐著拿得到、熱氣看得到。只摸，不喝（那是主人的咖啡） ----
   // 12-10 使用者：「杯子那邊穿模」→ 原本 (.24,-1.50) 跟資料夾右緣（x 到 .24）疊在一起；移到資料夾和詩冊（x .42 起）中間的空位
-  const mug = onDesk(.335, -1.275, -1.35);   // 12-12 使用者：「有些物體都放在快掉下去」→ 杯底原本貼著桌緣（0.3 公分）→ 往裡收到 8 公分，杯耳轉到右手邊
+  const mug = onDesk(.31, -1.30, -1.35);   // 12-12 使用者：「有些物體都放在快掉下去」→ 杯底原本貼著桌緣（0.3 公分）→ 往裡收到 8 公分，杯耳轉到右手邊
   const mugM = M(0xf4efe4, { roughness: .35 });
   const mugBody = cyl(.038, .034, .092, mugM, mug, 0, .046, 0);
   const handle = new T.Mesh(new T.TorusGeometry(.024, .007, 10, 20, Math.PI), mugM); handle.position.set(.04, .05, 0); handle.rotation.z = -Math.PI / 2; handle.castShadow = true; mug.add(handle);
@@ -1079,15 +1079,16 @@ G.buildWorld = () => {
   W.anim.push((dt, t) => { W.steam.forEach(s => { const k = (t * .35 + s.ph) % 1; s.sp.position.set(Math.sin(t + s.ph * 6) * .01, .1 + k * .12, 0); s.sp.material.opacity = W.mug.level > 0 ? Math.sin(k * Math.PI) * .45 : 0; s.sp.scale.set(.05 + k * .04, .09 + k * .05, 1); }); });
 
   // ---- 印台 + 馬來貘印章 ----
-  const ink = G.node(onDesk(.675, -1.315), 'ink_pad');
+  // 12-12 使用者：「放在邊緣」→ 印台、印章原本擺在桌子最右邊；移到資料夾和檯燈中間的空位（燈光底下）
+  const ink = G.node(onDesk(.432, -1.60), 'ink_pad');
   cyl(.04, .04, .018, M(0x8a8f96, { metalness: .6, roughness: .35 }), ink, 0, .009, 0);
   cyl(.034, .034, .002, M(0xa3362c, { roughness: .9 }), ink, 0, .019, 0);
   reg(ink, { id: 'inkpad', zone: 'desk', name: '印台', verb: '拿起', kind: 'inspect', inspect: { d: .3, s: 1.6, yaw: -.3, pitch: .8 } });   // 12-11：原本拿起來是正側面一條鐵邊，俯一點才看得到印泥
-  const stp = G.node(onDesk(.685, -1.405), 'stamp');
+  const stp = G.node(onDesk(.445, -1.685), 'stamp');
   cyl(.016, .022, .02, M(0x6b4a33), stp, 0, .01, 0); cyl(.012, .014, .05, M(0x8a5a3a, { roughness: .5 }), stp, 0, .045, 0); ball(.018, M(0x8a5a3a, { roughness: .5 }), stp, 0, .075, 0);
   const stampTex = G.tex('stamp-tapir.webp'); const decalM = new T.MeshBasicMaterial({ map: stampTex, transparent: true, opacity: .8, color: 0xd9776a, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   // 12-09：蓋章卡（一疊小卡，最上面一張）：印子只蓋在卡上 3×3 的格位、掛在卡片底下（拿起卡片會跟著走）；蓋滿 9 個換一張新的
-  const sCard = onDesk(.19, -1.27, .1);
+  const sCard = onDesk(.165, -1.305, .1);
   // 卡面原本是一張什麼都沒印的素色卡，拿起來或檢視時只看到一片白 → 印上細框和九個蓋章的格位（位置跟下面蓋章的 3×3 格位一致）
   // 12-11：原本是兩張零厚度的平面 → 一疊卡片（側面看得到一張張卡邊，約 2.6 公釐）、最底下一張沒對齊；最上面那張的圖放大 2 倍、紙有纖維起伏
   const SCH = .0026, SCK = HI2 ? 2 : 1, scN = G.paperNormal ? G.paperNormal() : null;
@@ -1593,7 +1594,8 @@ G.buildWorld = () => {
       g.fillStyle = '#7c2e23'; g.fillRect(0, 0, w, 54); g.fillStyle = '#fbf3e0'; g.textAlign = 'center'; BT.hText(g, '電話留言', w / 2, 43, 15, BT.tf('電話留言', 600, .6)); g.fillRect(48, 49, w - 96, .8); g.textAlign = 'left';
       ['致', '來電', '時間', '電話'].forEach((t, i) => { const y = 96 + i * 38; g.fillStyle = '#7a5040'; BT.hText(g, t, 18, y, 13, BT.tf(t, 600, .25)); g.strokeStyle = 'rgba(122,80,64,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(62, y + 4); g.lineTo(w - 16, y + 4); g.stroke(); });
       g.strokeStyle = 'rgba(122,80,64,.32)'; g.lineWidth = 1; for (let y = 256; y < h - 10; y += 22) { g.beginPath(); g.moveTo(16, y); g.lineTo(w - 16, y); g.stroke(); } });
-    const pad = rdg(-1.639, TT, -.487, .35);   // 12-10 電話簿放大後，便條挪到電話右前方
+    const pad = group(S, -.8615, TT, 1.2605, .28 + RDA);   // 12-12 使用者：「放在邊緣」→ 電話、電話簿、便條＋鉛筆用外形算過最密的排法，離桌緣都有 6.5 公分
+    //   // 12-10 電話簿放大後，便條挪到電話右前方
     { const sh2 = m => { m.castShadow = m.receiveShadow = true; pad.add(m); return m; }, pn = G.paperNormal ? G.paperNormal() : null;
       sh2(new T.Mesh(G.bookMerge([G.bookBox(.079, .0014, .106, 0, .0007, 0, 0)]), M(0xffffff, { map: G.texFrom(nbBack), roughness: .95 })));   // 灰紙板底，比紙大一圈（跟筆記本封底同一張紙板圖）
       sh2(new T.Mesh(G.bookMerge([G.bookBox(.074, .0098, .1, 0, .0063, .001, 0)]), G.bookPagesMat('#f1e9d6')));   // 一疊紙
@@ -1609,7 +1611,7 @@ G.buildWorld = () => {
     reg(pad, { id: 'phonepad', zone: 'reading', name: '電話留言便條', verb: '檢視', kind: 'view' });
     // 12-10 使用者：「電話旁可以放個電話本之類的」（原本那本皮面通訊錄 9×13 公分，從房間中央看不出來）→ 放大成真的電話簿：14×20 公分、3.4 公分厚，
     // 平放在電話前面、書名朝房間中央；封面燙金大字「電話簿」＋話筒圖樣，書口一排注音索引耳朵，看得到一頁一頁的紙層
-    const ab = rdg(-1.712, TT, -.3265, Math.PI / 2 + .12);   // 本地 -z（封面字的上方）朝牆、書口（本地 -x）朝扶手椅
+    const ab = group(S, -.682, TT, 1.2171, Math.PI / 2 + .132 + RDA);   // 本地 -z（封面字的上方）朝牆、書口（本地 -x）朝扶手椅
     /* 12-11 重做：封面原本是 104 像素最粗的大金字加卡通話筒、皮面是一張圖拉大貼上 → 深色舊皮（跟書同一批料子，有毛孔起伏）、細的暗金雙線框、明體小字、細線刻的話筒徽；
        封底只壓一圈素框；書口是一張張紙邊（跟書同一套）。 */
     { const ABW = .14, ABL = .2, ABT = .034, COL = '#4a1b17', sk = G.bookSkin('leather'), skO = sk ? { skin: sk, amt: .42, ns: .65, rough: .55 } : null;
@@ -1698,7 +1700,7 @@ G.buildWorld = () => {
   // 12-11 配置 v4（使用者：壁爐深色、搬到左牆中段；空間要像真人住、不擋手擋腳）：俯視圖與走道檢查 koros-3d/renders/layout_v4/（tools/layout_v4_plan.py）
   // 扶手椅：坐下朝窗和書桌、壁爐在左前方約 40°（原本朝向的意思）→ 放在胸牆靠門那側、背靠前牆；左手邊是貘窩（壁龕裡），右手前方小圓桌放電話、左後角落地燈（燈罩從左肩上方照過來，坐著伸手拿得到）
   // 矮櫃：嵌進胸牆靠窗那個壁龕（正面朝房內，門打開的範圍空著），上面 Koros 像、水仙，牆上巴別塔；馬拉巴栗在窗牆左段，跟窗右邊的邊桌盆栽對稱
-  const RPH = rdP(-1.8605, -.512);   // 12-12 使用者：「有些物體都放在快掉下去」→ 電話、電話簿都往桌心收，離桌緣 4 公分左右
+  const RPH = [-.7421, 1.4006];   // 12-12 使用者：「有些物體都放在快掉下去」→ 電話、電話簿都往桌心收，離桌緣 4 公分左右
   [['armchair', -1.45, 0, 1.45, Math.PI, [-1.87, 1.09, -1.03, 1.81]], ['floor_lamp', -2.04, 0, 1.80, -.98, [-2.21, 1.63, -1.87, 1.97]],
    ['credenza', XL + .198, 0, -1.375, Math.PI / 2, [XL, -1.85, XL + .39, -.90]], ['reading_table', RT1[0], 0, RT1[1], RDA, [-1.03, 1.02, -.47, 1.58]], ['phone', RPH[0], .55, RPH[1], 1.57 + RDA], ['vase', XL + .165, CRED_TOP, -1.015, Math.PI / 2], ['koros_statue', XL + .515, 1.02, 0, Math.PI / 2],   // 12-11 晚：矮櫃靠窗那頭放留聲機 → Koros 像移到壁爐檯正中間（柱頭、陶瓶在兩邊）
   
@@ -1710,7 +1712,7 @@ G.buildWorld = () => {
   /* ---- 留聲機（12-11 晚 使用者：「歌曲感覺應該改成唱片機耶？看放哪」） ----
      放矮櫃靠窗那頭、《巴別塔》底下：不佔走道、不加家具，站著順手。桌上型手搖留聲機（koros-3d/blender/assets/gramophone.py），跟那五首 1916～1925 年的 78 轉唱片同年代
      按一下：搖發條 → 唱片轉起來 → 唱臂擺過去 → 唱針落下才出聲；放著再按＝換一張；最後一張再按＝收起來。一張放完自動換下一張 */
-  { const gmG = group(S, XL + .183, CRED_TOP, -1.60, Math.PI / 2), GP = [XL + .23, CRED_TOP + .2, -1.60]; gmG.scale.setScalar(.9);   // 12-12 使用者：「有些物體都放在快掉下去」→ 跟矮櫃一樣深、前緣只剩 1 公分，搖把伸出櫃子外 → 縮成九成，前緣留 5 公分、搖把收在櫃面上
+  { const gmG = group(S, XL + .183, CRED_TOP, -1.57, Math.PI / 2), GP = [XL + .23, CRED_TOP + .2, -1.57]; gmG.scale.setScalar(.9);   // 12-12 使用者：「有些物體都放在快掉下去」→ 跟矮櫃一樣深、前緣只剩 1 公分，搖把伸出櫃子外 → 縮成九成，前緣留 5 公分、搖把收在櫃面上
     rbox(.39, .16, .31, .006, M(0x4a281a, { roughness: .45 }), gmG, 0, .08, 0); const ph0 = cyl(.125, .125, .004, M(0x0c0b0a, { roughness: .3 }), gmG, -.036, .178, .005);
     AU.phono.pos = GP;
     const A0 = -.516, A1 = -1.31, N = AU.STATIONS.length;   // 唱臂角度：唱針在最外圈、最內圈（gramophone.py 印出來的）
