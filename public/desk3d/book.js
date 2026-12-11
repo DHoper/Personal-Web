@@ -519,13 +519,32 @@ G.paperNormal = () => {
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = sm(x + 1, y) - sm(x - 1, y), dy = sm(x, y + 1) - sm(x, y - 1), q = (y * N + x) * 4; d[q] = 128 - dx * 110; d[q + 1] = 128 + dy * 110; d[q + 2] = 255; d[q + 3] = 255; } g.putImageData(im, 0, 0); });
   const t = new G.T.Texture(c); t.needsUpdate = true; t.anisotropy = 4; return (G._paperN = t);
 };
-// 大理石紋襯頁（梳紋）：精裝書翻開封面，左邊貼在封面內側的那張
+// 襯頁：精裝書翻開封面，左邊貼在封面內側的那張（書溝在右邊）
 G.endpaper = (g, w, h, seed, col) => {
   // 12-11：襯頁一律素色紙。梳紋試過兩版：原版太鮮豔、花樣太大；縮小壓灰後像毛衣布料 → 不用花紋，只留紙本身的雲斑與紙紋
+  // 12-12：雲斑太大太重，佔了翻開畫面的一半、像一塊毛氈 → 素色直紋紙：雲斑只留很淡的幾塊；細直紋（簾紋）＋幾道橫的鏈紋；
+  //        三邊一圈壓痕（底下是封皮折進來的包邊，襯紙貼過去高起一階，兩個角斜接）；書溝一道折痕和幾條細皺；外緣摸舊發亮。一套畫法，只變顏色和種子
   g.fillStyle = col || '#3f3229'; g.fillRect(0, 0, w, h);
   let q = (seed >>> 0) || 7; const R = () => (q = (Math.imul(q, 1664525) + 1013904223) >>> 0) / 4294967296;
-  for (let i = 0; i < 26; i++) { const x = R() * w, y = R() * h, rr = (.12 + R() * .3) * w, gr = g.createRadialGradient(x, y, 0, x, y, rr), dk = R() < .5; gr.addColorStop(0, dk ? 'rgba(0,0,0,.05)' : 'rgba(255,240,215,.022)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+  const LT = a => `rgba(255,242,218,${a})`, DK = a => `rgba(0,0,0,${a})`;
+  for (let i = 0; i < 7; i++) { const x = R() * w, y = R() * h, rr = (.3 + R() * .4) * w, gr = g.createRadialGradient(x, y, 0, x, y, rr), dk = R() < .5; gr.addColorStop(0, dk ? DK(.03) : LT(.016)); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
   g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .6; const im = G.IMG['paper.webp']; if (im) g.drawImage(im, 0, 0, w, h); g.restore();
+  for (let x = R() * 4; x < w; x += 4) { g.fillStyle = DK(.018 + R() * .034); g.fillRect(x, 0, 1.1, h); g.fillStyle = LT(.008 + R() * .014); g.fillRect(x + 2, 0, 1, h); }                 // 直紋，約 1 公釐一道
+  for (let y = h * .05 + R() * 30; y < h; y += 112 + R() * 8) { g.fillStyle = LT(.022); g.fillRect(0, y, w, 1.6); g.fillStyle = DK(.02); g.fillRect(0, y + 1.6, w, 1); }                 // 鏈紋，約 2.5 公分一道
+  // 包邊壓痕：上、下、書口三邊往裡約 1.1 公分
+  const t = w * .082, y1 = h - t;
+  g.fillStyle = LT(.035); g.fillRect(0, 0, w, t); g.fillRect(0, y1, w, t); g.fillRect(0, t, t, y1 - t);
+  const step = (ax, ay, bx, by, nx, ny) => { g.lineWidth = 1.5; g.strokeStyle = LT(.11); g.beginPath(); g.moveTo(ax - nx, ay - ny); g.lineTo(bx - nx, by - ny); g.stroke(); g.lineWidth = 2; g.strokeStyle = DK(.13); g.beginPath(); g.moveTo(ax + nx, ay + ny); g.lineTo(bx + nx, by + ny); g.stroke();
+    const gr = g.createLinearGradient(ax, ay, ax + nx * 9, ay + ny * 9); gr.addColorStop(0, DK(.08)); gr.addColorStop(1, DK(0)); g.fillStyle = gr; g.fillRect(Math.min(ax, bx), Math.min(ay, by) - (ny < 0 ? 9 : 0), nx ? 9 : bx - ax, ny ? 9 : by - ay); };
+  step(t, t, w, t, 0, 1.3); step(t, y1, w, y1, 0, -1.3); step(t, t, t, y1, 1.3, 0);
+  g.lineWidth = 1.2; [[0, 0, t, t], [0, h, t, y1]].forEach(([ax, ay, bx, by]) => { g.strokeStyle = DK(.14); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.strokeStyle = LT(.07); g.beginPath(); g.moveTo(ax + 1.4, ay); g.lineTo(bx + 1.4, by); g.stroke(); });   // 兩個角：包邊斜接的那條縫
+  // 書溝：封面一開一合，襯紙在這裡折出一道溝，旁邊幾條細皺
+  const hx = w * .955; { const gr = g.createLinearGradient(hx - 7, 0, hx + 7, 0); gr.addColorStop(0, DK(0)); gr.addColorStop(.42, DK(.2)); gr.addColorStop(.5, DK(.3)); gr.addColorStop(.62, LT(.1)); gr.addColorStop(1, LT(0)); g.fillStyle = gr; g.fillRect(hx - 7, 0, 14, h); }
+  for (let i = 0; i < 22; i++) { const y = R() * h, l = 5 + R() * 16; g.strokeStyle = DK(.06 + R() * .1); g.lineWidth = .8; g.beginPath(); g.moveTo(hx - l * R(), y); g.lineTo(hx + l, y + (R() - .5) * 5); g.stroke(); }
+  // 外緣和兩個外角摸舊
+  [[0, 0, 12, 0], [0, 0, 0, 10], [0, h, 0, h - 10]].forEach(([x0, y0, x1, y1]) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, LT(.09)); gr.addColorStop(1, LT(0)); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  [[0, 0], [0, h]].forEach(([x, y]) => { const gr = g.createRadialGradient(x, y, 0, x, y, w * .11); gr.addColorStop(0, LT(.13)); gr.addColorStop(1, LT(0)); g.fillStyle = gr; g.fillRect(0, y ? h - w * .11 : 0, w * .11, w * .11); });
+  for (let i = 0; i < 60; i++) { g.fillStyle = R() < .6 ? DK(R() * .12) : LT(R() * .08); g.fillRect(R() * w, R() * h, 1 + R() * 1.6, 1 + R() * 1.6); }
 };
 // 扉頁：書名、作者、一道線、一個小記號；note＝主人用鉛筆寫的一行
 G.titlePage = o => (g, w, h) => {
