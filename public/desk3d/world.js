@@ -1169,7 +1169,6 @@ G.buildWorld = () => {
   const corkT = G.tex('cork-real.webp'), fw = .036, fd = .028;
   corkT.wrapS = corkT.wrapT = T.RepeatWrapping; corkT.repeat.set((cbW - fw * 2) / .4096, (cbH - fw * 2) / .4096);
   plane(cbW - fw * 2 + .004, cbH - fw * 2 + .004, M(0xffffff, { map: corkT, bumpMap: corkT, bumpScale: .0007, roughness: .95 }), cb, 0, 0, .012).receiveShadow = true;
-  const fwTex = W.fwTex || (W.fwTex = ['frame-wood.webp', 'frame-wood-n.webp'].map((n, i) => { if (!G.hasImg(n)) return null; const t = G.tex(n); t.wrapS = t.wrapT = T.RepeatWrapping; if (i) t.encoding = T.LinearEncoding; return t; }));
   // 12-11 協調：框原本用 frame-wood 圖，偏粉灰又滿是凹坑像漂流木 → 跟護牆板同一種深胡桃木（平滑的木紋、顏色壓深），小畫框共用
   woodTex.wrapS = woodTex.wrapT = T.RepeatWrapping;
   const cbFrameM = W.walnutM = M(0xffffff, { map: woodTex, color: 0x6a4a34, roughness: .4 });
@@ -1471,7 +1470,7 @@ G.buildWorld = () => {
   W.anim.push(dt => { if (W.cube.t > 0) { W.cube.t = Math.max(0, W.cube.t - dt * 2); W.cube.mesh.rotation.y += dt * 9 * W.cube.t; W.cube.mesh.rotation.x += dt * 5 * W.cube.t; } });
   const pf2 = group(sh, decoX, levels[3] + .0125, -.05);
   // 12-11 精修：原本是一塊圓角板貼一張圖 → 四根斜接的木條（倒角、紋路順著木條，跟牆上畫框共用同一張木紋）、米色卡紙開窗、畫、玻璃、背板與後面的立架
-  { const fr = group(pf2, 0, .05, 0); fr.rotation.x = -.15; const FW = .13, FH = .1, bw = .011, fdp = .009, ftx = W.fwTex || [null, null];
+  { const fr = group(pf2, 0, .05, 0); fr.rotation.x = -.15; const FW = .13, FH = .1, bw = .011, fdp = .009;
     const frM2 = W.walnutM || M(0x4a3020, { roughness: .5 });   // 12-11：跟軟木板框同一種深胡桃木
     [[FW, 0, -FH / 2], [FH, FW / 2, 0], [FW, 0, FH / 2], [FH, -FW / 2, 0]].forEach(([L, x, y], k) => { const sp = new T.Shape(); sp.moveTo(-L / 2, 0); sp.lineTo(L / 2, 0); sp.lineTo(L / 2 - bw, bw); sp.lineTo(-L / 2 + bw, bw); sp.closePath();
       const eg = new T.ExtrudeGeometry(sp, { depth: fdp - .003, bevelEnabled: true, bevelThickness: .0015, bevelSize: .0015, bevelOffset: -.0015, bevelSegments: 2 }), uv = eg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / .3 + k * .31, uv.getY(i) / .3 + k * .17);
@@ -1774,20 +1773,39 @@ G.buildWorld = () => {
   const hangArt = (p, x, y, z, ry, img, w, h, o = {}) => {
     const g = group(p, x, y, z, ry), fw = o.fw || .035, fd = o.fd || .03, mat = o.mat || 0;
     // 12-09 晚 使用者：「裱框部分材質也沒處理好」→ 原本是四根素色方塊對接；改成有線腳斷面（外高內低、內側一道凹槽）的木條、四角 45° 斜接，貼木紋（a/frame-wood.webp 灰階，顏色各框自己乘）
-    const [fwT, fwN] = W.fwTex || [null, null];   // 12-11：木紋跟軟木板框、小畫框共用同一份（原本每幅畫各開一份）
-    // 12-11：木框跟軟木板框同樣的問題（frame-wood 圖滿是凹坑、偏灰，像漂流木）→ 平滑的深色木紋，各框的深淺照原本的顏色；油畫的金框（o.oil）維持原樣
-    const frM = o.oil ? M(fwT ? new T.Color(o.frame || 0x4a3020).multiplyScalar(1.12).getHex() : (o.frame || 0x4a3020), { map: fwT, normalMap: fwN, roughness: .5 })
-      : M(0xffffff, { map: woodTex, color: new T.Color(o.frame || 0x4a3020).multiplyScalar(1.9).getHex(), roughness: .42 });
-    const PROF = [[0, 0], [0, .86], [.07, 1], [.34, 1], [.42, .9], [.5, .93], [.58, .72], [.8, .6], [.86, .5], [1, .46], [1, 0]];   // [離外緣（×fw）, 高度（×fd）]
+    // 12-11：木框跟軟木板框同樣的問題（frame-wood 圖滿是凹坑、偏灰，像漂流木）→ 平滑的深色木紋，各框的深淺照原本的顏色
+    // 12-11 晚 協調：油畫那個金框還是凹坑木紋、像夾板條 → 老油畫的鍍金框：外緣一圈圓線、往裡一道大凹弧、一圈小圓珠線、平帶、內口一道唇；金箔偏暗偏舊、看得到一張張金箔的接縫、凹處積灰、凸處和四角磨出底下的紅色底漆（外框尺寸不變）
+    const gilt = !!o.oil;
+    const PROF = gilt ? [[0, 0, 1], [0, .5, 1], [.035, .62], [.07, .66, 1], [.09, .88], [.115, .97], [.15, 1], [.2, 1], [.235, .97], [.26, .9, 1], [.3, .83], [.36, .74], [.43, .66], [.5, .61], [.56, .58], [.6, .57, 1], [.625, .65], [.65, .7], [.675, .71], [.7, .69], [.725, .64], [.74, .57, 1], [.82, .55], [.87, .56, 1], [.89, .61], [.925, .61], [.96, .54], [1, .46, 1], [1, 0, 1]]
+      : [[0, 0], [0, .86], [.07, 1], [.34, 1], [.42, .9], [.5, .93], [.58, .72], [.8, .6], [.86, .5], [1, .46], [1, 0]];   // [離外緣（×fw）, 高度（×fd）, 1＝稜線（不抹圓）]
+    const NP = PROF.length, arcs = [0], segN = []; for (let i = 1; i < NP; i++) { const dd = (PROF[i][0] - PROF[i - 1][0]) * fw, dz = (PROF[i][1] - PROF[i - 1][1]) * fd, l = Math.hypot(dd, dz) || 1; arcs.push(arcs[i - 1] + l); segN.push([dz / l, dd / l]); }
+    const arcT = arcs[NP - 1], ptN = (i, s) => { if (!gilt || PROF[i][2] || i === 0 || i === NP - 1) return segN[s]; const a = segN[i - 1], b = segN[i], x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+    let frM;
+    if (gilt) { const GK = HI2 ? 2 : 1, GW = 1024, GH = 128, yA = i => arcs[i] / arcT * GH;
+      const gT = G.texFrom(canvas(GW * GK, GH * GK, g => { g.scale(GK, GK); g.fillStyle = '#8b763b'; g.fillRect(0, 0, GW, GH);
+        for (let i = 0; i < 90; i++) { const x = rnd(0, GW), y = rnd(0, GH), r = rnd(14, 60), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rnd(0, 1) > .35 ? '58,40,16' : '176,150,84'},${rnd(.06, .16)})`); gr.addColorStop(1, 'rgba(58,40,16,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r * .4, 2 * r, r * .8); }   // 年久的色調不均（有的地方蒙了一層褐、有的還亮）
+        for (let i = 0; i < 1500; i++) { g.strokeStyle = `rgba(${rnd(0, 1) > .5 ? '236,200,112' : '74,52,18'},${rnd(.03, .1)})`; g.lineWidth = rnd(.4, 1.4); const x = rnd(-20, GW), y = rnd(0, GH); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(8, 60), y + rnd(-.6, .6)); g.stroke(); }   // 金箔刷痕
+        for (let x = rnd(20, 60); x < GW; x += rnd(62, 84)) { for (let y = 0; y < GH; y += rnd(10, 26)) { const hh = rnd(6, 20), dx = rnd(-1.5, 1.5); g.fillStyle = `rgba(58,40,14,${rnd(.04, .1)})`; g.fillRect(x + dx, y, rnd(.6, 1.1), hh); g.fillStyle = `rgba(226,196,116,${rnd(.02, .06)})`; g.fillRect(x + dx + 1.2, y, rnd(2, 5), hh); } }                                              // 一張張金箔的接縫
+        const band = (i0, i1, col, a, feather) => { const y0 = yA(i0), y1 = yA(i1), gr = g.createLinearGradient(0, y0 - feather, 0, y1 + feather), f = feather / (y1 - y0 + 2 * feather); gr.addColorStop(0, `rgba(${col},0)`); gr.addColorStop(f, `rgba(${col},${a})`); gr.addColorStop(1 - f, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(0, y0 - feather, GW, y1 - y0 + 2 * feather); };
+        band(2, 4, '38,30,18', .6, 2); band(11, 15, '38,30,18', .55, 5); band(15, 16, '34,26,14', .6, 1.5); band(20, 23, '38,30,18', .62, 2); band(26, 27, '34,26,14', .5, 1.5); band(0, 1, '40,28,14', .45, 0); band(13, 15, '108,100,84', .14, 2); band(21, 22, '108,100,84', .12, 1);                                             // 凹處積灰
+        for (let i = 0; i < 700; i++) { const k = [[2, 4], [12, 15], [21, 23]][i % 3]; g.fillStyle = `rgba(30,22,10,${rnd(.08, .25)})`; g.fillRect(rnd(0, GW), rnd(yA(k[0]), yA(k[1])), rnd(.6, 2.4), rnd(.5, 1.4)); }
+        band(5, 8, '226,198,122', .14, 1); band(17, 19, '226,198,122', .18, .5); band(24, 25, '226,198,122', .12, .5);                                                                                                                                   // 凸處被擦亮
+        const rub = (i0, i1, n, x0, x1) => { for (let i = 0; i < n; i++) { const x = rnd(x0, x1), y = rnd(yA(i0), yA(i1)); for (let j = 0, m = 2 + rnd(0, 4) | 0; j < m; j++) { g.fillStyle = `rgba(${92 + rnd(-12, 12) | 0},${38 + rnd(-6, 6) | 0},26,${rnd(.18, .5)})`; g.beginPath(); g.ellipse(x + rnd(-5, 5), y + rnd(-.8, .8), rnd(.8, 3.6), rnd(.35, .9), 0, 0, 7); g.fill(); } } };
+        rub(4, 6, 46, 0, GW); rub(8, 9, 40, 0, GW); rub(17, 19, 34, 0, GW); rub(24, 25, 30, 0, GW); [[0, 34], [GW - 34, GW]].forEach(([a, b]) => { rub(4, 9, 34, a, b); rub(16, 20, 16, a, b); rub(23, 26, 14, a, b); });                                 // 凸處和四角磨出紅色底漆
+        for (let i = 0; i < 6; i++) { const x = rnd(10, GW - 10), y = rnd(yA(4), yA(9)); for (let j = 0; j < 3; j++) { const r = rnd(.5, 1.3), dx = rnd(-1.2, 1.2), dy = rnd(-.6, .6), a = rnd(0, 3); g.fillStyle = 'rgba(86,36,24,.6)'; g.beginPath(); g.ellipse(x + dx, y + dy, r + .5, r * .6 + .4, a, 0, 7); g.fill(); g.fillStyle = '#b3a78c'; g.beginPath(); g.ellipse(x + dx, y + dy, r, r * .6, a, 0, 7); g.fill(); } }   // 幾處碰掉金箔、露出白色石膏底
+        for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(26,18,8,${rnd(.2, .55)})`; g.beginPath(); g.arc(rnd(0, GW), rnd(0, GH), rnd(.3, .8), 0, 7); g.fill(); }
+        [[0, 1], [GW, -1]].forEach(([x, s]) => { const gr = g.createLinearGradient(x, 0, x + s * 10, 0); gr.addColorStop(0, 'rgba(30,20,8,.55)'); gr.addColorStop(1, 'rgba(30,20,8,0)'); g.fillStyle = gr; g.fillRect(Math.min(x, x + s * 10), 0, 10, GH); }); }));   // 斜接縫裡的汙垢
+      frM = M(0xffffff, { map: gT, bumpMap: gT, bumpScale: .0005, metalness: .48, roughness: .52 }); }
+    else frM = M(0xffffff, { map: woodTex, color: new T.Color(o.frame || 0x4a3020).multiplyScalar(1.9).getHex(), roughness: .42 });
     const Wo = w / 2 + mat + fw, Ho = h / 2 + mat + fw;
     [[2 * Wo, 0, Ho, 0], [2 * Ho, Wo, 0, -Math.PI / 2], [2 * Wo, 0, -Ho, Math.PI], [2 * Ho, -Wo, 0, Math.PI / 2]].forEach(([Lo, fx, fy, rz], si) => {
-      const P3 = [], UV = []; let arc = 0;
-      for (let i = 0; i < PROF.length - 1; i++) {
-        const [t0, z0] = PROF[i], [t1, z1] = PROF[i + 1], d0 = t0 * fw, d1 = t1 * fw, a0 = arc; arc += Math.hypot(d1 - d0, (z1 - z0) * fd); const a1 = arc;
-        const q = [[-Lo / 2 + d0, -d0, z0 * fd, a0], [Lo / 2 - d0, -d0, z0 * fd, a0], [Lo / 2 - d1, -d1, z1 * fd, a1], [-Lo / 2 + d1, -d1, z1 * fd, a1]];
-        [0, 2, 1, 0, 3, 2].forEach(k => { P3.push(q[k][0], q[k][1], q[k][2]); UV.push(q[k][0] / .3 + si * .37, q[k][3] / .3 + si * .21); });
+      const P3 = [], UV = [], N3 = [];
+      for (let i = 0; i < NP - 1; i++) {
+        const [t0, z0] = PROF[i], [t1, z1] = PROF[i + 1], d0 = t0 * fw, d1 = t1 * fw, a0 = arcs[i], a1 = arcs[i + 1], n0 = ptN(i, i), n1 = ptN(i + 1, i);
+        const q = [[-Lo / 2 + d0, -d0, z0 * fd, a0, n0], [Lo / 2 - d0, -d0, z0 * fd, a0, n0], [Lo / 2 - d1, -d1, z1 * fd, a1, n1], [-Lo / 2 + d1, -d1, z1 * fd, a1, n1]];
+        [0, 2, 1, 0, 3, 2].forEach(k => { P3.push(q[k][0], q[k][1], q[k][2]); N3.push(0, q[k][4][0], q[k][4][1]); if (gilt) UV.push(q[k][0] / Lo + .5, 1 - q[k][3] / arcT); else UV.push(q[k][0] / .3 + si * .37, q[k][3] / .3 + si * .21); });
       }
-      const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(P3, 3)); bg.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); bg.computeVertexNormals();
+      const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(P3, 3)); bg.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); bg.setAttribute('normal', new T.Float32BufferAttribute(N3, 3));
       const bar = new T.Mesh(bg, frM); bar.position.set(fx, fy, 0); bar.rotation.z = rz; g.add(bar);
     });
     box(w + 2 * mat, h + 2 * mat, .004, M(0x2a2420), g, 0, 0, .002);                                            // 背板
