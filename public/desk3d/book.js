@@ -29,7 +29,7 @@
     if (!im || !imN) return (skins[kind] = null);
     let avg = .4;
     try { const c = G.canvas(64, 64, g => g.drawImage(im, 0, 0, 64, 64)), d = c.getContext('2d').getImageData(0, 0, 64, 64).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.pow(d[i] / 255, 2.2); avg = Math.max(.02, s / (d.length / 4)); } catch (e) { }
-    return (skins[kind] = { d: mkTex(im), n: mkTex(imN), avg, size: /leather|calf|morocco|aged/.test(kind) ? .06 : .05 });   // 一張圖：布 5cm、皮 6cm
+    return (skins[kind] = { d: G.thinTex(mkTex(im), 'L'), n: G.thinTex(mkTex(imN), 'RG'), avg, size: /leather|calf|morocco|aged/.test(kind) ? .06 : .05 });   // 一張圖：布 5cm、皮 6cm
   };
 
   /* ---- 材質：在標準材質上加「用 uvm（公尺）取樣」的細節圖與法線圖 ---- */
@@ -51,12 +51,13 @@
 #ifdef BK_AO
   diffuseColor.rgb *= mix( 1.0, 0.7, smoothstep( 0.7, 1.0, vBkZ ) ) * mix( 0.85, 1.0, smoothstep( 0.0, 0.005, vBkD ) );
 #endif`;
+  const METF = T.ShaderChunk.metalnessmap_fragment.split('texelMetalness.b').join('texelMetalness.r');   // 燙金的金屬度：mask 畫布的紅、藍寫一樣的值，這裡讀紅的（手機只傳紅綠兩個通道，batch.js）
   function bkPatch(sh) {   // 共用同一個函式 → 同一組 shader 程式；uniform 各材質自己一份
     Object.assign(sh.uniforms, this.userData.bk);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvm;\nvarying vec2 vUvm;\nuniform float bkH;\nvarying float vBkZ;\nvarying float vBkD;\n#ifdef BK_BATCH\nattribute vec3 bkx;\nvarying float vBkR;\n#endif')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvUvm = uvm;\n#ifdef BK_BATCH\n\tvBkR = bkx.x;\n\tvBkZ = -bkx.y / bkx.z;\n\tvBkD = bkx.z - bkx.y;\n#else\n\tvBkZ = -position.z / bkH;\n\tvBkD = bkH - position.z;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vUvm;\nvarying float vBkZ;\nvarying float vBkD;\nuniform vec2 bkS;\nuniform sampler2D bkDet;\nuniform float bkAvg;\nuniform float bkAmt;\n#ifdef BK_BATCH\nvarying float vBkR;\n#endif')
-      .replace('#include <normalmap_pars_fragment>', NRMP).replace('#include <map_fragment>', MAPF).replace('#include <normal_fragment_maps>', NRMF).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef BK_BATCH\n\troughnessFactor *= vBkR;\n#endif');
+      .replace('#include <normalmap_pars_fragment>', NRMP).replace('#include <map_fragment>', MAPF).replace('#include <normal_fragment_maps>', NRMF).replace('#include <metalnessmap_fragment>', METF).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef BK_BATCH\n\troughnessFactor *= vBkR;\n#endif');
   }
   // o: { color（sRGB 字串／數字）, rough, map, mask（G＝粗糙、B＝金屬）, skin, amt, ns, pages:[每張圖幾公尺(U), (V)], ao（書高的一半；立在書架上的書才給） }
   G.bookMat = o => {
@@ -106,7 +107,7 @@
       }
       g.putImageData(id, 0, 0);
     });
-    return (pagesT = { t: mkTex(col, true), n: mkTex(heightToNormal(hg, W, H, 1.6)) });
+    return (pagesT = { t: mkTex(col, true), n: G.thinTex(mkTex(heightToNormal(hg, W, H, 1.6)), 'RG') });
   };
   const pagesM = {};
   G.bookPagesMat = (tint, ao) => {   // 書口（一張張紙的邊）；一種紙色共用一個材質（書架上立著的書各自一份，因為要調暗頂端）
@@ -205,7 +206,7 @@
   const rng = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const hashStr = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619) >>> 0; return x; };
   G.bookHash = hashStr;
-  const GILT_M = 'rgb(0,92,118)', LABEL_M = 'rgb(0,240,0)';   // 燙金：粗糙 .36、金屬 .46（金屬度太高在暗房間會變黑）
+  const GILT_M = 'rgb(118,92,118)', LABEL_M = 'rgb(0,240,0)';   // 燙金：粗糙 .36、金屬 .46（金屬度太高在暗房間會變黑）
   const gm = v => `rgb(0,${Math.round(Math.min(1, v) * 255)},0)`;
   const CJK = /[⺀-鿿豈-﫿　-〿＀-￯・]/;
   /* 12-11 使用者：「書本的中文字體可能需要重選，或者是因為太大字，總之看起來有點醜」

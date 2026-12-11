@@ -58,6 +58,11 @@ const G = {};
   R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.0;
   R.physicallyCorrectLights = false; R.autoClear = false; R.shadowMap.autoUpdate = false;
   G.R = R;
+  /* 12-11 晚 手機記憶體：只用到一個顏色通道的貼圖（粗糙度、環境陰影、亮漆）只傳一個通道（少 3/4）；法線圖只傳兩個（少一半，第三個由前兩個算回來）。解析度不變，畫面一樣。
+     kind：'L'＝單通道（取紅色）、'RG'＝紅綠兩通道。手機版模型裡哪張可以這樣傳，glb_phone.py 寫在貼圖名字最後（_L、_N） */
+  const THIN_TEX = (G.LOW || (matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches)) && R.capabilities.isWebGL2;
+  G.thinTex = (t, kind) => { if (t && THIN_TEX && !t.isDataTexture) { if (kind === 'L') t.format = T.LuminanceFormat; else { t.format = T.RGFormat; t.internalFormat = 'RG8'; } } return t; };
+  if (THIN_TEX) { const k = 'mapN.xy *= normalScale;', c = T.ShaderChunk.normal_fragment_maps; if (c.split(k).length !== 2) console.warn('thinTex: 著色器對不上'); T.ShaderChunk.normal_fragment_maps = c.replace(k, 'mapN.z = sqrt( max( 0.0, 1.0 - dot( mapN.xy, mapN.xy ) ) );\n\t' + k); }
   /* 12-11 效能：著色器一起編。three 原本一支編完才編下一支，一百多支在主執行緒排隊，載入時畫面停 5～20 秒。
      kick：把場景裡所有材質的著色器都交給顯示卡驅動去編，不等結果（顯示卡驅動會用好幾條執行緒一起編）；wait：等到全部編好。
      做法：three 在「編好去查有哪些參數」的那一步才會卡住 → 先讓那一步中途跳開，著色器已經在編了；真正要用的時候再查一次就有了。 */
@@ -236,7 +241,7 @@ const G = {};
         o.castShadow = o.receiveShadow = true;
         const ms = Array.isArray(o.material) ? o.material : [o.material];
         if (ms.some(m => m && m.name === 'win_glass')) o.castShadow = false;   // 12-11：窗玻璃不投影。原本連玻璃都投影，太陽的陰影圖把整扇窗當成實心，白天沒有任何日光照進房間
-        ms.forEach(m => { if (!m) return; G.thin(m, o); if (m.map) m.map.encoding = THREE.sRGBEncoding; if (m.emissiveMap) m.emissiveMap.encoding = THREE.sRGBEncoding; ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { const t = m[k]; if (t && t.anisotropy !== AN) { t.anisotropy = AN; t.needsUpdate = true; } }); });
+        ms.forEach(m => { if (!m) return; G.thin(m, o); if (m.map) m.map.encoding = THREE.sRGBEncoding; if (m.emissiveMap) m.emissiveMap.encoding = THREE.sRGBEncoding; for (const k in m) { const t = m[k]; if (t && t.isTexture) { const g = /^px_.*_([LN])$/.exec(t.name || ''); if (g) G.thinTex(t, g[1] === 'L' ? 'L' : 'RG'); } } ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { const t = m[k]; if (t && t.anisotropy !== AN) { t.anisotropy = AN; t.needsUpdate = true; } }); });
         let r = root; while (r && !r.userData.isItem) r = r.parent;
         if (r) { o.userData.root = r; G.hitList.push(o); }
       }

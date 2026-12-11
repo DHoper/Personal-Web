@@ -26,7 +26,7 @@
       g.drawImage(s, x, y);
     }));
     // 馬上傳上顯示卡，畫布清掉（iOS 的 2D 畫布總量有上限，超過整頁會開不起來）
-    const up = (c, lin) => { const t = G.texFrom(c); if (lin) t.encoding = T.LinearEncoding; G.R.initTexture(t); c.width = c.height = 1; return t; };
+    const up = (c, lin) => { const t = G.texFrom(c); if (lin) { t.encoding = T.LinearEncoding; G.thinTex(t, 'RG'); } G.R.initTexture(t); c.width = c.height = 1; return t; };
     return { at, tex: pages.map((p, i) => ({ H: p.H, map: () => up(draw(p, i, it => it.m.map.image)), mask: () => up(draw(p, i, it => it.m.roughnessMap && it.m.roughnessMap.image), 1) })) };
   }
 
