@@ -468,8 +468,9 @@
     });
     const ao = o.ao ? o.h / 2 : 0;
     const two = (w, h, fn, withMask) => [G.canvas(w, h, g => fn(g, w, h, false)), withMask ? G.canvas(w, h, g => fn(g, w, h, true)) : null];
-    const cvH = Math.min(900, Math.round(400 * o.h / p.bw));
-    const [fc, fm] = two(400, cvH, (g, w, h, m) => drawCover(g, w, h, p, m), hard);
+    // 12-11 iPhone：64 本書的封面加起來 120 MB 畫布，iOS 的畫布總量只有三百多 MB，超過就整頁打不開。手機上立著的書看不到封面 → 平常那張只畫 160 像素寬（拿起來照樣重畫成 1000，見下面 hi）
+    const cvW = o.spine === 'stand' && matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches ? 160 : 400, cvH = Math.min(cvW * 2.25, Math.round(cvW * o.h / p.bw));
+    const [fc, fm] = two(cvW, cvH, (g, w, h, m) => drawCover(g, w, h, p, m), hard);
     const sH = 96, sW = Math.max(256, Math.min(1024, Math.round(sH * o.h / arc)));
     const [sc, sm] = two(sW, sH, (g, w, h, m) => drawSpine(g, w, h, p, m), hard);
     const lin = t => { t.encoding = T.LinearEncoding; return t; };
@@ -590,7 +591,7 @@ G.makeBook = o => {
     });
     return G.texFrom(c);
   };
-  const blankTex = G.texFrom(canvas(256, 256, g => G.paperFill(g, 256, 256, paperTint)));
+  const blankTex = (G._blankTex || (G._blankTex = {}))[paperTint] || (G._blankTex[paperTint] = G.texFrom(canvas(256, 256, g => G.paperFill(g, 256, 256, paperTint))));   // 同一種紙色共用一張（原本六十幾本各一張）
   const tex = i => (i < 0 || i >= pages.length) ? blankTex : (pageTex[i] || (pageTex[i] = mkPage(i)));
   const n = pages.length, spreads = n / 2;
 

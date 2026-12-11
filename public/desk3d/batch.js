@@ -25,7 +25,9 @@
       [[0, 0, x - PAD, y - PAD], [w - 1, 0, x + w, y - PAD], [0, h - 1, x - PAD, y + h], [w - 1, h - 1, x + w, y + h]].forEach(([a, b, c, d]) => D(a, b, 1, 1, c, d, PAD, PAD));
       g.drawImage(s, x, y);
     }));
-    return { at, tex: pages.map((p, i) => ({ H: p.H, map: () => G.texFrom(draw(p, i, it => it.m.map.image)), mask: () => { const t = G.texFrom(draw(p, i, it => it.m.roughnessMap && it.m.roughnessMap.image)); t.encoding = T.LinearEncoding; return t; } })) };
+    // 馬上傳上顯示卡，畫布清掉（iOS 的 2D 畫布總量有上限，超過整頁會開不起來）
+    const up = (c, lin) => { const t = G.texFrom(c); if (lin) t.encoding = T.LinearEncoding; G.R.initTexture(t); c.width = c.height = 1; return t; };
+    return { at, tex: pages.map((p, i) => ({ H: p.H, map: () => up(draw(p, i, it => it.m.map.image)), mask: () => up(draw(p, i, it => it.m.roughnessMap && it.m.roughnessMap.image), 1) })) };
   }
 
   const keyOf = (m, o) => {
