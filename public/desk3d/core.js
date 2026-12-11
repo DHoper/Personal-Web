@@ -58,6 +58,23 @@ const G = {};
   R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.0;
   R.physicallyCorrectLights = false; R.autoClear = false; R.shadowMap.autoUpdate = false;
   G.R = R;
+  /* 12-11 效能：著色器一起編。three 原本一支編完才編下一支，一百多支在主執行緒排隊，載入時畫面停 5～20 秒。
+     kick：把場景裡所有材質的著色器都交給顯示卡驅動去編，不等結果（顯示卡驅動會用好幾條執行緒一起編）；wait：等到全部編好。
+     做法：three 在「編好去查有哪些參數」的那一步才會卡住 → 先讓那一步中途跳開，著色器已經在編了；真正要用的時候再查一次就有了。 */
+  G.shaders = (R, S, cam) => {
+    const gl = R.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'); R.debug.checkShaderErrors = false;
+    const bad = new Set(), sleep = ms => new Promise(r => setTimeout(r, ms));
+    const kick = () => {
+      if (!ext) return; const HALT = {}, own = gl.getProgramParameter, walk = T.Object3D.prototype.traverse;
+      gl.getProgramParameter = function (p, k) { if (k === gl.ACTIVE_UNIFORMS) throw HALT; return own.call(gl, p, k); };
+      S.traverse = f => walk.call(S, x => { const m = x.material; if (m) for (const y of [].concat(m)) if (y) try { f(y === m ? x : Object.create(x, { material: { value: y } })); } catch (e) { if (e !== HALT) throw e; } });
+      try { R.compile(S, cam); } catch (e) { console.warn('一起編著色器時出錯（不影響）', e); } finally { delete S.traverse; delete gl.getProgramParameter; }
+    };
+    const left = () => ext ? R.info.programs.filter(p => p.program && !gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)).length : 0;
+    const wait = async (max, step = 40) => { const t0 = performance.now(); while (left() && performance.now() - t0 < max) await sleep(step); return Math.round(performance.now() - t0); };
+    const check = () => R.info.programs.forEach(p => { if (p.program && !bad.has(p.id) && (!ext || gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) && gl.getProgramParameter(p.program, gl.LINK_STATUS) === false) { bad.add(p.id); console.error('著色器編譯失敗', p.name, gl.getProgramInfoLog(p.program)); } });
+    return { kick, wait, left, check };
+  };
   G.S = new T.Scene();
   G.S.fog = new T.Fog(0x2a2018, 9, 20);
   G.cam = new T.PerspectiveCamera(70, 1, .03, 40);
@@ -222,6 +239,13 @@ const G = {};
         if (r) { o.userData.root = r; G.hitList.push(o); }
       }
     });
+    /* 12-11 效能：不同模型用到一模一樣的貼圖（門和房間的木紋、兩盆植物的葉子……）→ 整個房間只留一份，少佔約 110 MB 顯示記憶體。
+       打包時（glb_pack.py）貼圖名字寫成 px_內容雜湊；名字、取樣方式、色彩空間、貼法都一樣才合併 */
+    { const pool = G.texPool || (G.texPool = {}), kept = new Set(), gone = new Set();
+      scn.traverse(o => { if (!o.isMesh) return; [].concat(o.material).forEach(m => { if (!m) return; for (const k in m) { const t = m[k]; if (!t || !t.isTexture || !/^px_/.test(t.name || '')) continue;
+        const key = [t.name, t.encoding, t.flipY, t.repeat.x, t.repeat.y, t.offset.x, t.offset.y, t.rotation].join('|'), had = pool[key];
+        if (!had) { pool[key] = t; kept.add(t.image); } else if (had !== t) { m[k] = had; gone.add(t.image); } } }); });
+      gone.forEach(im => { if (!kept.has(im) && im && im.close) im.close(); }); }
     // 手機（觸控）縮模型貼圖。12-10 使用者：「iOS 手機是否無法載入？」→ 全部貼圖解壓後約 1.8 GB，iPhone Safari 分頁吃不下就崩潰重載；
     // 原本用 createImageBitmap 的 resizeWidth 縮，但 Safari 不支援這個參數，回傳原尺寸 → 判定失敗、維持原圖，等於 iPhone 上完全沒縮。
     // 改用畫布縮（每個瀏覽器都能用）：顏色圖長邊上限 1024，法線、粗糙度、AO 這些上限 512；縮好轉成 ImageBitmap 後把畫布清掉（iOS 畫布總量另有上限）。桌機完全不動

@@ -101,6 +101,14 @@
       const seen = new Set(), tmp = new T.Group(), tw = performance.now();
       const isBook = o => !!(o.userData.def && o.userData.def.book);
       items = items.filter(isBook).concat(items.filter(o => !isBook(o)));
+      if (G.shaders) {   // 12-11 效能：先把全部的著色器一起交出去編（core.js G.shaders），下面逐件做的時候就不用等編譯了
+        const sh = G.shaders(R, S, cam), all = new Set();
+        items.forEach(obj => obj.traverse(o => { if (!o.isMesh || o.isSprite || !o.material || !o.geometry) return; const ms = [].concat(o.material); if (ms.every(m => all.has(m))) return; ms.forEach(m => all.add(m));
+          const m = new T.Mesh(o.geometry, o.material); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; tmp.add(m); }));
+        S.add(tmp); S.environment = G.S && G.S.environment || null;
+        try { sh.kick(); } finally { S.remove(tmp); while (tmp.children.length) tmp.remove(tmp.children[0]); }
+        await sh.wait(30000, 120); sh.check();
+      }
       for (const obj of items) {
         obj.traverse(o => { if (!o.isMesh || o.isSprite || !o.material || !o.geometry) return; const ms = [].concat(o.material); if (ms.every(m => seen.has(m))) return; ms.forEach(m => seen.add(m));
           const m = new T.Mesh(o.geometry, o.material); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; tmp.add(m); });

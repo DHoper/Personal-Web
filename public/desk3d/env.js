@@ -299,7 +299,7 @@ float rainL(vec2 p, float t, float sp) {
        環境圖只在光線變了才重拍（天色、太陽、三盞燈、窗簾），至少隔 0.6 秒，變完再補拍一張（燈是漸亮的）。低效模式（弱手機）不開玻璃反射、樹不晃 */
     const TOUCH_W = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
     const tU = { uT: { value: 0 }, uWind: { value: 1 }, uHaze: { value: 0 } }, TREE_W = 10.5, TREE_H = TREE_W * 1658 / 2048;
-    const treeM = new T.MeshBasicMaterial({ transparent: true, alphaTest: .06, fog: false, side: T.DoubleSide });
+    const treeM = new T.MeshBasicMaterial({ map: G.texFrom(G.canvas(2, 2, () => { })), transparent: true, alphaTest: .06, fog: false, side: T.DoubleSide });   // 圖載好之前先放一張透明的：著色器裡要有貼圖才編得過
     treeM.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, tU);
       // 整片跟著風慢慢擺（越高、離樹幹越遠擺越多），葉子再加一層細碎的抖動
@@ -362,6 +362,7 @@ float rainL(vec2 p, float t, float sp) {
     const reflInit = () => {
       refl.on = true;
       refl.rt = new T.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+      refl.rt.texture.encoding = T.sRGBEncoding;   // 12-11 效能：跟畫面用同一組著色器（原本存線性，整個房間的五十幾種著色器要為了這張反射圖再編一次，第一格停好幾秒）；下面取樣時轉回線性
       refl.cc = new T.CubeCamera(.05, 12, refl.rt); refl.cc.position.set(0, 1.45, 0); S.add(refl.cc);
       const dc = document.createElement('canvas'); dc.width = dc.height = 512; const g = dc.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512);
       let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -378,7 +379,7 @@ float rainL(vec2 p, float t, float sp) {
           '  vec3 V = normalize(vWp - cameraPosition), N = normalize(vWn); if (dot(N, V) > 0.) N = -N;',
           '  vec3 Rv = reflect(V, N);',
           '  vec3 a = (uBoxMax - vWp) / Rv, b = (uBoxMin - vWp) / Rv, m = max(a, b); float d = min(min(m.x, m.y), m.z);',   // 房間是個方盒：把反射方向修成「打到牆上的那一點」
-          '  vec3 env = textureCube(uEnv, vWp + Rv * d - uProbe, 1.5).rgb;',
+          '  vec3 env = sRGBToLinear(textureCube(uEnv, vWp + Rv * d - uProbe, 1.5)).rgb;',
           '  float c = clamp(dot(-V, N), 0., 1.), fres = .05 + .95 * pow(1. - c, 5.);',
           '  float inside = step(0., -V.z);',   // 只有從室內往外看才有室內的反射
           '  vec3 col = env * fres * uRefl * inside;',
@@ -405,7 +406,7 @@ float rainL(vec2 p, float t, float sp) {
       if (G.LOW) { if (refl.on) refl.sheets.forEach(m => { m.visible = false; }); return; }   // 低效模式：不開玻璃反射
       if (!refl.on) reflInit();
       if ((reflChk -= dt) <= 0) { reflChk = 1.5; reflAttach(); }
-      if (!refl.sheets.length) return;
+      if (!refl.sheets.length || G.warming) return;   // 貼圖還在分批傳上顯示卡時先不拍（一拍就是前後左右全部，會把分批傳變成一次傳完、卡住）
       refl.U.uRefl.value = .04 + .4 * (1 - day);   // 原本 1.7：晚上整片玻璃變霧白的鏡子、窗外的樹看不到；.85 還是蓋掉窗外 → .4，室內只淡淡映著   // 晚上窗外黑，室內的反射才顯出來（白天不要調高：場景不是高動態，一強整個窗外就發白）
       refl.U.uDust.value = .016 * day * (1 - .6 * cur.grey) + .006;
       const s2 = [day.toFixed(2), cur.dark.toFixed(2), cur.sun.toFixed(1), W.lamp.on, W.pendant.on, !!(W.floorLamp && W.floorLamp.on), W.curtains[0].open.toFixed(1)].join();

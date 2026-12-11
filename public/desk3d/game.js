@@ -26,6 +26,9 @@
      跟圖片、字型、建房間同時進行；原本要等這些全做完才開始下載佔總量九成的模型 */
   const fetchBuf = (file, tries) => fetch(file, { priority: 'low' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
     .catch(e => tries > 1 ? new Promise(r => setTimeout(r, 900 * (5 - tries))).then(() => fetchBuf(file, tries - 1)) : Promise.reject(e));
+  /* 12-11 效能：模型的頂點資料用 Draco 壓過（koros-3d/tools/glb_pack.py），75 MB → 40 MB，誤差不到 0.03 公釐。解壓程式一開始就先載，在背景執行緒解，不卡畫面 */
+  const draco = THREE.DRACOLoader ? new THREE.DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/').setWorkerLimit(TOUCH ? 2 : 4) : null;
+  if (draco) try { draco.preload(); } catch (e) { console.warn(e); }
   const modelsP = fetch('models.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(man => {
     const list = Object.entries(man).filter(([k, v]) => !k.startsWith('_') && v && (typeof v === 'string' || v.file)).map(([id, v]) => [id, typeof v === 'string' ? { file: v } : v]);
     const bufs = {}, files = [...new Set(list.map(([, c]) => c.file))];
@@ -49,12 +52,19 @@
   G.setNight = () => { };   // 建房間時還沒接上，env.js 會換成真的
   const W = G.buildWorld();
   const envUpdate = G.initEnv(W);
+  const shaders = G.shaders(R, S, cam); try { S.updateMatrixWorld(); shaders.kick(); } catch (e) { console.warn(e); }   // 一邊等模型一邊先編著色器（core.js）
+  /* 12-11 效能：貼圖一張一張分批傳上顯示卡。模型擺好一個就傳一個（利用等下載的空檔），不要全部堆到第一格畫面才傳（會停兩三秒）。
+     手機的模型貼圖要先縮小才傳（core.js），所以不在這裡傳 */
+  const upQ = [], upSeen = new Set(); let upOn = false;
+  const texOf = (o, f) => { if (o.isMesh && o.material) [].concat(o.material).forEach(m => { if (m) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isCubeTexture && !t.isVideoTexture && !t.isDataTexture3D && !t.isDataTexture2DArray && t.image && t.image.width > 0 && !upSeen.has(t)) { upSeen.add(t); f(t); } } }); };
+  const upPump = async (ms, gap, end) => { while (upQ.length && !(performance.now() > end)) { const f0 = performance.now(); while (upQ.length && performance.now() - f0 < ms) R.initTexture(upQ.shift()); await new Promise(r => setTimeout(r, gap)); } };
+  const upAdd = o => { if (!R.initTexture) return; o.traverse(x => texOf(x, t => upQ.push(t))); if (!upOn) { upOn = true; upPump(10, 6).catch(e => console.warn('傳貼圖時出錯（不影響）', e)).finally(() => { upOn = false; }); } };
   /* ---------- 替換成 Blender 模型（models.json） ---------- */
   try {
     const { list, bufs } = await modelsP;
     if (list.length && THREE.GLTFLoader) {
       // 12-09：同時 25 個請求會讓伺服器掉連線、模型悄悄退回卡通替代品；改成最多 4 個同時下載、失敗重試 3 次、最後失敗顯示在畫面上
-      const L = new THREE.GLTFLoader(); let done = 0; const failed = [];
+      const L = new THREE.GLTFLoader(); if (draco) L.setDRACOLoader(draco); let done = 0; const failed = [];
       ui.enter.textContent = '擺放模型中…';
       const loadOne = (file, tries) => new Promise((ok, ng) => L.load(file, ok, undefined, ng))
         .catch(e => tries > 1 ? new Promise(r => setTimeout(r, 900 * (5 - tries))).then(() => loadOne(file, tries - 1)) : Promise.reject(e));
@@ -65,13 +75,14 @@
       const worker = async () => {
         while (queue.length) {
           const [id, c] = queue.shift();
-          try { G.swapModel(id, await getOne(c), c); }
+          try { const m = await getOne(c); G.swapModel(id, m, c); if (!TOUCH) upAdd(m.scene); }
           catch (e) { console.error('模型載入失敗', id, c.file, e); failed.push(id); }
           done++; MP.put = done; prog();
         }
       };
       await Promise.all(Array.from({ length: TOUCH ? 2 : 4 }, worker));   // 12-10 手機同時只解 2 個：每個 glb 解開時原尺寸貼圖會暫時佔記憶體，iPhone 4 個一起解容易爆
       Object.keys(bufs).forEach(k => delete bufs[k]);   // 下載下來的原始檔不再需要，放掉記憶體
+      if (draco) try { draco.dispose(); } catch (e) { }   // 解壓用的背景執行緒也收掉
       try { G.releaseSwappedOut(); } catch (e) { console.warn(e); }
       W.modelsFailed = failed;
       if (failed.length) { const er = $('err'); if (er) { er.style.display = 'block'; er.textContent = '有 ' + failed.length + ' 個模型沒載入成功（' + failed.join('、') + '），重新整理頁面再試一次。'; } }
@@ -269,7 +280,7 @@
   }
   G.tapAt = tapAt;   // 自動測試用（tools/cdp_mobile.mjs）：跟手指點同一條路
   G.tapReset = () => { picked = null; ui.prompt.classList.remove('on'); P.target = null; };   // 自動測試用：清掉選取和走路目標
-  G.testInspect = id => { const r = G.items.find(o => o.userData.def && o.userData.def.id === id); if (r) inspect(r); };   // 自動測試用：直接拿起某件
+  G.testInspect = id => { const r = G.items.find(o => o.userData.def && o.userData.def.id === id); if (r && canHold(r.userData.def)) inspect(r); };   // 自動測試用：直接拿起某件
   const tdist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   /* 12-10 手機點擊不準（同上），觸控這一段量出來的原因和改法：
      ・手指按下去一定會滑個幾像素。原本每滑 1 像素鏡頭就跟著轉（放大 2.2 倍），放開時又拿「最後的位置」去判定 → 準星早就不在原本按的東西上；
@@ -445,7 +456,7 @@
     phonepad: { d: .32, s: 1.5, face: 1 }, addrbook: { d: .36, s: 1.3, face: 1 }, magazines: { d: .5, s: 1, face: 1 }, 'wall.postcard': { d: .3, s: 1.7 },
     'mantel.amphora': { d: .45, s: 1.3, yaw: 0, pitch: .1 }, 'mantel.capital': { d: .4, s: 1.5, yaw: -.3, pitch: .3 } };   // 12-10 深夜：壁爐檯上的陶瓶、柱頭殘塊拿得起來；燭台、壁爐本身不能拿（壁爐是〔點火／熄火〕）
   const LOOK = {        // 固定、值得細看：走近看（yaw 鏡頭左右繞一點、k 距離倍數、up 鏡頭抬高）
-    'art.babel': {}, 'art.melencolia': {}, 'art.formosa': {}, herbarium: {}, specimen: {}, bust: { up: .04 }, koros: { up: .05 }, 'wall.letters': {}, 'wall.keys': {} };
+    'art.babel': {}, 'art.melencolia': {}, 'art.formosa': {}, herbarium: {}, specimen: {}, bust: { up: .04 }, koros: { up: .05 }, 'wall.letters': { yawSide: .58, kSide: .9 }, 'wall.keys': {} };   // 信插：右邊緊貼軟木板，正對看時說明字會壓在板上的白便條上 → 橫的畫面鏡頭往右繞（說明背後是板框與空的軟木）；直式手機說明在下面，照舊正對
   G.items.forEach(o => { const d = o.userData.def; if (!d) return; delete d.noView;
     if (HOLD_ALSO[d.id]) { d.hold = 1; d.inspect = d.inspect || HOLD_ALSO[d.id]; }
     else if (HOLD_NOW[d.id]) { d.kind = 'inspect'; d.verb = '拿起'; d.inspect = d.inspect || HOLD_NOW[d.id]; }
@@ -691,10 +702,11 @@
     const thinX = sz.x < .35 * Math.max(sz.y, sz.z) && sz.x <= sz.z, thinZ = !thinX && sz.z < .35 * Math.max(sz.x, sz.y), n = new T.Vector3();
     if (thinX) n.set(c.x > 0 ? -1 : 1, 0, 0); else if (thinZ) n.set(0, 0, c.z > 0 ? -1 : 1);
     else { n.set(0, 0, 1).applyQuaternion(r.getWorldQuaternion(new T.Quaternion())).setY(0); if (n.lengthSq() < 1e-4) n.set(-c.x, 0, -c.z); n.normalize(); }
-    if (o.yaw) n.applyAxisAngle(AY, o.yaw);
-    const w = (thinX ? sz.z : thinZ ? sz.x : Math.max(sz.x, sz.z)) * 1.12, h = sz.y * 1.12, vt = Math.tan(baseFov() * Math.PI / 360), ht = vt * cam.aspect, cr = G.stage.capRect();
+    const cr = G.stage.capRect(), side = cr && cr.side, yaw = (o.yaw || 0) + (side && o.yawSide || 0);   /* yawSide：只有說明在右邊（橫的畫面）時才繞，直式手機說明在下面，照舊正對 */
+    if (yaw) n.applyAxisAngle(AY, yaw);
+    const w = (thinX ? sz.z : thinZ ? sz.x : Math.max(sz.x, sz.z)) * 1.12, h = sz.y * 1.12, vt = Math.tan(baseFov() * Math.PI / 360), ht = vt * cam.aspect;
     const pw = cr && cr.side ? (innerWidth - cr.left + 24) / innerWidth : 0, pf = cr && !cr.side ? Math.min(.4, cr.height * .8 / innerHeight) : 0;
-    const d = Math.max(.28, (w / 2) / (ht * (1 - pw)) * 1.06, (h / 2) / (vt * .86 * (1 - pf)) * 1.06) * (o.k || 1);
+    const d = Math.max(.28, (w / 2) / (ht * (1 - pw)) * 1.06, (h / 2) / (vt * .86 * (1 - pf)) * 1.06) * (side && o.kSide || o.k || 1);
     const sh = new T.Vector3().crossVectors(AY, n).normalize().multiplyScalar(pw * ht * d); sh.y -= pf * vt * d;
     return { pos: c.clone().addScaledVector(n, d).add(sh).add(new T.Vector3(0, o.up || 0, 0)), look: c.clone().add(sh) };
   }
@@ -910,7 +922,7 @@
   function enter(mode) {
     if (!TOUCH) { SET.mouse = mode === 'mouse' ? 1 : 0; saveSet(); }
     setMouseMode(SET.mouse); const sm = $('sMouse'); if (sm) sm.checked = !!SET.mouse; if (G.paintMouse) G.paintMouse();
-    AU.init(); AU.setEnv({ windowOpen: false }); G.envAudio(); if (!entered) { entered = true; setTimeout(() => G.say('enter'), 1400); if (G.lowNoteLater) G.lowNoteLater(9000); } if (W.snorePos) AU.startSnore(W.snorePos); AU.play('ui'); lock(); if (noLock) setState('play');
+    AU.init(); AU.setEnv({ windowOpen: false }); G.envAudio(); if (!entered) { if (W.fire && W.fire.on) AU.fire(W.fire.pos(), true); entered = true; setTimeout(() => G.say('enter'), 1400); if (G.lowNoteLater) G.lowNoteLater(9000); } if (W.snorePos) AU.startSnore(W.snorePos); AU.play('ui'); lock(); if (noLock) setState('play');
   }
   setMouseMode(TOUCH ? 0 : SET.mouse);
   ui.enter.addEventListener('click', () => enter(TOUCH ? 'touch' : 'kb'));
@@ -1031,16 +1043,35 @@
   let lastDraw = -1e9, fullUntil = 0, shN = 0; const sunP = new T.Vector3(1e9, 0, 0);
   addEventListener('keydown', e => { if (!e.repeat) fullUntil = performance.now() + 2500; }, { passive: true });
   ['mousedown', 'touchstart'].forEach(ev => addEventListener(ev, () => { fullUntil = performance.now() + 2500; }, { passive: true }));
+  /* 12-11 效能：再加一條「有東西動了才重畫」。房間大半時間沒有東西在動，影子圖重畫出來一模一樣（晚上開吊燈時最貴：六個方向各畫一遍）。
+     做法：把會投影的東西的位置、轉向、開關（顯不顯示）、變形版本算成一個數字，跟上一次不一樣就是有東西動了；位置差不到 2 公釐不算。
+     例外：白天的樹影片子自己會飄（env.js 的 gobo，位置不變、圖在變）→ 太陽照舊 30 Hz；每 3 秒保險重畫一次。
+     時鐘指針、地球儀一直在轉但影子看不出差別 → 不算 */
+  let casterSig = NaN, casterVer = 0;
+  [W.clock && W.clock.s, W.clock && W.clock.m, W.clock && W.clock.h, W.globe && W.globe.ball].forEach(o => { if (o && o.traverse) o.traverse(x => { x.userData.shStatic = 1; }); });
+  function checkCasters() {
+    let h = 0; const mix = v => { h = (Math.imul(h, 31) + Math.round(v)) | 0; };
+    S.traverseVisible(o => {
+      if (!o.isMesh || !o.castShadow || o.userData.shStatic) return;
+      const g = o.geometry, e = o.matrixWorld.elements, r = (g.boundingSphere ? g.boundingSphere.radius : 1) * 500, p = g.attributes && g.attributes.position;
+      mix(o.id); for (let i = 0; i < 11; i++) if ((i & 3) !== 3) mix(e[i] * r);
+      mix(e[12] * 500); mix(e[13] * 500); mix(e[14] * 500); if (p && p.version) mix(p.version);
+      const mi = o.morphTargetInfluences; if (mi) for (let i = 0; i < mi.length; i++) mix(mi[i] * 500);
+    });
+    if (h !== casterSig) { casterSig = h; casterVer++; }
+  }
+  const shPos = new T.Vector3();
   function shadowPlan(busy) {
-    const sun = W.lights.sun, odd = (++shN & 1) === 1;
-    const moved = sun.position.distanceToSquared(sunP) > 1e-10;
-    sun.shadow.autoUpdate = false;
-    sun.shadow.needsUpdate = !sun.shadow.map || busy || moved || !odd;
-    if (sun.shadow.needsUpdate) sunP.copy(sun.position);
-    for (const L of [W.pendant.light, W.lamp.light]) {
+    const now = performance.now(), sun = W.lights.sun, odd = (++shN & 1) === 1, turn = busy || odd;
+    if (turn) checkCasters();
+    const moved = sun.position.distanceToSquared(sunP) > 1e-10, fx = G.winFx, sway = fx && fx.gobo && fx.gobo.visible && sun.intensity > .15;
+    for (const L of [sun, W.pendant.light, W.lamp.light]) {
       if (!L || !L.shadow) continue;
-      L.shadow.autoUpdate = false;
-      L.shadow.needsUpdate = !L.shadow.map || (L.intensity > 1e-3 && (busy || odd));
+      const d = L.userData, sh = L.shadow; shPos.setFromMatrixPosition(L.matrixWorld);
+      const stale = d.shVer !== casterVer || !d.shAt || now - d.shAt > 3000 || !d.shPos || d.shPos.distanceToSquared(shPos) > 1e-8;
+      sh.autoUpdate = false;
+      sh.needsUpdate = !sh.map || (L === sun ? moved || (sway && !odd) || (stale && (busy || !odd)) : L.intensity > 1e-3 && stale && turn);
+      if (sh.needsUpdate) { d.shVer = casterVer; d.shAt = now; (d.shPos || (d.shPos = new T.Vector3())).copy(shPos); if (L === sun) sunP.copy(sun.position); }
     }
   }
   // 效能量測：網址加 ?perf=1 才出現（左上角：實際畫的 fps、draw call、三角形數、貼圖數、每格 CPU 毫秒）
@@ -1147,25 +1178,34 @@
      標題畫面每格最多花約 10 ms 傳貼圖（進房間後降到 4 ms），最多 20 秒，剩下的照舊用到才傳；出任何錯都直接跳過、不影響進入 */
   try {
     if (G.texJobs && G.texJobs.length) await Promise.race([Promise.all(G.texJobs.splice(0)), new Promise(r => setTimeout(r, 5000))]);   // 手機縮貼圖（core.js）
-    S.updateMatrixWorld();
-    R.compile(S, cam);
+    S.updateMatrixWorld(); shaders.kick(); G.shaderMs = await shaders.wait(15000);
+    R.compile(S, cam); shaders.check();
   } catch (e) { console.warn('預先編 shader 時出錯（不影響）', e); }
   if (G.stage && G.stage.warm) G.stage.warm(G.items.filter(o => G.canHold(o.userData.def)), cam);   // 手上展示層的著色器也先編好（viewer.js），不然第一次拿起書會卡一兩秒；不等它，標題畫面期間分段做
-  if (R.initTexture) (async () => {
-    try {
-      const seen = new Set(), list = [];
-      S.traverseVisible(o => {
-        if (!o.isMesh || !o.material) return;
-        [].concat(o.material).forEach(m => { if (!m) return; for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isCubeTexture && !t.isVideoTexture && !t.isDataTexture3D && !t.isDataTexture2DArray && t.image && !(t.image instanceof HTMLCanvasElement) && !seen.has(t)) { seen.add(t); list.push(t); } } });
-      });
-      const tEnd = performance.now() + 20000;
-      while (list.length && performance.now() < tEnd) {
+  /* 12-11 效能：模型貼圖傳上顯示卡之後，瀏覽器裡解開的那一份（每張 2048 的圖 16 MB，全部一 GB 多）就沒有用了 → 傳完放掉。
+     拿得起來的東西除外：手上展示層是另一個繪圖內容，每次拿起都要再傳一次（viewer.js）。
+     放掉之後萬一顯示卡畫面遺失又救回來，這些圖沒得重傳 → 重新載入頁面（core.js 遺失時本來就會重載，這裡補救回來的那一刻） */
+  if (typeof ImageBitmap !== 'undefined') try {
+    const eachTex = (o, f) => o.traverse(x => { if (x.material) [].concat(x.material).forEach(m => { if (m) for (const k in m) { const t = m[k]; if (t && t.isTexture && t.image) f(t); } }); });
+    const keep = new Set(), users = new Map(), sent = t => { const p = R.properties.get(t); return !!p.__webglTexture && p.__version === t.version; };
+    G.items.forEach(o => { if (canHold(o.userData.def)) eachTex(o, t => keep.add(t.image)); });
+    eachTex(S, t => { if (t.image instanceof ImageBitmap && !keep.has(t.image)) { if (!users.has(t.image)) users.set(t.image, new Set()); users.get(t.image).add(t); } });
+    users.forEach((ts, im) => { let left = ts.size; const done = () => { if (--left === 0) { im.close(); G.texFreed = (G.texFreed || 0) + 1; } }; ts.forEach(t => { if (sent(t)) done(); else t.onUpdate = () => { t.onUpdate = null; done(); }; }); });
+    R.domElement.addEventListener('webglcontextrestored', () => { if (G.texFreed) location.reload(); });
+  } catch (e) { console.warn('放掉貼圖原圖時出錯（不影響）', e); }
+  if (R.initTexture) try {   // 標題畫面看得到的先傳完（每 25 毫秒讓一次，最多 4 秒），第一格才不會卡住；其餘的標題畫面期間再慢慢傳
+    cam.updateMatrixWorld(); const fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), later = []; upQ.splice(0).forEach(t => upSeen.delete(t));
+    S.traverseVisible(o => { if (o.isMesh) { const see = !o.frustumCulled || fr.intersectsObject(o); texOf(o, t => (see ? upQ : later).push(t)); } });
+    await upPump(25, 0, performance.now() + 4000); upQ.push(...later); G.warming = true;
+    (async () => {
+      const end = performance.now() + 20000;
+      while (upQ.length && performance.now() < end) {
         await new Promise(r => requestAnimationFrame(r));
         const f0 = performance.now(), budget = state === 'title' ? 10 : 4;
-        while (list.length && performance.now() - f0 < budget) R.initTexture(list.shift());
+        while (upQ.length && performance.now() - f0 < budget) R.initTexture(upQ.shift());
       }
-    } catch (e) { console.warn('預先傳貼圖時出錯（不影響）', e); }
-  })();
+    })().catch(e => console.warn('預先傳貼圖時出錯（不影響）', e)).finally(() => { G.warming = false; });
+  } catch (e) { console.warn('預先傳貼圖時出錯（不影響）', e); G.warming = false; }
   requestAnimationFrame(frame);
   ui.enter.disabled = false; ui.enter.textContent = TOUCH ? '進入' : '鍵盤＋滑鼠';
   try { ((SET.mouse && !TOUCH && enterM) || ui.enter).focus({ preventScroll: true }); } catch (e) { }   // 上次選的那顆預設聚焦

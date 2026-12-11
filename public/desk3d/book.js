@@ -271,7 +271,9 @@
     const go = (i, acc) => { if (acc.length === n - 1) { const ls = [...acc, w.slice(i).join(' ')], m = Math.max(...ls.map(l => l.length)); if (m < bl) { bl = m; best = ls; } return; }
       for (let j = i + 1; j <= w.length - (n - 1 - acc.length); j++) go(j, [...acc, w.slice(i, j).join(' ')]); };
     go(0, []); return best; };
-  const fitFont = (g, s, maxLen, size, font, vertical) => { for (let k = 0; k < 14; k++) { const L = vertical ? vMeasure(g, s, size, font) : hW(g, s, size, font); if (L <= maxLen) break; size *= .9; } return size; };
+  const fitMemo = new Map();   // 12-11 效能：同一本書的彩色、粗糙度兩張圖算的是同一套字級，算過就記住
+  const fitFont = (g, s, maxLen, size, font, vertical) => { const k = [s, maxLen, size, font.w, font.f, font.tr, vertical ? 1 : 0].join('|'); let v = fitMemo.get(k); if (v === undefined) fitMemo.set(k, v = fitFont0(g, s, maxLen, size, font, vertical)); return v; };
+  const fitFont0 = (g, s, maxLen, size, font, vertical) => { for (let k = 0; k < 14; k++) { const L = vertical ? vMeasure(g, s, size, font) : hW(g, s, size, font); if (L <= maxLen) break; size *= .9; } return size; };
   // 壓痕：燙金／盲壓的字周圍一圈 1px 微暗（真的燙金是壓凹進去的，不畫投影）
   const deboss = (g, mask, draw) => { if (!mask) { const f = g.fillStyle; g.fillStyle = 'rgba(0,0,0,.2)'; [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].forEach(([dx, dy]) => { g.save(); g.translate(dx, dy); draw(); g.restore(); }); g.fillStyle = f; } draw(); };
 
