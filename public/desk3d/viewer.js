@@ -5,7 +5,7 @@
    鏡頭直接用房間那一台（同位置、同角度、同視角），game.js 裡對著鏡頭算的射線、翻頁方向都不用改。 */
 (() => {
   const T = THREE;
-  let R = null, S = null, rig = null, key = null, n = 0, sizeKey = '', radNow = 0;
+  let R = null, S = null, rig = null, key = null, envTex = null, n = 0, sizeKey = '', radNow = 0;
   const el = document.createElement('div'); el.id = 'viewer';
   el.innerHTML = '<div class="vdim"></div><canvas></canvas>';
   document.body.appendChild(el);
@@ -26,11 +26,22 @@
     [key, fill, rim].forEach(l => { rig.add(l, l.target); l.target.position.set(0, 0, 0); });
     S.add(new T.HemisphereLight(0xf2efe8, 0x3a3430, .55));
     S.userData.lights = [key, fill, rim];
+    /* 攝影棚的反光（12-11 晚）：房間的環境反射圖屬於另一張畫布，拿到這裡是全黑的 → 金屬（黃銅瓶、燭台…）拿在手上只剩黑。這裡自己算一張：
+       深暖色的小棚子，上面一塊大柔光、四周幾道直的光帶（繞一圈都有，人面向哪邊拿都一樣）。很暗，非金屬的東西幾乎不受影響 */
+    try {
+      const es = new T.Scene(), geo = new T.BoxGeometry(1, 1, 1), bm = (c, k) => { const m = new T.MeshBasicMaterial({ color: c }); m.color.multiplyScalar(k); return m; }, gs = [];
+      const box = (m, x, y, z, sx, sy, sz, ry) => { const b = new T.Mesh(geo, m); b.position.set(x, y, z); b.scale.set(sx, sy, sz); b.rotation.y = ry || 0; es.add(b); gs.push(m); };
+      const wall = bm(0x6b5c48, .55); wall.side = T.BackSide; box(wall, 0, 0, 0, 10, 8, 10);
+      box(bm(0x3a2c20, .5), 0, -3.9, 0, 9.8, .1, 9.8); box(bm(0xfff0da, 5), 0, 3.8, 0, 4, .1, 4);
+      for (let i = 0; i < 6; i++) { const a = (i + .5) * Math.PI / 3; box(bm(i % 2 ? 0xffe6c4 : 0xe6ecff, i % 2 ? 3.4 : 2), Math.sin(a) * 4.4, .5, Math.cos(a) * 4.4, .9, 3.6, .08, a); }
+      const pm = new T.PMREMGenerator(R); envTex = pm.fromScene(es, .03).texture; pm.dispose(); geo.dispose(); gs.forEach(m => m.dispose());
+    } catch (e) { console.warn('手上展示用的反光算不出來（不影響）', e); }
   }
   function size() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, 2); sizeKey = w + 'x' + h + '@' + pr; R.setPixelRatio(pr); R.setSize(w, h, false); }
   /* 測光：像相機一樣量亮部。淺色的平面正對主光會整片過曝（便利貼、卡片、白紙變成一片白，筆跡和紙色都不見）→ 把曝光往下調到亮部還留得住顏色。
      量的是「物件上最亮兩成的起點」，深色的東西量出來本來就不亮，不會被動到。
      東西會動（飛到鏡頭前、攤開、翻面、被轉動），所以是邊畫邊量：剛拿起的半秒每格量，之後每 0.2 秒量一次；量過的記住，下次拿起直接用 */
+  const METENV = 1;
   const EXP0 = 1.05, seenExpo = {}; let expo = EXP0, mcv = null, mg = null, lastMeter = 0, openAt = 0, curId = '', hiP = 232, satP = 0;   // hiP＝亮部壓到多少以下（書用低一點：紙要看得出米黃，不是一片白）
   function meter(now) {
     if (now - lastMeter < (now - openAt < 600 ? 30 : 200)) return; lastMeter = now;
@@ -51,6 +62,9 @@
     if (obj.parent === S) return;
     const flags = []; obj.traverse(o => { if (o.isMesh) { flags.push([o, o.castShadow, o.receiveShadow]); if (!o.isSprite && !(o.material && o.material.transparent && o.material.depthWrite === false)) { o.castShadow = true; o.receiveShadow = true; } } });
     obj.userData._stage = flags;
+    // 12-11 晚：env.js 晚上把每個材質的反射調得很暗 → 拿著的時候金屬的反射拉回正常強度，放回去還原
+    const met = []; obj.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => { if (m && m.metalness > .5 && m.envMapIntensity < METENV && !met.some(q => q[0] === m)) { met.push([m, m.envMapIntensity]); m.envMapIntensity = METENV; } }); });
+    obj.userData._stageEnv = met;
     S.attach(obj); n++; el.classList.add('live');
   }
   /* 這張畫布是另一個 WebGL 繪圖內容，手上那件的貼圖會在這裡再傳一份（手機量到：看過 40 件就多佔 232 MB，一直累積到分頁被系統收掉）
@@ -67,6 +81,7 @@
     if (obj.parent !== S) { if (parent && obj.parent !== parent) parent.attach(obj); return; }
     try { freeTex(obj); } catch (e) { console.warn('釋放手上那件的貼圖時出錯（不影響）', e); }
     (obj.userData._stage || []).forEach(([o, c, r]) => { o.castShadow = c; o.receiveShadow = r; }); delete obj.userData._stage;
+    (obj.userData._stageEnv || []).forEach(([m, k]) => { m.envMapIntensity = k; }); delete obj.userData._stageEnv;
     parent.attach(obj); n = Math.max(0, n - 1);
     if (!n) { el.classList.remove('live'); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } R.clear(); }
   }
@@ -80,7 +95,7 @@
       radNow = rad; S.userData.lights.forEach(l => l.position.copy(l.userData.dir).multiplyScalar(rad * 6));
       const sc = key.shadow.camera; sc.left = sc.bottom = -rad * 1.7; sc.right = sc.top = rad * 1.7; sc.near = rad * .5; sc.far = rad * 12; sc.updateProjectionMatrix();
     }
-    S.environment = G.S && G.S.environment || null;
+    S.environment = envTex;
     R.toneMappingExposure = expo;
     R.render(S, cam);
     try { meter(now || performance.now()); } catch (e) { }
@@ -105,7 +120,7 @@
         const sh = G.shaders(R, S, cam), all = new Set();
         items.forEach(obj => obj.traverse(o => { if (!o.isMesh || o.isSprite || !o.material || !o.geometry) return; const ms = [].concat(o.material); if (ms.every(m => all.has(m))) return; ms.forEach(m => all.add(m));
           const m = new T.Mesh(o.geometry, o.material); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; tmp.add(m); }));
-        S.add(tmp); S.environment = G.S && G.S.environment || null;
+        S.add(tmp); S.environment = envTex;
         try { sh.kick(); } finally { S.remove(tmp); while (tmp.children.length) tmp.remove(tmp.children[0]); }
         await sh.wait(30000, 120); sh.check();
       }
@@ -114,7 +129,7 @@
           const m = new T.Mesh(o.geometry, o.material); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; tmp.add(m); });
         if (!tmp.children.length) continue;
         while (!warmOk()) await new Promise(r => setTimeout(r, 250));
-        S.add(tmp); S.environment = G.S && G.S.environment || null;
+        S.add(tmp); S.environment = envTex;
         const c0 = performance.now(), p0 = R.info.programs.length; let dc = 0;
         try { R.compile(S, cam); } finally { dc = performance.now() - c0; if (dc > 30) warmLog.push((obj.userData.def || {}).id + ':' + Math.round(dc) + 'ms+' + (R.info.programs.length - p0)); warmLog.sum = (warmLog.sum || 0) + dc; S.remove(tmp); while (tmp.children.length) tmp.remove(tmp.children[0]); }
         if (dc > 4) await new Promise(r => setTimeout(r, document.body.dataset.state === 'title' ? 30 : 400));   // 編過一種就讓畫面喘一下；進房間後隔久一點

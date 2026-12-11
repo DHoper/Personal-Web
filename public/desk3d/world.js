@@ -1590,7 +1590,7 @@ G.buildWorld = () => {
       return { id: 'floorlamp', zone: 'reading', name: '落地燈', verb: () => on ? '關燈' : '開燈', kind: 'use', use() { set(!on); AU.play('click', G.wp(g)); } }; },
     credenza: () => ({ id: 'credenza', zone: 'credenza', name: '矮櫃', verb: '拉開看看', kind: 'use', use() { AU.play('slide', [XL + .3, .4, -1.375], 1); G.sayText('裡面是一疊舊雜誌和幾捲沒用完的膠帶。'); } }),
     koros_statue: () => ({ id: 'koros', zone: 'credenza', name: 'Koros 像', verb: '拿起', kind: 'inspect', inspect: { d: .5, s: 1.1, yaw: -.35, pitch: .12 }, meterHi: 206, expo0: .34 }),   // 12-11 晚 使用者：「Koros像為何不能拿起？」→ 改成可以拿。12-09 晚：飽足之神 Koros，半躺舉杯（矮櫃上原本收音機的位置）
-    vase: () => ({ id: 'vase', zone: 'credenza', name: '白水仙', verb: '拿起', kind: 'inspect', inspect: { d: .6, s: 1 } }),
+    vase: () => ({ id: 'vase', zone: 'credenza', name: '白水仙', verb: '拿起', kind: 'inspect', inspect: { d: .54, s: 1, pitch: .14 }, meterHi: 212, expo0: .46 }),
     coat_rack: () => ({ id: 'coatrack', zone: 'door', name: '衣帽架', verb: '檢視', kind: 'view' }),
     floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '馬拉巴栗', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.15, 1, -1.70]); G.sayText('葉子比手掌還大，摸起來有點涼。'); } }),
     reading_table: () => ({ id: 'readingtable', zone: 'reading', name: '小圓桌', verb: '檢視', kind: 'view' }),
@@ -1608,7 +1608,7 @@ G.buildWorld = () => {
   // 矮櫃：嵌進胸牆靠窗那個壁龕（正面朝房內，門打開的範圍空著），上面 Koros 像、水仙，牆上巴別塔；馬拉巴栗在窗牆左段，跟窗右邊的邊桌盆栽對稱
   const RPH = rdP(-1.85, -.5);
   [['armchair', -1.45, 0, 1.45, Math.PI, [-1.87, 1.09, -1.03, 1.81]], ['floor_lamp', -2.04, 0, 1.80, -.98, [-2.21, 1.63, -1.87, 1.97]],
-   ['credenza', XL + .198, 0, -1.375, Math.PI / 2, [XL, -1.85, XL + .39, -.90]], ['reading_table', RT1[0], 0, RT1[1], RDA, [-1.03, 1.02, -.47, 1.58]], ['phone', RPH[0], .55, RPH[1], 1.57 + RDA], ['vase', XL + .138, CRED_TOP, -1.095, Math.PI / 2], ['koros_statue', XL + .178, CRED_TOP, -1.635, Math.PI / 2],
+   ['credenza', XL + .198, 0, -1.375, Math.PI / 2, [XL, -1.85, XL + .39, -.90]], ['reading_table', RT1[0], 0, RT1[1], RDA, [-1.03, 1.02, -.47, 1.58]], ['phone', RPH[0], .55, RPH[1], 1.57 + RDA], ['vase', XL + .165, CRED_TOP, -1.095, Math.PI / 2], ['koros_statue', XL + .178, CRED_TOP, -1.635, Math.PI / 2],
    ['coat_rack', 1.78, 0, .62, 2.94, [1.54, .29, 2.08, .95]], ['floor_plant', -1.15, 0, -1.70, Math.PI, [-1.42, -1.98, -.88, -1.48]]].forEach(([id, x, y, z, ry, c]) => {
     const g = G.node(group(S, x, y, z, ry), id); if (c) { G.col(c[0], c[1], c[2], c[3]); if (id === 'armchair') W.armCol = G.cols[G.cols.length - 1]; }
     if (id === 'armchair') W.armG = g;
