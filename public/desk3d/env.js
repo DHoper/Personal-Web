@@ -351,7 +351,7 @@ float rainL(vec2 p, float t, float sp) {
     const bloom = new T.Mesh(new T.PlaneGeometry(WHX * 2 + BMG * 2, WHY * 2 + BMG * 2), blM);
     bloom.position.set(0, WCY, -W.RZ + .045); bloom.renderOrder = 7; bloom.castShadow = bloom.receiveShadow = false; bloom.userData.noEdge = 1; bloom.raycast = () => { }; bloom.visible = false; S.add(bloom);
     const blDay = new T.Color(.95, .98, 1), blWarm = new T.Color(1, .7, .42), blDawn = new T.Color(1, .86, .8), blGrey = new T.Color(.86, .88, .92);
-    new T.ImageLoader().load('a/out-tree.webp', im => {
+    new T.ImageLoader().load(TOUCH_W ? 'a/m/out-tree.webp' : 'a/out-tree.webp', im => {
       let src = im;
       if (TOUCH_W || G.LOW) { try { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * im.height / im.width); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); src = c; } catch (e) { } }   // 手機：縮成一半（原圖 2048 寬，顯示記憶體約 18 MB）
       const tx = new T.Texture(src); tx.encoding = T.sRGBEncoding; tx.anisotropy = Math.min(8, G.R.capabilities.getMaxAnisotropy()); tx.needsUpdate = true;

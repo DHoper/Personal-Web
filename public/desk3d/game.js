@@ -21,7 +21,7 @@
     [CONTENT.frame && CONTENT.frame.photo, ...(typeof RESUME !== 'undefined' ? RESUME.preload() : [])].forEach(s => { if (fill(s) && !imgs.includes(s)) imgs.push(s); }); }
   // 進度條：圖片＋字型 30%，模型 70%（下載 56%＋擺上 14%）。模型佔總量九成，所以給它大部分
   const MP = { n: 0, got: 0, put: 0 };
-  let pImg = 0, pFont = 0; const prog = () => { const m = MP.n ? (MP.got * .8 + MP.put * .2) / MP.n : 0; ui.bar.style.width = ((pImg * .7 + pFont * .3) * 30 + m * 70).toFixed(1) + '%'; };
+  let pImg = 0, pFont = 0; const prog = () => { if (window.__diag) __diag('圖片 ' + Math.round(pImg * 100) + '%、字型 ' + Math.round(pFont * 100) + '%、模型下載 ' + MP.got + '、擺好 ' + MP.put + '／' + MP.n, 'prog'); const m = MP.n ? (MP.got * .8 + MP.put * .2) / MP.n : 0; ui.bar.style.width = ((pImg * .7 + pFont * .3) * 30 + m * 70).toFixed(1) + '%'; };
   /* 12-09 載入優化：模型清單和 glb 一開始就下載（最多 4 個同時、低優先，圖片和字型先拿頻寬），
      跟圖片、字型、建房間同時進行；原本要等這些全做完才開始下載佔總量九成的模型 */
   const fetchBuf = (file, tries) => fetch(file, { priority: 'low' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
@@ -30,7 +30,9 @@
   const draco = THREE.DRACOLoader ? new THREE.DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/').setWorkerLimit(TOUCH ? 2 : 4) : null;
   if (draco) try { draco.preload(); } catch (e) { console.warn(e); }
   const modelsP = fetch('models.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(man => {
-    const list = Object.entries(man).filter(([k, v]) => !k.startsWith('_') && v && (typeof v === 'string' || v.file)).map(([id, v]) => [id, typeof v === 'string' ? { file: v } : v]);
+    const list = Object.entries(man).filter(([k, v]) => !k.startsWith('_') && v && (typeof v === 'string' || v.file)).map(([id, v]) => [id, Object.assign({}, typeof v === 'string' ? { file: v } : v)]);
+    // 12-11 手機版模型：貼圖先縮好的（models/m/，koros-3d/tools/glb_phone.py 產生）。原本手機下載大張、解開、再縮，iPhone 在那一刻記憶體最容易爆；畫面一樣
+    if (TOUCH) list.forEach(([, c]) => { c.full = c.file; c.file = c.file.replace(/^models\//, 'models/m/'); });
     const bufs = {}, files = [...new Set(list.map(([, c]) => c.file))];
     files.forEach(f => { let ok, ng; const p = new Promise((a, b) => { ok = a; ng = b; }); p.catch(() => { }); bufs[f] = { p, ok, ng }; });
     MP.n = list.length; prog();
@@ -50,7 +52,8 @@
 
   /* ---------- 時間與天氣（env.js：G.setTime／G.setWeather，預設照實際） ---------- */
   G.setNight = () => { };   // 建房間時還沒接上，env.js 會換成真的
-  const W = G.buildWorld();
+  if (window.__diag) __diag('建房間（低效：' + (G.LOW || '否') + '，' + G.lowInfo.gpu + '）');
+  const W = G.buildWorld(); if (window.__diag) __diag('房間建好');
   const envUpdate = G.initEnv(W);
   const shaders = G.shaders(R, S, cam); try { S.updateMatrixWorld(); shaders.kick(); } catch (e) { console.warn(e); }   // 一邊等模型一邊先編著色器（core.js）
   /* 12-11 效能：貼圖一張一張分批傳上顯示卡。模型擺好一個就傳一個（利用等下載的空檔），不要全部堆到第一格畫面才傳（會停兩三秒）。
@@ -70,7 +73,7 @@
         .catch(e => tries > 1 ? new Promise(r => setTimeout(r, 900 * (5 - tries))).then(() => loadOne(file, tries - 1)) : Promise.reject(e));
       // 先用預先下載好的檔案解析；預載失敗或解析出錯，退回原本的 L.load（再試 2 次）
       const getOne = c => bufs[c.file].p.then(buf => new Promise((ok, ng) => L.parse(buf, c.file.slice(0, c.file.lastIndexOf('/') + 1), ok, ng)))
-        .catch(e => { console.warn('模型預先下載失敗，改用一般載入', c.file, e); return loadOne(c.file, 2); });
+        .catch(e => { console.warn('模型預先下載失敗，改用一般載入', c.file, e); return loadOne(c.full || c.file, 2); });
       const queue = list.slice();
       const worker = async () => {
         while (queue.length) {
@@ -922,7 +925,7 @@
   function enter(mode) {
     if (!TOUCH) { SET.mouse = mode === 'mouse' ? 1 : 0; saveSet(); }
     setMouseMode(SET.mouse); const sm = $('sMouse'); if (sm) sm.checked = !!SET.mouse; if (G.paintMouse) G.paintMouse();
-    AU.init(); AU.setEnv({ windowOpen: false }); G.envAudio(); if (!entered) { if (W.fire && W.fire.on) AU.fire(W.fire.pos(), true); entered = true; setTimeout(() => G.say('enter'), 1400); if (G.lowNoteLater) G.lowNoteLater(9000); } if (W.snorePos) AU.startSnore(W.snorePos); AU.play('ui'); lock(); if (noLock) setState('play');
+    AU.init(); AU.setEnv({ windowOpen: false }); G.envAudio(); if (!entered) { if (window.__diag) { __diag('進房間'); [5, 15, 40].forEach(n => setTimeout(() => __diag('進房間 ' + n + ' 秒'), n * 1000)); } if (W.fire && W.fire.on) AU.fire(W.fire.pos(), true); entered = true; setTimeout(() => G.say('enter'), 1400); if (G.lowNoteLater) G.lowNoteLater(9000); } if (W.snorePos) AU.startSnore(W.snorePos); AU.play('ui'); lock(); if (noLock) setState('play');
   }
   setMouseMode(TOUCH ? 0 : SET.mouse);
   ui.enter.addEventListener('click', () => enter(TOUCH ? 'touch' : 'kb'));
@@ -1179,6 +1182,7 @@
   try {
     if (G.texJobs && G.texJobs.length) await Promise.race([Promise.all(G.texJobs.splice(0)), new Promise(r => setTimeout(r, 5000))]);   // 手機縮貼圖（core.js）
     try { const t0b = performance.now(); G.batchStat = G.batchBooks(W.skillBooks, S); G.batchStat.ms = Math.round(performance.now() - t0b); } catch (e) { console.warn('書架合併繪製沒做成（不影響）', e); }
+    if (window.__diag) __diag('編著色器');
     S.updateMatrixWorld(); shaders.kick(); G.shaderMs = await shaders.wait(15000);
     R.compile(S, cam); shaders.check();
   } catch (e) { console.warn('預先編 shader 時出錯（不影響）', e); }
@@ -1208,6 +1212,7 @@
     })().catch(e => console.warn('預先傳貼圖時出錯（不影響）', e)).finally(() => { G.warming = false; });
   } catch (e) { console.warn('預先傳貼圖時出錯（不影響）', e); G.warming = false; }
   requestAnimationFrame(frame);
+  if (window.__diag) __diag('可以進入');
   ui.enter.disabled = false; ui.enter.textContent = TOUCH ? '進入' : '鍵盤＋滑鼠';
   try { ((SET.mouse && !TOUCH && enterM) || ui.enter).focus({ preventScroll: true }); } catch (e) { }   // 上次選的那顆預設聚焦
   document.body.classList.add('ready');

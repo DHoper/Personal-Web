@@ -83,6 +83,8 @@ const G = {};
   /* ---------- 圖片載入（含進度） ---------- */
   const IMG = {}; G.IMG = IMG;
   const TOUCH_IMG = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
+  // 12-11 手機版圖片：a/ 裡長邊超過 1024 的，a/m/ 有縮成 1024 的（koros-3d/tools/glb_phone.py 產生），畫面跟原本「下載大張再縮」一樣，但載入時少佔記憶體
+  const PHONE_IMG = G.PHONE_IMG = /^(art-(aristotle|babel|landscape|melencolia)|cal-\d\d|cork-real|herbarium-3|nb-spread|np-page|out-(day|night|tree)|rug|rug-n|specimen-(atlas|board|height|insects)|view-(day|night))\.webp$/;
   G.loadImages = (list, onProg) => {
     let done = 0;
     return Promise.all(list.map(n => new Promise(res => {
@@ -97,7 +99,7 @@ const G = {};
         const im = new Image(); im.decoding = 'async';
         im.onload = () => (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => fin(im));   // 12-09 載入優化：先在背景執行緒解碼好，之後畫進畫布、傳上 GPU 時不用在主執行緒同步解碼
         im.onerror = () => { if (tries > 0) return setTimeout(() => load(tries - 1), 600 * (4 - tries)); console.warn('圖片載入失敗', n); const c = document.createElement('canvas'); c.width = c.height = 1; fin(c); };   // 12-09：伺服器忙時偶爾失敗（sp/22、sp/24）→ 隔一下再試，共 3 次
-        im.src = 'a/' + n + (tries < 3 ? '?r=' + Date.now() : '');
+        im.src = (TOUCH_IMG && tries === 3 && PHONE_IMG.test(n) ? 'a/m/' : 'a/') + n + (tries < 3 ? '?r=' + Date.now() : '');   // 手機先拿縮好的（拿不到就退回原圖）
       };
       load(3);
     })));
