@@ -53,10 +53,10 @@
 #endif`;
   function bkPatch(sh) {   // 共用同一個函式 → 同一組 shader 程式；uniform 各材質自己一份
     Object.assign(sh.uniforms, this.userData.bk);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvm;\nvarying vec2 vUvm;\nuniform float bkH;\nvarying float vBkZ;\nvarying float vBkD;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvUvm = uvm;\n\tvBkZ = -position.z / bkH;\n\tvBkD = bkH - position.z;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vUvm;\nvarying float vBkZ;\nvarying float vBkD;\nuniform vec2 bkS;\nuniform sampler2D bkDet;\nuniform float bkAvg;\nuniform float bkAmt;')
-      .replace('#include <normalmap_pars_fragment>', NRMP).replace('#include <map_fragment>', MAPF).replace('#include <normal_fragment_maps>', NRMF);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvm;\nvarying vec2 vUvm;\nuniform float bkH;\nvarying float vBkZ;\nvarying float vBkD;\n#ifdef BK_BATCH\nattribute vec3 bkx;\nvarying float vBkR;\n#endif')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvUvm = uvm;\n#ifdef BK_BATCH\n\tvBkR = bkx.x;\n\tvBkZ = -bkx.y / bkx.z;\n\tvBkD = bkx.z - bkx.y;\n#else\n\tvBkZ = -position.z / bkH;\n\tvBkD = bkH - position.z;\n#endif');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vUvm;\nvarying float vBkZ;\nvarying float vBkD;\nuniform vec2 bkS;\nuniform sampler2D bkDet;\nuniform float bkAvg;\nuniform float bkAmt;\n#ifdef BK_BATCH\nvarying float vBkR;\n#endif')
+      .replace('#include <normalmap_pars_fragment>', NRMP).replace('#include <map_fragment>', MAPF).replace('#include <normal_fragment_maps>', NRMF).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef BK_BATCH\n\troughnessFactor *= vBkR;\n#endif');
   }
   // o: { color（sRGB 字串／數字）, rough, map, mask（G＝粗糙、B＝金屬）, skin, amt, ns, pages:[每張圖幾公尺(U), (V)], ao（書高的一半；立在書架上的書才給） }
   G.bookMat = o => {
@@ -714,6 +714,7 @@ G.makeBook = o => {
   root.userData.coverHi = on => { if (L && L.front && L.front.userData.hi) L.front.userData.hi(on); if (!on) root.userData.freeGpu(); };
   let held = false, cK = 0;
   root.userData.hold = v => { held = !!v; idle = false; };
+  root.userData.closed = () => idle;   // 闔著、沒有在動（合併繪製用，batch.js）
   let kB = -1, kK = -1, kT = -9;
   const tsR = new Float32Array(nRow * 2), tsL = new Float32Array(nRow * 2);   // 兩邊最上面那張紙在書的座標裡的位置（翻頁的那一張從這邊的形狀變到那邊的形狀）
   function setStacks(p, k) {

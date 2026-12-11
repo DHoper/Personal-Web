@@ -373,7 +373,7 @@
   addEventListener('blur', () => keys.clear());
 
   /* ---------- 互動 ---------- */
-  const ray = new T.Raycaster(); ray.far = 2.3;
+  const ray = new T.Raycaster(); ray.far = 2.3; ray.layers.enable(G.batchLayer);   // 書架上的書畫成一整塊，自己的網格在另一層（batch.js）
   // 拿在手上的東西移到展示層（viewer.js：另一張疊在上面的畫布），不會卡進桌子或牆
   const center = new T.Vector2(0, 0);
   // 12-09 渲染優化：r128 的網格射線會先把整個網格的三角形全部算完才看距離（垃圾桶 22 萬面），
@@ -1052,7 +1052,7 @@
   function checkCasters() {
     let h = 0; const mix = v => { h = (Math.imul(h, 31) + Math.round(v)) | 0; };
     S.traverseVisible(o => {
-      if (!o.isMesh || !o.castShadow || o.userData.shStatic) return;
+      if (!o.isMesh || !o.castShadow || o.userData.shStatic || !(o.layers.mask & 1)) return;
       const g = o.geometry, e = o.matrixWorld.elements, r = (g.boundingSphere ? g.boundingSphere.radius : 1) * 500, p = g.attributes && g.attributes.position;
       mix(o.id); for (let i = 0; i < 11; i++) if ((i & 3) !== 3) mix(e[i] * r);
       mix(e[12] * 500); mix(e[13] * 500); mix(e[14] * 500); if (p && p.version) mix(p.version);
@@ -1095,7 +1095,7 @@
     if (fpsProbe) fpsProbe(now, now - last);
     const dt = Math.max(0, Math.min(.05, (now - last) / 1000));   /* 時鐘倒退（分頁切換等）時 dt 不能是負的，否則閃電亮度會暴衝成全白 */ last = now; const t = (now - t0) / 1000;
     updatePlayer(dt); updateCamera(dt); updateInspect(dt); updateTyping(dt);
-    W.anim.forEach(f => f(dt, t));
+    W.anim.forEach(f => f(dt, t)); G.batchTick();
     // 時間、天氣與燈光（env.js）
     envUpdate(dt, t); const nightK = G.envDark || 0;
     const pd = W.pendant; pd.k += ((pd.on ? 1 : 0) - pd.k) * Math.min(1, dt * 8); pd.light.intensity = pd.k * 1.15; pd.bulb.color.setHSL(.11, .6, .3 + pd.k * .6);
@@ -1178,6 +1178,7 @@
      標題畫面每格最多花約 10 ms 傳貼圖（進房間後降到 4 ms），最多 20 秒，剩下的照舊用到才傳；出任何錯都直接跳過、不影響進入 */
   try {
     if (G.texJobs && G.texJobs.length) await Promise.race([Promise.all(G.texJobs.splice(0)), new Promise(r => setTimeout(r, 5000))]);   // 手機縮貼圖（core.js）
+    try { const t0b = performance.now(); G.batchStat = G.batchBooks(W.skillBooks, S); G.batchStat.ms = Math.round(performance.now() - t0b); } catch (e) { console.warn('書架合併繪製沒做成（不影響）', e); }
     S.updateMatrixWorld(); shaders.kick(); G.shaderMs = await shaders.wait(15000);
     R.compile(S, cam); shaders.check();
   } catch (e) { console.warn('預先編 shader 時出錯（不影響）', e); }
@@ -1195,7 +1196,7 @@
   } catch (e) { console.warn('放掉貼圖原圖時出錯（不影響）', e); }
   if (R.initTexture) try {   // 標題畫面看得到的先傳完（每 25 毫秒讓一次，最多 4 秒），第一格才不會卡住；其餘的標題畫面期間再慢慢傳
     cam.updateMatrixWorld(); const fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), later = []; upQ.splice(0).forEach(t => upSeen.delete(t));
-    S.traverseVisible(o => { if (o.isMesh) { const see = !o.frustumCulled || fr.intersectsObject(o); texOf(o, t => (see ? upQ : later).push(t)); } });
+    S.traverseVisible(o => { if (o.isMesh && o.layers.test(cam.layers)) { const see = !o.frustumCulled || fr.intersectsObject(o); texOf(o, t => (see ? upQ : later).push(t)); } });
     await upPump(25, 0, performance.now() + 4000); upQ.push(...later); G.warming = true;
     (async () => {
       const end = performance.now() + 20000;
