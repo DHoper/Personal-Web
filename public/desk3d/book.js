@@ -54,7 +54,7 @@
   function bkPatch(sh) {   // 共用同一個函式 → 同一組 shader 程式；uniform 各材質自己一份
     Object.assign(sh.uniforms, this.userData.bk);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvm;\nvarying vec2 vUvm;\nuniform float bkH;\nvarying float vBkZ;\nvarying float vBkD;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvUvm = uvm;\n\tvBkZ = position.z / bkH;\n\tvBkD = position.z + bkH;');
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvUvm = uvm;\n\tvBkZ = -position.z / bkH;\n\tvBkD = bkH - position.z;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vUvm;\nvarying float vBkZ;\nvarying float vBkD;\nuniform vec2 bkS;\nuniform sampler2D bkDet;\nuniform float bkAvg;\nuniform float bkAmt;')
       .replace('#include <normalmap_pars_fragment>', NRMP).replace('#include <map_fragment>', MAPF).replace('#include <normal_fragment_maps>', NRMF);
   }
@@ -64,7 +64,7 @@
     if (o.map) m.map = o.map;
     if (o.mask) m.roughnessMap = m.metalnessMap = o.mask;
     let S = [1, 1], det = null, avg = 1, amt = 0, nrm = null, pg = false;
-    if (o.pages) { const P = G.bookPagesTex(); if (P) { m.map = P.t; S = [1 / o.pages[0], 1 / o.pages[1]]; pg = true; } }
+    if (o.pages) { const P = G.bookPagesTex(); if (P) { m.map = P.t; nrm = P.n || null; S = [1 / o.pages[0], 1 / o.pages[1]]; pg = true; } }
     else if (o.skin) { nrm = o.skin.n; det = o.skin.d; avg = o.skin.avg; amt = o.amt ?? 1; S = [1 / o.skin.size, 1 / o.skin.size]; }
     if (nrm) { m.normalMap = nrm; const ns = o.ns ?? 1; m.normalScale.set(ns, ns); }
     if (!pg && !nrm && !(det && amt > 0) && !o.ao) return m;
@@ -73,11 +73,40 @@
     m.onBeforeCompile = bkPatch;
     return m;
   };
+  // 高度圖（Float32Array，W×H）→ 法線圖畫布。畫布第 0 列在上面（貼圖的 v＝1），所以 G 用往下的差
+  const heightToNormal = (hg, W, H, k) => G.canvas(W, H, g => {
+    const id = g.createImageData(W, H), d = id.data, at = (x, y) => hg[((y + H) % H) * W + (x + W) % W];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const nx = -(at(x + 1, y) - at(x - 1, y)) * k, ny = (at(x, y + 1) - at(x, y - 1)) * k, l = 1 / Math.hypot(nx, ny, 1), i = (y * W + x) * 4;
+      d[i] = (nx * l * .5 + .5) * 255; d[i + 1] = (ny * l * .5 + .5) * 255; d[i + 2] = (l * .5 + .5) * 255; d[i + 3] = 255;
+    }
+    g.putImageData(id, 0, 0);
+  });
+  /* 12-11 書口（紙邊）：原本那張圖線太細太勻、法線圖是平的，拿在手上就是一塊米色的板子。
+     改成用算的：一張張紙厚薄亮度不一，有幾張特別凸出來；每十幾張一帖，帖與帖之間一道比較深的縫；附法線圖，側光下看得出一層層。
+     256×1024：U＝沿書長 12 公分、V＝厚度方向 2.56 公分（一張紙 3～5 像素）。 */
   let pagesT;
-  G.bookPagesTex = () => {   // 書口的法線圖幾乎是平的（548 bytes）→ 不用，省一次取樣
+  G.bookPagesTex = () => {
     if (pagesT !== undefined) return pagesT;
-    const im = okImg('book-pages.webp');
-    return (pagesT = im ? { t: mkTex(im, true) } : null);
+    const W = 256, H = 1024, hg = new Float32Array(W * H), r = rng(90210);
+    const col = G.canvas(W, H, g => {
+      const id = g.createImageData(W, H), d = id.data, wav = new Float32Array(W), ph = [r() * 6.28, r() * 6.28, r() * 6.28];
+      for (let x = 0; x < W; x++) { const a = x / W * 6.2832; wav[x] = Math.sin(a + ph[0]) * .5 + Math.sin(a * 3 + ph[1]) * .3 + Math.sin(a * 7 + ph[2]) * .2; }
+      let y = 0, inSig = 0, sigN = 12 + ((r() * 9) | 0), sigB = .94 + r() * .06;
+      while (y < H) {
+        const tk = 3 + ((r() * 3) | 0), b = sigB * (.9 + r() * .1), out = r() < .08 ? 1 : r() * .35, gap = inSig === 0, wv = (r() - .5) * .07;
+        for (let k = 0; k < tk && y < H; k++, y++) {
+          const prof = Math.pow(Math.sin(Math.PI * (k + .5) / tk), .6), edge = k === 0 ? (gap ? .5 : .8) : 1, hh = (out * .6 + .4) * prof * (k === 0 ? (gap ? .15 : .6) : 1);
+          for (let x = 0; x < W; x++) {
+            const nz = (r() - .5) * .05, v = Math.min(1, b * edge * (1 + wav[x] * wv) + nz), i = (y * W + x) * 4;
+            d[i] = 247 * v; d[i + 1] = 240 * v; d[i + 2] = 224 * v; d[i + 3] = 255; hg[y * W + x] = hh + nz * .5;
+          }
+        }
+        if (++inSig >= sigN) { inSig = 0; sigN = 12 + ((r() * 9) | 0); sigB = .9 + r() * .1; }
+      }
+      g.putImageData(id, 0, 0);
+    });
+    return (pagesT = { t: mkTex(col, true), n: mkTex(heightToNormal(hg, W, H, 1.6)) });
   };
   const pagesM = {};
   G.bookPagesMat = (tint, ao) => {   // 書口（一張張紙的邊）；一種紙色共用一個材質（書架上立著的書各自一份，因為要調暗頂端）
@@ -179,6 +208,24 @@
   const GILT_M = 'rgb(0,92,118)', LABEL_M = 'rgb(0,240,0)';   // 燙金：粗糙 .36、金屬 .46（金屬度太高在暗房間會變黑）
   const gm = v => `rgb(0,${Math.round(Math.min(1, v) * 255)},0)`;
   const CJK = /[⺀-鿿豈-﫿　-〿＀-￯・]/;
+  /* 12-11 使用者：「書本的中文字體可能需要重選，或者是因為太大字，總之看起來有點醜」
+     原因：書名指定字重 700，網站只載了思源宋體 400／600／900 → 瀏覽器挑了最粗的 900，又大又黑。
+     中文書名改用仙人掌明體（Cactus Classical Serif，SIL OFL；舊字形、鉛字的味道）字重 400、字縮小、字距拉開，筆畫另外補一點粗（燙金、印刷才壓得出來）；英文用思源宋體 600。 */
+  G.FONT.ming = G.FONT.ming || '"Cactus Classical Serif", "Noto Serif TC", serif';
+  // 明體還沒載到這幾個字（網路慢、書名剛改）時整個書名退回思源宋體 400，不要一個書名裡兩種字混著
+  const mingOk = s => { try { return document.fonts.check('400 40px "Cactus Classical Serif"', s); } catch (e) { return true; } };
+  const tf = (s, lat = 600, tr = .28) => CJK.test(s || '') ? { w: 400, f: mingOk(s) ? G.FONT.ming : G.FONT.serif, tr, fat: .024, cjk: 1 } : { w: lat, f: G.FONT.serif };
+  const hW = (g, s, size, font) => { g.font = `${font.w} ${size}px ${font.f}`; const w = g.measureText(s).width; return font.tr ? w + font.tr * size * ([...String(s)].length - 1) : w; };
+  // 橫排一行：有字距（font.tr，單位＝字高）就一個字一個字排；font.fat＝補粗的筆畫寬。照 g.textAlign 對齊
+  const hText = (g, s, x, y, size, font) => {
+    g.font = `${font.w} ${size}px ${font.f}`; s = String(s);
+    if (font.fat) { g.lineWidth = size * font.fat; g.strokeStyle = g.fillStyle; g.lineJoin = 'round'; }
+    if (!font.tr) { if (font.fat) g.strokeText(s, x, y); g.fillText(s, x, y); return; }
+    const al = g.textAlign, ch = [...s], ws = ch.map(c => g.measureText(c).width), tot = ws.reduce((a, b) => a + b, 0) + font.tr * size * (ch.length - 1);
+    let cx = al === 'center' ? x - tot / 2 : al === 'right' ? x - tot : x; g.textAlign = 'left';
+    ch.forEach((c, i) => { if (font.fat) g.strokeText(c, cx, y); g.fillText(c, cx, y); cx += ws[i] + font.tr * size; }); g.textAlign = al;
+  };
+  G.bookText = { tf, hW, hText, CJK };
   // 布或皮的底：微微斑駁
   const mottle = (g, w, h, r, k) => { for (let i = 0; i < 14; i++) { const x = r() * w, y = r() * h, rad = (.15 + r() * .35) * Math.max(w, h), gr = g.createRadialGradient(x, y, 0, x, y, rad), dk = r() < .5; gr.addColorStop(0, dk ? `rgba(0,0,0,${.04 * k})` : `rgba(255,245,225,${.035 * k})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); } };
   // 磨白：sides＝[上, 右, 下, 左] 的磨損倍數；ppx／ppy＝每公尺幾個像素。邊 1～1.5mm、斷斷續續；角 3～5mm
@@ -209,11 +256,12 @@
   // 12-10（b7 回報「Gödel, Escher, Bach」直排變成 G◦◦del ‚Escher）：原本只認 A–Z，ö、逗號被當成中文一個字一個字直立排 → 拉丁字母（含變音）、數字、半形標點整段一起轉
   const vRuns = s => String(s).normalize('NFC').match(/[\p{Script=Latin}\p{M}\p{N}\s.,:;'’!?&()#+\/\-_]+|./gu) || [];
   const vUp = t => !/[\p{Script=Latin}\p{N}]/u.test(t);   // 直立排的字（中日文、全形符號）；其餘整段轉 90°
-  const vMeasure = (g, s, size, font) => { g.font = `${font.w} ${size}px ${font.f}`; return vRuns(s).reduce((a, t) => a + (vUp(t) ? size * 1.04 : g.measureText(t.trim()).width + size * .22), 0); };
+  const vMeasure = (g, s, size, font) => { g.font = `${font.w} ${size}px ${font.f}`; return vRuns(s).reduce((a, t) => a + (vUp(t) ? size * (1.04 + (font.tr || 0)) : g.measureText(t.trim()).width + size * .22), 0); };
   const vText = (g, s, xTop, cy, size, font) => {
-    g.font = `${font.w} ${size}px ${font.f}`; g.textBaseline = 'middle'; let x = xTop;
+    g.font = `${font.w} ${size}px ${font.f}`; g.textBaseline = 'middle'; let x = xTop; const up = size * (1.04 + (font.tr || 0));
+    if (font.fat) { g.lineWidth = size * font.fat; g.strokeStyle = g.fillStyle; g.lineJoin = 'round'; }
     vRuns(s).forEach(t => {
-      if (vUp(t)) { g.save(); g.translate(x - size * .52, cy); g.rotate(Math.PI / 2); g.textAlign = 'center'; g.fillText(t, 0, 0); g.restore(); x -= size * 1.04; }
+      if (vUp(t)) { g.save(); g.translate(x - size * .52, cy); g.rotate(Math.PI / 2); g.textAlign = 'center'; if (font.fat) g.strokeText(t, 0, 0); g.fillText(t, 0, 0); g.restore(); x -= up; }
       else { const tt = t.trim(), tw = g.measureText(tt).width; g.save(); g.translate(x - size * .11, cy); g.rotate(Math.PI); g.textAlign = 'left'; g.fillText(tt, 0, 0); g.restore(); x -= tw + size * .22; }
     });
     return x;
@@ -223,11 +271,54 @@
     const go = (i, acc) => { if (acc.length === n - 1) { const ls = [...acc, w.slice(i).join(' ')], m = Math.max(...ls.map(l => l.length)); if (m < bl) { bl = m; best = ls; } return; }
       for (let j = i + 1; j <= w.length - (n - 1 - acc.length); j++) go(j, [...acc, w.slice(i, j).join(' ')]); };
     go(0, []); return best; };
-  const fitFont = (g, s, maxLen, size, font, vertical) => { for (let k = 0; k < 14; k++) { const L = vertical ? vMeasure(g, s, size, font) : (g.font = `${font.w} ${size}px ${font.f}`, g.measureText(s).width); if (L <= maxLen) break; size *= .9; } return size; };
+  const fitFont = (g, s, maxLen, size, font, vertical) => { for (let k = 0; k < 14; k++) { const L = vertical ? vMeasure(g, s, size, font) : hW(g, s, size, font); if (L <= maxLen) break; size *= .9; } return size; };
   // 壓痕：燙金／盲壓的字周圍一圈 1px 微暗（真的燙金是壓凹進去的，不畫投影）
   const deboss = (g, mask, draw) => { if (!mask) { const f = g.fillStyle; g.fillStyle = 'rgba(0,0,0,.2)'; [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].forEach(([dx, dy]) => { g.save(); g.translate(dx, dy); draw(); g.restore(); }); g.fillStyle = f; } draw(); };
 
-  // 封面（只畫書板那一塊；左＝書背那側，上＝書頭）。真的精裝封面多半是素面：最多一道壓印框、一個小壓印標誌
+  // 12-11 使用者：「書本質感仍不合格」→ 封面不再素面：書名、作者真的印（燙）在封面上；布面四種版式、皮面一種，照書名的種子挑
+  // 書名排成 1～3 行（只在空白處斷），挑字最大的那一種
+  const fitLines = (g, t, maxW, maxS, font) => { let best = null; for (const n of [1, 2, 3]) { const ls = n === 1 ? [t] : splitLines(t, n); if (!ls) break; const z = Math.min(...ls.map(l => fitFont(g, l, maxW, maxS, font, 0))); if (!best || z > best.size * 1.12) best = { size: z, lines: ls }; } return best; };
+  const putLines = (g, L, x, y, font, draw) => { g.textAlign = 'center'; g.textBaseline = 'middle'; const lh = L.size * (font.cjk ? 1.5 : 1.24); L.lines.forEach((l, i) => draw(() => hText(g, l, x, y + (i - (L.lines.length - 1) / 2) * lh, L.size, font))); return (L.lines.length - 1) / 2 * lh + L.size * .62; };
+  // 小花飾：中間一顆菱形、四片葉子、四個點
+  const fleuron = (g, x, y, r) => { g.save(); g.translate(x, y); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, -r * .18); g.quadraticCurveTo(r * .34, -r * .5, 0, -r); g.quadraticCurveTo(-r * .34, -r * .5, 0, -r * .18); g.fill(); g.beginPath(); g.arc(r * .42, -r * .42, r * .075, 0, 7); g.fill(); } g.rotate(Math.PI / 4); g.fillRect(-r * .1, -r * .1, r * .2, r * .2); g.restore(); };
+  const spaced = t => /[^\x00-\u024f]/.test(t) ? t : String(t).toUpperCase().split('').join('\u200a');
+  function coverType(g, w, h, o, mask, r, px, py, serif) {
+    const K = o.kind, light = lum(o.color) > 330, st = K === 'leather' ? 4 : (o.seed >>> 5) % 4, lw = Math.max(1.5, .0006 * px);
+    const gold = light ? (mask ? o.blindM : mix(o.color, '#1a120a', .82)) : (mask ? GILT_M : o.gilt), dark = mask ? o.blindM : mix(o.color, '#000', .28), A = o.title ? o.author : '', au = tf(A, 500, .2), tfc = tf(o.title, 600, .3);
+    const stamp = fn => { g.fillStyle = gold; deboss(g, mask, fn); };
+    const rule = (x0, x1, y, t = lw) => g.fillRect(x0, y - t / 2, x1 - x0, t);
+    const rect = (i, t, c) => { g.strokeStyle = c; g.lineWidth = t; g.strokeRect(i, i, w - i * 2, h - i * 2); };
+    const author = (y, sz = .05) => { if (!A) return; const t = spaced(A), z = fitFont(g, t, w * .62, w * sz * (au.cjk ? .8 : 1), au, 0); g.textAlign = 'center'; g.textBaseline = 'middle'; stamp(() => hText(g, t, w / 2, y, z, au)); };
+    const L = o.title ? fitLines(g, o.title, w * (st === 1 || st === 3 ? .6 : .7), w * (tfc.cjk ? .07 : .112), tfc) : null; serif = tfc;   // 中文字小很多：四個字約占封面寬的三分之一
+    if (st === 4) {   // 皮面：雙線燙金框、四角花飾、書名上下各一道細線、書名下面一朵花
+      rect(.006 * px, lw * 1.6, gold); rect(.0085 * px, lw * .7, gold); rect(.02 * px, lw * .7, gold);
+      const c = .0142 * px; [[c, c], [w - c, c], [w - c, h - c], [c, h - c]].forEach(([x, y]) => stamp(() => fleuron(g, x, y, .0052 * px)));
+      if (L) { const y = h * .34, hh = putLines(g, L, w / 2, y, serif, stamp); stamp(() => { rule(w * .28, w * .72, y - hh - .006 * px); rule(w * .28, w * .72, y + hh + .006 * px); }); author(h * .76); }
+      stamp(() => fleuron(g, w / 2, h * (L ? .58 : .5), .011 * px));
+    } else if (st === 0) {   // 盲壓雙框＋燙金書名、一朵花、作者在下面
+      rect(.006 * px, lw * 1.4, dark); rect(.0085 * px, lw * .8, dark);
+      if (L) { putLines(g, L, w / 2, h * .27, serif, stamp); author(h * .87); }
+      stamp(() => fleuron(g, w / 2, h * .56, .0095 * px));
+    } else if (st === 1) {   // 壓色的方塊，書名在裡面
+      const x = w * .13, y = h * .13, pw = w * .74, ph = h * .36;
+      g.fillStyle = dark; g.fillRect(x, y, pw, ph); g.strokeStyle = gold; g.lineWidth = lw * 1.4; g.strokeRect(x, y, pw, ph); g.lineWidth = lw * .7; g.strokeRect(x + .003 * px, y + .003 * px, pw - .006 * px, ph - .006 * px);
+      if (L) { putLines(g, L, w / 2, y + ph * .44, serif, stamp); author(y + ph * .82, .04); }
+      rect(.006 * px, lw, dark);
+    } else if (st === 2) {   // 上下兩組橫線
+      [[.075, 1], [.925, -1]].forEach(([f, d]) => stamp(() => { rule(w * .07, w * .93, h * f, lw * 2.2); rule(w * .07, w * .93, h * f + d * .0025 * py, lw * .8); }));
+      if (L) { const y = h * .36, hh = putLines(g, L, w / 2, y, serif, stamp); stamp(() => rule(w * .43, w * .57, y + hh + .008 * py, lw)); author(y + hh + .02 * py); }
+      stamp(() => fleuron(g, w / 2, h * .8, .006 * px));
+    } else {   // 紙標籤：雙線框、黑字
+      const pw = w * .7, ph = h * .24, x = (w - pw) / 2, y = h * .17;
+      if (!mask) { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x + 1, y + 2, pw + 1, ph + 1); }
+      g.fillStyle = mask ? LABEL_M : '#ebe1c8'; g.fillRect(x, y, pw, ph);
+      if (!mask) { const gr = g.createRadialGradient(w / 2, y + ph / 2, ph * .2, w / 2, y + ph / 2, pw * .62); gr.addColorStop(0, 'rgba(120,85,40,0)'); gr.addColorStop(1, 'rgba(120,85,40,.2)'); g.fillStyle = gr; g.fillRect(x, y, pw, ph);
+        g.strokeStyle = '#4a3a2a'; g.lineWidth = lw * 1.5; g.strokeRect(x + .0025 * px, y + .0025 * px, pw - .005 * px, ph - .005 * px); g.lineWidth = lw * .6; g.strokeRect(x + .0038 * px, y + .0038 * px, pw - .0076 * px, ph - .0076 * px);
+        if (L) { g.fillStyle = '#231c15'; putLines(g, L, w / 2, y + ph * .42, serif, f => f()); if (A) { const z = fitFont(g, A, pw * .7, w * .045, au, 0); hText(g, A, w / 2, y + ph * .8, z, au); } } }
+      rect(.006 * px, lw * 1.2, dark);
+    }
+  }
+  // 封面（只畫書板那一塊；左＝書背那側，上＝書頭）
   function drawCover(g, w, h, o, mask) {
     const r = rng(o.seed), K = o.kind, px = w / o.bw, py = h / o.h, serif = { w: 700, f: G.FONT.serif };
     g.fillStyle = mask ? o.baseM : o.color; g.fillRect(0, 0, w, h);
@@ -245,7 +336,7 @@
       else if (Ly === 1) { g.fillStyle = acc; g.fillRect(0, h * .5, w, h * .05); ty = h * .34; }
       else { g.fillStyle = acc; g.fillRect(0, h * .08, w, h * .25); g.fillStyle = mix(acc, '#000', .25); g.fillRect(0, h * .33, w, 2); }
       g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = ink;
-      const ts = fitFont(g, o.title, w * .8, w * .12, { w: 900, f: G.FONT.serif }, 0); g.font = `900 ${ts}px ${G.FONT.serif}`; g.fillText(o.title, w / 2, ty);
+      const pf = tf(o.title, 900, .22), TL = fitLines(g, o.title, w * (pf.cjk ? .7 : .8), w * (pf.cjk ? .078 : .12), pf), ts = TL.size; putLines(g, TL, w / 2, ty, pf, f => f()); g.textBaseline = 'alphabetic';
       if (o.en) { g.font = `500 ${w * .042}px ${G.FONT.sans}`; g.fillText(String(o.en).toUpperCase().split('').join(' '), w / 2, ty + ts * .9); }
       g.fillStyle = Ly === 2 ? (lum(o.color) < 300 ? '#f1ead8' : '#26221d') : ink; g.font = `500 ${w * .045}px ${G.FONT.sans}`; g.fillText(o.author, w / 2, h * .82);
       const lx = w * .5, ly = h * .92, lr = w * .025;
@@ -255,38 +346,16 @@
       return;
     }
     if (!mask) mottle(g, w, h, r, K === 'leather' ? 1 : .7);
-    const ins = (K === 'leather' ? .007 : .006) * px;
-    if (K === 'leather') {   // 皮面：一道細的燙金（或盲壓）線
-      g.strokeStyle = mask ? (o.blindFrame ? o.blindM : GILT_M) : (o.blindFrame ? mix(o.color, '#000', .3) : o.gilt); g.lineWidth = Math.max(2, .0006 * px); g.strokeRect(ins, ins, w - ins * 2, h - ins * 2);
-    } else if (o.coverFrame) {   // 布面：一道盲壓框
-      g.strokeStyle = mask ? o.blindM : mix(o.color, '#000', .2); g.lineWidth = Math.max(2, .0008 * px); g.strokeRect(ins, ins, w - ins * 2, h - ins * 2);
-      if (!mask) { g.strokeStyle = mix(o.color, '#fff', .05); g.lineWidth = 1; g.strokeRect(ins + 2, ins + 2, w - ins * 2, h - ins * 2); }
-    }
-    if (o.coverTitle && o.title) {
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      if (K === 'leather') {   // 一行小燙金字
-        g.fillStyle = mask ? GILT_M : o.gilt; const s = fitFont(g, o.title, w * .6, .008 * py, serif, 0); g.font = `700 ${s}px ${serif.f}`;
-        deboss(g, mask, () => g.fillText(o.title, w / 2, h * .3));
-      } else {   // 布面：一張小紙標籤（約 6×3cm），黑字印刷
-        const lw = Math.min(w * .55, .06 * px), lh = .03 * py, lx = (w - lw) / 2, ly = h * .28 - lh / 2;
-        g.fillStyle = mask ? LABEL_M : '#ebe3cf'; g.fillRect(lx, ly, lw, lh);
-        if (!mask) {
-          g.fillStyle = 'rgba(120,90,40,.07)'; g.fillRect(lx, ly, lw, lh); g.strokeStyle = '#6a5a48'; g.lineWidth = 1; g.strokeRect(lx + 4, ly + 4, lw - 8, lh - 8);
-          g.fillStyle = '#2a241e'; const s = fitFont(g, o.title, lw * .82, lh * .4, serif, 0); g.font = `700 ${s}px ${serif.f}`; g.fillText(o.title, w / 2, ly + lh / 2 + 1);
-        }
-      }
-    } else if (o.emblem) {   // 小小的盲壓標誌
-      const er = .006 * px; g.strokeStyle = mask ? o.blindM : mix(o.color, '#000', .22); g.lineWidth = Math.max(1.5, .0005 * px);
-      g.beginPath(); g.arc(w / 2, h * .5, er, 0, 7); g.stroke(); g.beginPath(); g.arc(w / 2, h * .5, er * .55, 0, 7); g.stroke();
-    }
+    coverType(g, w, h, o, mask, r, px, py, serif);
     if (!mask) rubEdges(g, w, h, r, o.wearK, [1, 1, 1, .15], px, py);   // 書背那側（左）不太會磨
   }
 
   // 書背：stand＝立在書架上（畫布 x＝由下往上、y＝由左往右），flat＝平放（畫布照常讀，左右＝書長）
   function drawSpine(g, w, h, o, mask) {
-    const r = rng(o.seed + 7), K = o.kind, stand = o.spine === 'stand', serif = { w: 700, f: G.FONT.serif }, L = w, px = w / o.h, py = h / o.arc;
+    const r = rng(o.seed + 7), K = o.kind, stand = o.spine === 'stand', serif = tf(o.title, 600, .12), cz = serif.cjk ? .78 : 1, L = w, px = w / o.h, py = h / o.arc;   // cz：中文字比英文小一號
     const hp = f => (stand ? 1 - f : f) * L;   // f＝離書頭的比例 → 畫布 x
-    const spText = (s, cx, size, font, cy = h / 2 + 1) => { if (stand) vText(g, s, cx + vMeasure(g, s, size, font) / 2, cy, size, font); else { g.font = `${font.w} ${size}px ${font.f}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, cx, cy); } };
+    if (stand) { g.translate(w, h); g.rotate(Math.PI); }   // 12-11：立著的書改成書頭朝上（world.js STAND），整張書背轉 180° 跟上；下面照原本的座標畫
+    const spText = (s, cx, size, font, cy = h / 2 + 1) => { if (stand) vText(g, s, cx + vMeasure(g, s, size, font) / 2, cy, size, font); else { g.textAlign = 'center'; g.textBaseline = 'middle'; hText(g, s, cx, cy, size, font); } };
     g.fillStyle = mask ? o.baseM : (K === 'paper' ? o.color : mix(o.color, '#cfc5b0', .05)); g.fillRect(0, 0, w, h);   // 書背曬到光，比封面淡一點
     if (K === 'paper' && o.note) {   // 工作筆記：素色書背、書頭附近一段布膠帶（顏色＝對應便條的圖釘）、手寫書名
       if (mask) return;
@@ -304,7 +373,7 @@
       if (Ly === 2) { g.fillStyle = acc; g.fillRect(0, 0, w, h); ink = lum(acc) < 300 ? '#f4eee0' : '#221e1a'; }
       else { const [f0, f1] = Ly ? [.6, .66] : [0, .08]; g.fillStyle = acc; g.fillRect(Math.min(hp(f0), hp(f1)), 0, Math.abs(hp(f1) - hp(f0)), h); }
       g.fillStyle = ink;
-      const font = { w: 700, f: G.FONT.sans }, size = fitFont(g, o.title, L * .46, h * .46, font, stand); spText(o.title, hp(.34), size, font);
+      const font = serif.cjk ? { w: 500, f: G.FONT.sans, tr: .1 } : { w: 700, f: G.FONT.sans }, size = fitFont(g, o.title, L * .46, h * .46 * cz, font, stand); spText(o.title, hp(.34), size, font);
       const fa = { w: 400, f: G.FONT.sans }, sa = fitFont(g, o.author, L * .16, h * .26, fa, stand); spText(o.author, hp(.8), sa, fa);
       if (o.logo) g.fillRect(hp(.93) - h * .12, h / 2 - h * .12, h * .24, h * .24); else { g.beginPath(); g.arc(hp(.93), h / 2, h * .13, 0, 7); g.fill(); }
       for (let i = 0; i < o.creases; i++) {   // 看過的平裝書背：幾道淡色縱向折痕
@@ -326,7 +395,7 @@
         g.fillStyle = mask ? o.labM : col; g.fillRect(a, h * .1, b - a, h * .8);
         g.strokeStyle = gilt; g.lineWidth = gl; g.strokeRect(a + gl * 2.5, h * .16, b - a - gl * 5, h * .68);
         // 12-10（b7 回報「The Design of Everyday Th」被擠成極小一行還截斷）：長書名在標籤裡斷成兩三行（真的皮面書也是這樣），每行字反而比較大
-        const maxL = (b - a) * .82; let lines = [txt], size = fitFont(g, txt, maxL, h * sz, serif, stand);
+        sz *= cz; const maxL = (b - a) * .82; let lines = [txt], size = fitFont(g, txt, maxL, h * sz, serif, stand);
         if (size < h * sz * .6) for (const n of [2, 3]) {
           const ls = splitLines(txt, n); if (!ls) break;
           const s2 = Math.min(...ls.map(l => fitFont(g, l, maxL, Math.min(h * sz, h * .6 / n / 1.12), serif, stand)));
@@ -347,13 +416,13 @@
     if (cs === 'gilt') {
       g.fillStyle = gilt; const rl = [[], [.05], [.045, .062]][o.rules];
       rl.forEach(f => [f, 1 - f].forEach(ff => g.fillRect(hp(ff) - gl / 2, h * .06, gl, h * .88)));
-      const size = fitFont(g, o.title, L * .46, h * .44, serif, stand);
+      const size = fitFont(g, o.title, L * .46, h * .44 * cz, serif, stand);
       deboss(g, mask, () => spText(o.title, hp(.33), size, serif));
       if (o.sub && stand) { const fs = { w: 500, f: G.FONT.serif }, s2 = fitFont(g, o.sub, L * .14, h * .24, fs, 1); deboss(g, mask, () => spText(o.sub, hp(.86), s2, fs)); }
       else { g.beginPath(); g.arc(hp(.88), h / 2, h * .08, 0, 7); g.fill(); }
     } else if (cs === 'ink') {
       if (!mask) { g.fillStyle = o.band; g.fillRect(Math.min(hp(.08), hp(.2)), 0, Math.abs(hp(.2) - hp(.08)), h); }
-      g.fillStyle = mask ? o.blindM : o.ink; const font = { w: 700, f: G.FONT.serif }, size = fitFont(g, o.title, L * .44, h * .44, font, stand);
+      g.fillStyle = mask ? o.blindM : o.ink; const font = serif, size = fitFont(g, o.title, L * .44, h * .44 * cz, font, stand);
       spText(o.title, hp(.46), size, font);
       if (!mask) { g.fillStyle = o.ink; const fs = { w: 600, f: G.FONT.sans }; spText(o.author.split(' ').pop().toUpperCase(), hp(.9), fitFont(g, o.author.split(' ').pop().toUpperCase(), L * .12, h * .22, fs, stand), fs); }
     } else {   // 貼紙標籤
@@ -361,7 +430,7 @@
       g.fillStyle = mask ? LABEL_M : '#e9e0ca'; g.fillRect(a, h * .12, b - a, h * .76);
       if (!mask) {
         g.fillStyle = 'rgba(120,90,40,.08)'; g.fillRect(a, h * .12, b - a, h * .76); g.strokeStyle = '#5d4e3e'; g.lineWidth = 1; g.strokeRect(a + 4, h * .2, b - a - 8, h * .6);
-        g.fillStyle = '#25201b'; const size = fitFont(g, o.title, (b - a) * .84, h * .4, serif, stand); spText(o.title, (a + b) / 2, size, serif);
+        g.fillStyle = '#25201b'; const size = fitFont(g, o.title, (b - a) * .84, h * .4 * cz, serif, stand); spText(o.title, (a + b) / 2, size, serif);
       }
     }
     if (!mask) rubEdges(g, w, h, r, o.wearK, [.35, 1, .35, 1], px, py);
@@ -376,8 +445,7 @@
   const variOf = (k, seed) => { if (k === 'paper') return 'paper'; const L = VARI[k] || VARI.cloth, v = L[(seed >>> 11) % L.length]; return G.bookSkin(v) ? v : (k === 'leather' ? 'leather' : 'cloth'); };
   const skinFor = k => G.bookSkin(k === 'paper' ? 'cloth' : k);
   const skinOpt = k => k === 'paper' ? { amt: .08, ns: .1 } : { amt: SKV[k][1], ns: SKV[k][2] };
-  const PAPER = ['#fbf6ea', '#f4ead3', '#eedfbf', '#e4d1aa'];   // 白、米白、米黃、舊黃
-  const AUTH = ['M. Chen', 'J. Park', 'A. Weiss', 'R. Tanaka', 'L. Moreau', 'S. Lindqvist', 'D. Okafor', 'H. Ito', 'P. Novak', 'E. Russo'];
+  const PAPER = ['#f5eeda', '#efe3c6', '#e8d8b4', '#deca9f'];   // 白、米白、米黃、舊黃
   // o: { kind:'cloth'|'leather'|'paper', color, accent, label, title, en, sub, w, h, th, spine:'stand'|'flat', coverTitle（封面要有書名：書桌那疊）, ao（立在書架上：頂端調暗）, note（工作筆記：手寫書背＋布膠帶，accent＝膠帶色） }
   G.bookLook = o => {
     const kind = o.kind || 'cloth', hard = kind !== 'paper', ct = hard ? .0028 : .0007, jw = hard ? Math.min(.007, o.w * .045) : 0;
@@ -387,7 +455,7 @@
     const bulge = hard ? Math.min(.004, Math.max(.0015, o.th * .1)) : 0, arc = arcLen(o.th, bulge), stand = o.spine === 'stand';
     const F = [];
     if (kind === 'leather') { const n = 3 + Math.floor(r() * 4), mh = .06 + r() * .03, mt = .1 + r() * .04; for (let i = 0; i < n; i++) F.push(mh + (1 - mh - mt) * i / (n - 1)); }
-    const authR = AUTH[(r() * AUTH.length) | 0], author = o.author || authR;   // 12-10：書架上的真書用自己的作者（data.js shelfBooks 的 a），沒給才用假名
+    r(); const author = o.author || '';   // 書架上的真書用自己的作者（data.js shelfBooks 的 a）；沒給就不印（12-11：不印假名）。r() 照抽一次，其他外觀的亂數順序不變
     const p = Object.assign({}, o, {
       kind, seed, wearK, gilt, arc, F, author, bw: o.w - jw,
       baseM: gm(rough), blindM: gm(rough * .8), labM: gm(rough * .7),
@@ -412,45 +480,97 @@
     const half = cv => cv && G.canvas(cv.width >> 1, cv.height >> 1, (g, w, h) => { g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, w, h); });
     const fT = G.texFrom(G.LOW ? half(fc) : fc), fmT = fm && lin(G.texFrom(G.LOW ? half(fm) : fm));
     const front = G.bookMat(Object.assign({ map: fT, mask: fmT, rough, skin, ao }, so));
-    if (G.LOW) { let hi = null; front.userData.hi = on => {
-      if (on) { if (!hi) hi = [G.texFrom(fc), fm && lin(G.texFrom(fm))]; front.map = hi[0]; if (hi[1]) front.roughnessMap = front.metalnessMap = hi[1]; }
-      else { front.map = fT; if (fmT) front.roughnessMap = front.metalnessMap = fmT; if (hi) { hi[0].dispose(); if (hi[1]) hi[1].dispose(); } }
-    }; }
     const spine = G.bookMat(Object.assign({ map: G.texFrom(sc), mask: sm && lin(G.texFrom(sm)), rough, skin, ao }, so));
+    // 12-11：拿在手上時封面重畫成 1000 像素寬（平常 400，立在架上看不到封面；低效模式 640、平常再縮一半），布紋、皮紋加深 → 近看才看得出料子；放回去就放掉
+    { let hi = null, hiS = null; const sT0 = spine.map, sM0 = spine.roughnessMap || null; const deep = k => [cc.cov, cc.wear, front, spine].forEach(m => { if (m.userData.bk) m.userData.bk.bkAmt.value = so.amt * k; m.normalScale.setScalar(so.ns * k); });
+      front.userData.hi = on => {
+        if (on) { if (!hi) { const W2 = G.LOW ? 640 : 1000, H2 = Math.round(W2 * o.h / p.bw), [c2, m2] = two(W2, H2, (g, w, h, m) => drawCover(g, w, h, p, m), hard); hi = [G.texFrom(c2), m2 && lin(G.texFrom(m2))]; hi.forEach(t => { if (t) t.anisotropy = AN(); }); }
+          front.map = hi[0]; if (hi[1]) front.roughnessMap = front.metalnessMap = hi[1];
+          if (!hiS) { const k = G.LOW ? 1.6 : 2.4, [c3, m3] = two(Math.round(sW * k), Math.round(sH * k), (g, w, h, m) => drawSpine(g, w, h, p, m), hard); hiS = [G.texFrom(c3), m3 && lin(G.texFrom(m3))]; hiS.forEach(t => { if (t) t.anisotropy = AN(); }); }
+          spine.map = hiS[0]; if (hiS[1]) spine.roughnessMap = spine.metalnessMap = hiS[1]; deep(kind === 'paper' ? 1 : 1.7); }
+        else { front.map = fT; if (fmT) front.roughnessMap = front.metalnessMap = fmT; if (hi) { hi.forEach(t => t && t.dispose()); hi = null; }
+          spine.map = sT0; if (sM0) spine.roughnessMap = spine.metalnessMap = sM0; if (hiS) { hiS.forEach(t => t && t.dispose()); hiS = null; } deep(1); }
+      }; }
     if (!headMats.length) [['#8a2a22', '#e9dcc0'], ['#2f4a3a', '#e9dcc0'], ['#27384f', '#ece4d0'], ['#6a5a2a', '#efe6cf']].forEach(([a, b]) => {
       const t = G.texFrom(G.canvas(8, 64, g => { for (let y = 0; y < 64; y += 8) { g.fillStyle = a; g.fillRect(0, y, 8, 4); g.fillStyle = b; g.fillRect(0, y + 4, 8, 4); } }));
       t.wrapT = T.RepeatWrapping; t.repeat.set(1, 3); headMats.push(G.M(0xffffff, { map: t, roughness: .6 }));
     });
     holM = holM || G.M(linC('#15100c'), { roughness: 1 });
-    const paperC = kind === 'paper' ? '#fbf8f1' : PAPER[Math.min(3, Math.floor(wearK * 2.6 + r() * 1.4))];
+    const paperC = kind === 'paper' ? '#f4eede' : PAPER[Math.min(3, Math.floor(wearK * 2.6 + r() * 1.4))];
     return { kind, hard, ct, jw, bulge, cov: cc.cov, wear: cc.wear, front, spine, hol: holM, head: hard ? headMats[seed % headMats.length] : null,
-      pages: G.bookPagesMat(paperC, ao), uvo: [r() * .05, r() * .05, r() < .5 ? 1 : 0],
-      bandsZ: F.map(f => (stand ? 1 - f : f) * o.h - o.h / 2) };
+      pages: G.bookPagesMat(paperC, ao), paper: paperC, seed, age: wearK, uvo: [r() * .05, r() * .05, r() < .5 ? 1 : 0],
+      bandsZ: F.map(f => f * o.h - o.h / 2) };
   };
 })();
 
+/* 12-11 書頁：紙要像紙。紙的凹凸（細纖維）一張共用的法線圖；攤開時兩頁從書溝拱起來（真的書這樣），頭尾補一片紙邊 */
+G.paperNormal = () => {
+  if (G._paperN !== undefined) return G._paperN; if (G.LOW) return (G._paperN = null);
+  const N = 512, H = new Float32Array(N * N); let sd = 7; const R = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < N * N; i++) H[i] = R() * .3;
+  { const ph = [R() * 6.28, R() * 6.28, R() * 6.28, R() * 6.28]; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = x / N * 6.2832, b = y / N * 6.2832; H[y * N + x] += 1.7 * (Math.sin(a * 2 + ph[0]) * Math.sin(b + ph[1]) + .6 * Math.sin(a * 3 + b * 2 + ph[2]) + .4 * Math.sin(b * 5 + ph[3]) * Math.sin(a)); } }   // 慢的起伏：紙受潮後微微不平
+  for (let k = 0; k < 2600; k++) { let x = R() * N, y = R() * N, a = R() * 6.28, v = .35 + R() * .5; for (let j = 0; j < 26; j++) { const q = ((y | 0) & (N - 1)) * N + ((x | 0) & (N - 1)); H[q] += v * .13; a += (R() - .5) * .35; x += Math.cos(a); y += Math.sin(a); } }
+  const c = G.canvas(N, N, g => { const im = g.createImageData(N, N), d = im.data, at = (x, y) => H[(y & (N - 1)) * N + (x & (N - 1))];
+    const sm = (x, y) => (at(x, y) * 2 + at(x - 1, y) + at(x + 1, y) + at(x, y - 1) + at(x, y + 1)) / 6;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = sm(x + 1, y) - sm(x - 1, y), dy = sm(x, y + 1) - sm(x, y - 1), q = (y * N + x) * 4; d[q] = 128 - dx * 110; d[q + 1] = 128 + dy * 110; d[q + 2] = 255; d[q + 3] = 255; } g.putImageData(im, 0, 0); });
+  const t = new G.T.Texture(c); t.needsUpdate = true; t.anisotropy = 4; return (G._paperN = t);
+};
+// 大理石紋襯頁（梳紋）：精裝書翻開封面，左邊貼在封面內側的那張
+G.endpaper = (g, w, h, seed, col) => {
+  // 12-11：襯頁一律素色紙。梳紋試過兩版：原版太鮮豔、花樣太大；縮小壓灰後像毛衣布料 → 不用花紋，只留紙本身的雲斑與紙紋
+  g.fillStyle = col || '#3f3229'; g.fillRect(0, 0, w, h);
+  let q = (seed >>> 0) || 7; const R = () => (q = (Math.imul(q, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 26; i++) { const x = R() * w, y = R() * h, rr = (.12 + R() * .3) * w, gr = g.createRadialGradient(x, y, 0, x, y, rr), dk = R() < .5; gr.addColorStop(0, dk ? 'rgba(0,0,0,.05)' : 'rgba(255,240,215,.022)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+  g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .6; const im = G.IMG['paper.webp']; if (im) g.drawImage(im, 0, 0, w, h); g.restore();
+};
+// 扉頁：書名、作者、一道線、一個小記號；note＝主人用鉛筆寫的一行
+G.titlePage = o => (g, w, h) => {
+  const f = G.FONT.serif, cx = w / 2, BT = G.bookText, tfn = BT.tf(o.t || '', 600, .26); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#2a2420';
+  // 12-11：書名原本 58 像素、最粗的字重，像海報；中文改明體 40 像素、字距拉開，英文 48 像素字重 600
+  let z = tfn.cjk ? 40 : 48, ls; for (; z > 22; z -= 2) { g.font = `${tfn.w} ${z}px ${tfn.f}`; ls = G.wrap(g, o.t || '', w * .74 / (1 + (tfn.tr || 0))); if (ls.length <= 3) break; }
+  let y = h * .27; ls.forEach(l => { BT.hText(g, l.trim(), cx, y, z, Object.assign({}, tfn, { fat: tfn.cjk ? .012 : 0 })); y += z * (tfn.cjk ? 1.55 : 1.3); });
+  g.fillStyle = '#5a4a3a'; g.fillRect(cx - 46, y - z * .35, 92, 1.5); g.save(); g.translate(cx, y - z * .35 + .75); g.rotate(Math.PI / 4); g.fillRect(-5, -5, 10, 10); g.restore();
+  if (o.a) { g.fillStyle = '#4a3e33'; g.font = `500 27px ${f}`; g.fillText(o.a, cx, y + 36); }
+  if (o.imprint) { g.fillStyle = '#4a3e33'; g.font = `400 21px ${f}`; const il = G.wrap(g, o.imprint, w * .72); il.forEach((l, i) => g.fillText(l.trim(), cx, h * .9 - (il.length - 1 - i) * 30)); }
+  if (o.note) { g.fillStyle = 'rgba(48,50,58,.94)'; g.font = `29px ${G.FONT.hand}`; g.save(); g.translate(cx, h * .64); g.rotate(-.018); G.wrap(g, o.note, w * .68).forEach((l, i) => g.fillText(l, 0, i * 42)); g.restore(); }
+  else { g.strokeStyle = '#5a4a3a'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, h * .76, 15, 0, 7); g.stroke(); g.fillStyle = '#5a4a3a'; g.save(); g.translate(cx, h * .76); g.rotate(Math.PI / 4); g.fillRect(-5, -5, 10, 10); g.restore(); }
+  g.textAlign = 'left';
+};
 G.makeBook = o => {
-  const T = G.T, { M, canvas, text, FONT } = G;
+  const T = G.T, { M, canvas, FONT } = G;
   const L = o.look || null, hard = !!(L && L.hard);
   const w = o.w, h = o.h, th = o.th, ct = L ? L.ct : (o.ct || Math.min(.004, th * .14)), B = th - ct * 2;
   // 書頁塊的範圍：精裝書板比書頁大（飄口），平裝幾乎齊平；舊樣式（資料夾、筆記本、郵票冊）照原本尺寸
   const sq = hard ? Math.min(.003, h * .012) : L ? .0004 : .004, sqF = hard ? sq : L ? .0004 : .0045;
-  const bx0 = hard ? .001 : .0005, bx1 = w - sqF, bW = bx1 - bx0, bcx = (bx0 + bx1) / 2, bH = h - 2 * sq;
+  const bx0 = hard ? .001 : .0005, bx1 = w - sqF, bW = bx1 - bx0, bH = h - 2 * sq;
   const jw = L ? L.jw : 0, bulge = hard ? L.bulge : 0, uvo = L ? L.uvo : null;
-  const pageW = o.pageRes || 640, pageH = Math.round(pageW * h / w);   // 12-10 筆記本要近看手寫字 → 可以指定較高的頁面解析度
+  // 頁面：呼叫端照 pageW × pageH 的座標畫（預設寬 640）；實際畫布放大 PK 倍，拉近看字才不糊（12-11）
+  const pageW = o.pageRes || 640, pageH = Math.round(pageW * h / w), PK = Math.max(1, (G.LOW ? 640 : matchMedia('(pointer:coarse)').matches ? 900 : 1216) / pageW);   // 電腦 1216、手機 900、低效 640 像素寬
   const root = new T.Group(), vis = new T.Group(); root.add(vis);
   const nodes = {}; root.userData.nodes = nodes; root.userData.visual = vis;
   const shadow = m => { m.castShadow = m.receiveShadow = true; return m; };
+  const seed0 = G.bookHash(`${(L && L.seed) || o.color || ''}|${w}|${h}|${th}`), rnd = s => () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const age = L ? Math.min(1, L.age || 0) : .3, paperTint = o.paper || (L && L.paper) || '#f4ecdb';
 
-  /* ---- 頁面畫布 ---- */
+  /* ---- 頁面畫布（12-11：翻開才畫、放回去就丟；原本 71 本書的每一頁一開始就全畫好放著） ---- */
   const paperBg = (g, i) => {
-    G.paperFill(g, pageW, pageH, o.paper || '#f4ecdb');
-    const gr = g.createLinearGradient(i % 2 ? 0 : pageW, 0, i % 2 ? 60 : pageW - 60, 0); gr.addColorStop(0, 'rgba(90,60,30,.16)'); gr.addColorStop(1, 'rgba(90,60,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, pageW, pageH);
-    for (let k = 0; k < 90; k++) { g.fillStyle = `rgba(120,90,50,${Math.random() * .04})`; g.fillRect(Math.random() * pageW, Math.random() * pageH, 3, 3); }
+    const R = rnd(seed0 + i * 977 + 13), gutR = i % 2 === 0;   // 偶數頁在左，書溝在它的右邊
+    G.paperFill(g, pageW, pageH, paperTint);
+    g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .75; g.fillStyle = paperTint; g.fillRect(0, 0, pageW, pageH); g.restore();
+    // 往書溝暗下去（真的弧度由模型負責，這裡只補紙與紙之間照不到光的那一點）
+    const gx = gutR ? pageW : 0, dir = gutR ? -1 : 1;
+    let gr = g.createLinearGradient(gx, 0, gx + dir * pageW * .2, 0); gr.addColorStop(0, 'rgba(70,48,26,.2)'); gr.addColorStop(.35, 'rgba(70,48,26,.07)'); gr.addColorStop(1, 'rgba(70,48,26,0)'); g.fillStyle = gr; g.fillRect(0, 0, pageW, pageH);
+    gr = g.createLinearGradient(gx, 0, gx + dir * pageW * .025, 0); gr.addColorStop(0, 'rgba(40,26,14,.34)'); gr.addColorStop(1, 'rgba(40,26,14,0)'); g.fillStyle = gr; g.fillRect(0, 0, pageW, pageH);
+    // 三個外緣泛黃（舊書比較明顯）
+    const ek = .05 + .2 * age, ew = pageW * (.05 + .05 * age), tone = a => `rgba(150,105,48,${a})`;
+    [[gutR ? 0 : pageW, 0, gutR ? ew : pageW - ew, 0], [0, 0, 0, ew], [0, pageH, 0, pageH - ew]].forEach(([x0, y0, x1, y1]) => { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, tone(ek)); q.addColorStop(.5, tone(ek * .3)); q.addColorStop(1, tone(0)); g.fillStyle = q; g.fillRect(0, 0, pageW, pageH); });
+    // 紙裡的雜點、舊書的黃斑
+    for (let k = 0; k < 140; k++) { g.fillStyle = `rgba(110,82,46,${R() * .05})`; g.fillRect(R() * pageW, R() * pageH, 1 + R() * 2, 1 + R() * 2); }
+    if (age > .45) for (let k = 0, n = Math.round((age - .4) * 46); k < n; k++) { const x = R() * pageW, y = R() * pageH, rr = 2 + R() * R() * 12, q = g.createRadialGradient(x, y, 0, x, y, rr); q.addColorStop(0, `rgba(150,96,40,${.06 + R() * .1})`); q.addColorStop(1, 'rgba(150,96,40,0)'); g.fillStyle = q; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
     // 12-10 橫線筆記紙（o.ruled）：淡藍橫線每 9.5 公釐、頁首空 2.6 公分、書口那側一條淡紅邊線；線圈本（o.spiral）在裝訂那側打一排孔，孔距跟線圈一樣
-    if (o.ruled) { const R = rule, bindR = i % 2 === 0;
-      g.strokeStyle = 'rgba(96,140,180,.42)'; g.lineWidth = Math.max(1, pageW / 640 * 1.3); g.beginPath(); for (let y = R.top; y < pageH - R.gap * .6; y += R.gap) { g.moveTo(0, y); g.lineTo(pageW, y); } g.stroke();
-      const mx = bindR ? pageW - R.margin : R.margin; g.strokeStyle = 'rgba(200,80,80,.45)'; g.beginPath(); g.moveTo(mx, 0); g.lineTo(mx, pageH); g.stroke();
+    if (o.ruled) { const RL = rule, bindR = i % 2 === 0;
+      g.strokeStyle = 'rgba(96,140,180,.42)'; g.lineWidth = Math.max(1, pageW / 640 * 1.3); g.beginPath(); for (let y = RL.top; y < pageH - RL.gap * .6; y += RL.gap) { g.moveTo(0, y); g.lineTo(pageW, y); } g.stroke();
+      const mx = bindR ? pageW - RL.margin : RL.margin; g.strokeStyle = 'rgba(200,80,80,.45)'; g.beginPath(); g.moveTo(mx, 0); g.lineTo(mx, pageH); g.stroke();
       if (o.spiral) { const pxm = pageW / bW, hx = bindR ? pageW - .0062 * pxm : .0062 * pxm, rr = .0024 * pxm;
         spiralZ.forEach(z => { const y = (bH / 2 - z) * pxm; const hg = g.createRadialGradient(hx, y - rr * .3, rr * .2, hx, y, rr); hg.addColorStop(0, 'rgba(40,30,22,.55)'); hg.addColorStop(1, 'rgba(40,30,22,.3)'); g.fillStyle = hg; g.beginPath(); g.arc(hx, y, rr, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.beginPath(); g.arc(hx, y + 1, rr, .3, 2.8); g.stroke(); }); } }
   };
@@ -458,11 +578,18 @@ G.makeBook = o => {
   const spiralZ = []; if (o.spiral) { const n = Math.floor((h - .016) / .0085); for (let k = 0; k <= n; k++) spiralZ.push(-n * .0085 / 2 + k * .0085); }
   const rule = { gap: pageH * .0095 / h, top: pageH * .026 / h, margin: pageW * .018 / w };   // 公分換成像素（寬行距 9.5 公釐：手寫待辦字比較大）
   const pages = (o.pages || []).slice(); if (pages.length % 2) pages.push({ html: '' });
-  const pageTex = pages.map((p, i) => {
-    const c = canvas(pageW, pageH, g => { paperBg(g, i); if (p.draw) p.draw(g, pageW, pageH, rule, i); g.fillStyle = '#9a8c7a'; g.font = `20px ${FONT.serif}`; g.textAlign = 'center'; if (p.draw && !o.ruled) g.fillText(String(i + 1), pageW / 2, pageH - 28); });
+  const pageTex = [];
+  const mkPage = i => {
+    const p = pages[i], c = canvas(Math.round(pageW * PK), Math.round(pageH * PK), g => {
+      g.scale(PK, PK); paperBg(g, i);
+      if (p.draw) { g.save(); p.draw(g, pageW, pageH, rule, i); g.restore(); }
+      if (p.end) { const gx = i % 2 ? 0 : pageW, gr = g.createLinearGradient(gx, 0, gx + (i % 2 ? 1 : -1) * pageW * .12, 0); gr.addColorStop(0, 'rgba(20,12,6,.5)'); gr.addColorStop(1, 'rgba(20,12,6,0)'); g.fillStyle = gr; g.fillRect(0, 0, pageW, pageH); }   // 襯頁：貼在封面內側，書溝那邊壓進去比較暗
+      if (p.draw && !p.plain && !o.ruled) { g.fillStyle = '#8a7c69'; g.font = `20px ${FONT.serif}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(String(i + 1), pageW / 2, pageH - 28); }
+    });
     return G.texFrom(c);
-  });
-  const blankTex = G.texFrom(canvas(256, 256, g => G.paperFill(g, 256, 256, o.paper || '#f4ecdb')));
+  };
+  const blankTex = G.texFrom(canvas(256, 256, g => G.paperFill(g, 256, 256, paperTint)));
+  const tex = i => (i < 0 || i >= pages.length) ? blankTex : (pageTex[i] || (pageTex[i] = mkPage(i)));
   const n = pages.length, spreads = n / 2;
 
   /* ---- 材質 ---- */
@@ -470,8 +597,60 @@ G.makeBook = o => {
   const edgeM = L ? L.pages : G.bookPagesMat(null);
   const frontM = L ? L.front : o.coverCanvas ? M(0xffffff, { map: G.texFrom(o.coverCanvas), roughness: .75 }) : covM;
   const spineM = L ? L.spine : o.spineCanvas ? M(0xffffff, { map: G.texFrom(o.spineCanvas), roughness: .75 }) : covM;
-  const pageMat = tex => new T.MeshStandardMaterial({ map: tex, roughness: .95 });
-  const block = () => shadow(new T.Mesh(G.bookBox(bW, B, bH, 0, 0, 0, 0), edgeM));   // 書頁塊：高 B，翻頁時用 scale.y 調厚度
+  const paperN = G.paperNormal ? G.paperNormal() : null;
+  const pageMat = side => { const m = new T.MeshStandardMaterial({ map: blankTex, roughness: .93, side: side ?? T.FrontSide }); if (paperN) { m.normalMap = paperN; m.normalScale.set(.4, .4); } return m; };
+
+  /* ---- 書頁塊（12-11 重做）----
+     原本是一個方塊上面貼一張平的頁面，攤開像兩塊板子。現在照「一疊紙」算形狀：
+     每張紙從書溝出發，在書溝那頭被裝訂壓低、往外一小段爬回整疊的高度（上面的紙爬得多、下面的少），紙長不變 →
+     攤開時頁面往書溝彎下去，書口自然變成斜的（上面的紙多繞了一段路，邊緣往內縮）；合起來時就是整齊的一塊（圓背精裝的書口微微內凹）。
+     斷面（書頭、書尾）和書口用 a 貼圖方向＝一張張紙；最上面那張另外一個網格，貼頁面內容。
+     座標：x＝離書溝（0～bW）、y＝離書板內側（0～這疊的厚度）；mir＝封面那一半（掛在封面底下，y 反過來）。 */
+  const NS = 24, NT = 4, nRow = NS + 1, SF = Array.from({ length: nRow }, (_, i) => Math.pow(i / NS, 1.8)), PW = 2.2;
+  function mkStack(mir, parent, yBase) {
+    const sg = mir ? -1 : 1, nCap = nRow * (NT + 1), nV = nCap * 2 + (NT + 1) * 2;
+    const pos = new Float32Array(nV * 3), nor = new Float32Array(nV * 3), um = new Float32Array(nV * 2), idx = [];
+    const tri = (a, b, c, f) => f ? idx.push(a, c, b) : idx.push(a, b, c);
+    for (let cap = 0; cap < 2; cap++) for (let j = 0; j < NT; j++) for (let i = 0; i < NS; i++) { const a = cap * nCap + j * nRow + i, b = a + 1, c = a + nRow, d = c + 1, f = (cap === 0) !== mir; tri(a, b, d, f); tri(a, d, c, f); }
+    const fe = nCap * 2; for (let j = 0; j < NT; j++) { const a = fe + j * 2, b = a + 1, c = a + 2, d = a + 3; tri(a, c, b, mir); tri(b, c, d, mir); }
+    const bs = new T.Sphere(new T.Vector3(bx0 + bW / 2, yBase + sg * B / 2, 0), Math.hypot(bW, B, bH) / 2 * 1.15), bb = new T.Box3(new T.Vector3(bx0 - .004, Math.min(yBase, yBase + sg * B), -bH / 2), new T.Vector3(bx0 + bW, Math.max(yBase, yBase + sg * B), bH / 2));
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); const ua = new T.BufferAttribute(um, 2); g.setAttribute('uv', ua); g.setAttribute('uvm', ua); g.setIndex(idx);
+    g.boundingSphere = bs; g.boundingBox = bb;
+    const mesh = shadow(new T.Mesh(g, edgeM)); parent.add(mesh);
+    // 最上面那一頁
+    const tp = new Float32Array(nRow * 6), tn = new Float32Array(nRow * 6), tu = new Float32Array(nRow * 4), ti = [];
+    for (let i = 0; i < NS; i++) { const a = i * 2, b = a + 1, c = a + 2, d = a + 3; if (mir) ti.push(a, c, b, b, c, d); else ti.push(a, b, c, b, d, c); }
+    for (let i = 0; i < nRow; i++) { const u = mir ? 1 - SF[i] : SF[i]; tu.set([u, 1, u, 0], i * 4); }
+    const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(tp, 3)); tg.setAttribute('normal', new T.BufferAttribute(tn, 3)); tg.setAttribute('uv', new T.BufferAttribute(tu, 2)); tg.setIndex(ti);
+    tg.boundingSphere = bs; tg.boundingBox = bb;
+    const top = new T.Mesh(tg, pageMat()); top.receiveShadow = true; top.visible = false; parent.add(top);
+    const rows = Array.from({ length: NT + 1 }, () => new Float32Array(nRow * 2));
+    // H＝這疊多厚；gh＝書溝那頭最上面那張的高度；k＝攤開的程度（0 合著、1 攤平）；xg＝書溝那一點離這疊起點多遠（兩邊的頁面要在同一條線上碰頭）；conc＝合著時書口內凹多少
+    function update(H, gh, k, xg, conc) {
+      const D = Math.max(0, H - gh) * k, a = Math.min(bW * .5, Math.max(.006, D * 1.7 + .006));
+      for (let j = 0; j <= NT; j++) {
+        const t = j / NT, Lj = bW - conc * 4 * t * (1 - t), dj = D * t, row = rows[j]; let x = 0, s = 0;
+        for (let i = 0; i < nRow; i++) {
+          const sT = SF[i] * Lj;
+          for (let q = 0; q < 3 && sT > s; q++) { const ds = (sT - s) / (3 - q), u = x / a, sl = u < 1 ? dj * PW * Math.pow(1 - u, PW - 1) / a : 0; x += ds / Math.sqrt(1 + sl * sl); s += ds; }
+          const u = x / a, e = u < 1 ? 1 - u : 0;
+          row[i * 2] = x + k * t * xg * e * e; row[i * 2 + 1] = t * H - (e ? dj * Math.pow(e, PW) : 0);
+        }
+      }
+      for (let cap = 0; cap < 2; cap++) { const z = cap ? bH / 2 : -bH / 2;
+        for (let j = 0; j <= NT; j++) for (let i = 0; i < nRow; i++) { const q = cap * nCap + j * nRow + i, row = rows[j];
+          pos[q * 3] = bx0 + row[i * 2]; pos[q * 3 + 1] = yBase + sg * row[i * 2 + 1]; pos[q * 3 + 2] = z; nor[q * 3] = nor[q * 3 + 1] = 0; nor[q * 3 + 2] = cap ? 1 : -1;
+          um[q * 2] = SF[i] * bW + cap * .037; um[q * 2 + 1] = j / NT * H; } }
+      for (let j = 0; j <= NT; j++) { const r0 = rows[Math.max(0, j - 1)], r1 = rows[Math.min(NT, j + 1)], dx = r1[NS * 2] - r0[NS * 2], dy = r1[NS * 2 + 1] - r0[NS * 2 + 1], ln = Math.hypot(dx, dy) || 1, X = rows[j][NS * 2], Y = rows[j][NS * 2 + 1];
+        for (let e = 0; e < 2; e++) { const q = fe + j * 2 + e; pos[q * 3] = bx0 + X; pos[q * 3 + 1] = yBase + sg * Y; pos[q * 3 + 2] = e ? bH / 2 : -bH / 2; nor[q * 3] = dy / ln; nor[q * 3 + 1] = -sg * dx / ln; nor[q * 3 + 2] = 0; um[q * 2] = e ? bH : 0; um[q * 2 + 1] = j / NT * H + .011; } }
+      const rt = rows[NT];
+      for (let i = 0; i < nRow; i++) { const i0 = Math.max(0, i - 1), i1 = Math.min(NS, i + 1), tx = rt[i1 * 2] - rt[i0 * 2], ty = rt[i1 * 2 + 1] - rt[i0 * 2 + 1], ln = Math.hypot(tx, ty) || 1;
+        for (let e = 0; e < 2; e++) { const q = i * 2 + e; tp[q * 3] = bx0 + rt[i * 2]; tp[q * 3 + 1] = yBase + sg * rt[i * 2 + 1]; tp[q * 3 + 2] = e ? bH / 2 : -bH / 2; tn[q * 3] = -ty / ln; tn[q * 3 + 1] = sg * tx / ln; tn[q * 3 + 2] = 0; } }
+      g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.uv.needsUpdate = true;
+      tg.attributes.position.needsUpdate = tg.attributes.normal.needsUpdate = true;
+    }
+    return { mesh, top, update, topRow: rows[NT] };
+  }
 
   /* ---- 後半（封底 + 右頁塊） ---- */
   const back = new T.Group(); vis.add(back); nodes.Back = back;
@@ -480,20 +659,15 @@ G.makeBook = o => {
     if (hard) parts.push(G.bookBox(jw + .0004, ct * .55, h, jw / 2 + .0002, ct * .725, 0, 0));   // 書槽：比書板薄、往內凹
     back.add(shadow(new T.Mesh(G.bookUvShift(G.bookMerge(parts), uvo), [L.cov, L.wear])));
   } else G.box(w, ct, h, covM, back, w / 2, ct / 2, 0);
-  const rBlock = block(); rBlock.position.x = bcx; back.add(rBlock);
-  const rTop = new T.Mesh(new T.PlaneGeometry(bW, bH), pageMat(pageTex[1] || blankTex)); rTop.rotation.x = -Math.PI / 2; rTop.receiveShadow = true; back.add(rTop);
-  // 書背
-  let spine, spG = null;
-  if (hard) {   // 圓書背；打開時繞書脊中線轉 90°、降到書頁底下（變成書溝底下那一條）
-    spG = new T.Group(); spG.position.set(0, th / 2, 0); vis.add(spG);
-    spine = shadow(new T.Mesh(G.bookUvShift(G.bookSpineGeo(th, h, bulge, 1, 0, { hol: 2, bands: L.bandsZ }), uvo), [L.cov, L.spine, L.hol])); spine.position.y = -th / 2; spG.add(spine);
-  } else if (L) {   // 平裝：平的書背
-    spine = shadow(new T.Mesh(G.bookUvShift(G.bookMerge([G.bookBox(ct * 1.2, th, h, -ct * .6, th / 2, 0, [0, 1, 0, 0, 0, 0])]), uvo), [L.cov, L.spine])); vis.add(spine);
-  } else {
-    // 書背的面要朝 -x：BoxGeometry 第 2 個材質是 -x
-    spine = new T.Mesh(new T.BoxGeometry(ct * 1.2, th, h), [covM, spineM, covM, covM, covM, covM]); spine.position.set(-ct * .6, th / 2, 0); shadow(spine); vis.add(spine);
-  }
-  nodes.Spine = spine;
+  const SR = mkStack(false, back, ct), rTop = SR.top;
+  // 書背：打開時繞書脊中線轉 90°、降到書頁底下（變成書溝底下那一條）。12-11：平裝和舊樣式的書背原本打開後還直直站在書溝中間，一起改成躺平
+  const spG = new T.Group(); spG.position.set(0, th / 2, 0); vis.add(spG);
+  let spine;
+  if (hard) spine = shadow(new T.Mesh(G.bookUvShift(G.bookSpineGeo(th, h, bulge, 1, 0, { hol: 2, bands: L.bandsZ }), uvo), [L.cov, L.spine, L.hol]));   // 圓書背
+  else if (L) spine = shadow(new T.Mesh(G.bookUvShift(G.bookMerge([G.bookBox(ct * 1.2, th, h, -ct * .6, th / 2, 0, [0, 1, 0, 0, 0, 0])]), uvo), [L.cov, L.spine]));   // 平裝：平的書背
+  else { spine = shadow(new T.Mesh(new T.BoxGeometry(ct * 1.2, th, h), [covM, spineM, covM, covM, covM, covM])); spine.geometry.translate(-ct * .6, th / 2, 0); }   // 書背的面要朝 -x：BoxGeometry 第 2 個材質是 -x
+  spine.position.y = -th / 2; spG.add(spine); nodes.Spine = spine;
+  if (o.spiral) spine.visible = false;   // 線圈本沒有書背
   // 書頭布（書頁塊上下兩端靠書背的那一小條花布）
   let hb = null;
   if (hard && L.head) { hb = new T.Mesh(G.bookMerge([G.bookBox(.0032, B * .96, .0018, bx0 + .0016, th / 2, bH / 2 + .0002, 0), G.bookBox(.0032, B * .96, .0018, bx0 + .0016, th / 2, -bH / 2 - .0002, 0)]), L.head); hb.receiveShadow = true; vis.add(hb); }
@@ -507,68 +681,73 @@ G.makeBook = o => {
   } else {
     const frontCover = new T.Mesh(new T.BoxGeometry(w, ct, h), [covM, covM, frontM, covM, covM, covM]); frontCover.position.set(w / 2, th / 2 - ct / 2, 0); shadow(frontCover); front.add(frontCover);
   }
-  const lBlock = block(); lBlock.position.x = bcx; front.add(lBlock);
-  const lTop = new T.Mesh(new T.PlaneGeometry(bW, bH), pageMat(pageTex[0] || blankTex)); lTop.rotation.x = Math.PI / 2; lTop.rotation.z = Math.PI; lTop.receiveShadow = true; front.add(lTop);
-  // 內封（封面內側），翻到第一頁前看得到
+  const SL = mkStack(true, front, th / 2 - ct), lTop = SL.top;
   if (o.spiral) {
     // 12-10：原本整本只有 10 圈、稀稀落落；真的線圈本每 8.5 公釐一圈（spiralZ），頁上的孔對著圈
     const rg = new T.TorusGeometry(Math.max(.006, th * .55), .0009, 6, 16), rm = M(0x2a2a2a, { metalness: .7, roughness: .35 });
     spiralZ.forEach(z => { const r = new T.Mesh(rg, rm); r.position.set(-.002, th / 2, z); r.rotation.x = .15; r.castShadow = true; vis.add(r); });
   }
 
-  /* ---- 翻動中的那一頁 ---- */
-  const SEG = 18;
-  const tg = new T.BufferGeometry();
-  const pos = new Float32Array((SEG + 1) * 2 * 3), uv = new Float32Array((SEG + 1) * 2 * 2), idx = [];
-  for (let i = 0; i <= SEG; i++) { uv.set([i / SEG, 1, i / SEG, 0], i * 4); if (i < SEG) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
-  tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('uv', new T.BufferAttribute(uv, 2)); tg.setIndex(idx);
-  const turnFrontM = new T.MeshStandardMaterial({ map: blankTex, roughness: .95, side: T.FrontSide });
-  const turnBackM = new T.MeshStandardMaterial({ map: blankTex, roughness: .95, side: T.BackSide });
-  turnFrontM.depthTest = turnBackM.depthTest = false;
-  const turnA = new T.Mesh(tg, turnFrontM), turnB = new T.Mesh(tg, turnBackM); turnA.castShadow = true; turnA.renderOrder = turnB.renderOrder = 10;
+  /* ---- 翻動中的那一頁：正反面共用同一組位置，背面的 u 左右相反（原本是每頁再複製一張左右相反的貼圖） ---- */
+  const tpos = new Float32Array(nRow * 6), tuvA = new Float32Array(nRow * 4), tuvB = new Float32Array(nRow * 4), tidx = [];
+  for (let i = 0; i < nRow; i++) { tuvA.set([SF[i], 1, SF[i], 0], i * 4); tuvB.set([1 - SF[i], 1, 1 - SF[i], 0], i * 4); if (i < NS) { const a = i * 2; tidx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  const tPosA = new T.BufferAttribute(tpos, 3), tgA = new T.BufferGeometry(), tgB = new T.BufferGeometry();
+  [[tgA, tuvA], [tgB, tuvB]].forEach(([g, u]) => { g.setAttribute('position', tPosA); g.setAttribute('uv', new T.BufferAttribute(u, 2)); g.setIndex(tidx); g.boundingSphere = new T.Sphere(new T.Vector3(0, th / 2, 0), Math.hypot(bW + .01, bH / 2) * 1.1); });
+  const turnFrontM = pageMat(T.FrontSide), turnBackM = pageMat(T.BackSide);
+  [turnFrontM, turnBackM].forEach(m => { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; });
+  const turnA = new T.Mesh(tgA, turnFrontM), turnB = new T.Mesh(tgB, turnBackM); turnA.castShadow = true;
   const turnG = new T.Group(); turnG.add(turnA, turnB); turnG.visible = false; vis.add(turnG);
 
   /* ---- 狀態 ---- */
-  let spread = 0, target = 0, openK = 0, openT = 0, turn = null;
-  // 翻過去那一面用左右相反的貼圖；每一頁只做一張、之後重複用（原本每翻一次、滑鼠每掃過書角一次就多一張，不會收回）
-  const flips = new Map();
-  const flipTex = t => { if (!t) return blankTex; let c = flips.get(t); if (c) return c; c = t.clone(); c.needsUpdate = true; c.wrapS = T.RepeatWrapping; c.repeat.x = -1; c.offset.x = 1; flips.set(t, c); return c; };
-  // 12-10 手機：放回去以後把書頁在顯示卡上的那一份放掉（畫布還在，下次翻開會自己再傳上去，畫面一樣）
-  // 等書完全合上（頁面不再畫）才放；中途又被拿起來就不放
-  root.userData.freeGpu = () => { const go = n => { if (openT) return; if ((openK > .01 || turn) && n < 40) return setTimeout(() => go(n + 1), 150); pageTex.forEach(t => t.dispose()); flips.forEach(t => t.dispose()); }; go(0); };
-  // 低效模式：封面換原圖／換回小圖（見 G.bookLook）
-  root.userData.coverHi = on => { if (L && L.front && L.front.userData.hi) L.front.userData.hi(on); };
-  function setStacks(p) { // p = 左邊已翻過的頁數比例
-    const bL = Math.max(.0008, B * p), bR = Math.max(.0008, B - bL);
-    rBlock.scale.y = bR / B; rBlock.position.y = ct + bR / 2; rTop.position.set(bcx, ct + bR + .0004, 0);
-    lBlock.scale.y = bL / B; lBlock.position.y = th / 2 - ct - bL / 2; lTop.position.set(bcx, th / 2 - ct - bL - .0004, 0);
-    return { bL, bR };
+  let spread = 0, target = 0, openK = 0, openT = 0, turn = null, dirty = true, idle = false;
+  const flat = !!o.spiral;   // 線圈本的紙是一張張獨立的，攤開就是平的
+  // 放回去以後：頁面畫布和顯示卡上的那一份都放掉（下次翻開再畫）。等書完全合上（頁面不再畫）才放；中途又被拿起來就不放
+  const freePages = () => { pageTex.forEach(t => { if (t) { t.dispose(); if (t.image) t.image.width = t.image.height = 0; } }); pageTex.length = 0; [lTop, rTop, turnA, turnB].forEach(m => { m.material.map = blankTex; }); dirty = true; };
+  root.userData.freeGpu = () => { const go = k => { if (openT) return; if ((openK > .01 || turn) && k < 40) return setTimeout(() => go(k + 1), 150); freePages(); }; go(0); };
+  // 拿起來時封面、書背換成高解析的圖，放回去換回來（見 G.bookLook）；書頁也在這時候放掉
+  root.userData.coverHi = on => { if (L && L.front && L.front.userData.hi) L.front.userData.hi(on); if (!on) root.userData.freeGpu(); };
+  let held = false, cK = 0;
+  root.userData.hold = v => { held = !!v; idle = false; };
+  let kB = -1, kK = -1, kT = -9;
+  const tsR = new Float32Array(nRow * 2), tsL = new Float32Array(nRow * 2);   // 兩邊最上面那張紙在書的座標裡的位置（翻頁的那一張從這邊的形狀變到那邊的形狀）
+  function setStacks(p, k) {
+    const bL = Math.max(.0008, B * p), bR = Math.max(.0008, B - bL), th0 = front.rotation.z;
+    if (Math.abs(bL - kB) < 1e-6 && Math.abs(k - kK) < 1e-4 && Math.abs(th0 - kT) < 1e-4) return;
+    kB = bL; kK = k; kT = th0;
+    const kk = flat ? 0 : k, gh = Math.min(.3 * Math.max(bL, bR) + .0008, .8 * Math.min(bL, bR)), sn = Math.sin(th0), cs = Math.cos(th0);
+    SR.update(bR, gh, kk, -bx0, hard ? bulge * .7 * (1 - k) : 0);
+    SL.update(bL, gh, kk, (ct + gh - th / 2) * sn - bx0, 0);
+    for (let i = 0; i < nRow; i++) {
+      tsR[i * 2] = bx0 + SR.topRow[i * 2]; tsR[i * 2 + 1] = ct + SR.topRow[i * 2 + 1];
+      const lx = bx0 + SL.topRow[i * 2], ly = th / 2 - ct - SL.topRow[i * 2 + 1]; tsL[i * 2] = lx * cs - ly * sn; tsL[i * 2 + 1] = th / 2 + lx * sn + ly * cs;
+    }
   }
   function showSpread() {
-    lTop.material.map = pageTex[spread * 2] || blankTex; lTop.material.needsUpdate = true;
-    rTop.material.map = pageTex[spread * 2 + 1] || blankTex; rTop.material.needsUpdate = true;
+    lTop.material.map = tex(spread * 2); rTop.material.map = tex(spread * 2 + 1); dirty = false;
   }
-  showSpread(); setStacks(0);
-  function layoutTurn(a, t, dir, r0) {
-    const bend = Math.sin(t * Math.PI) * .55 * dir;
-    for (let i = 0; i <= SEG; i++) {
-      const u = i / SEG, x = bx0 + u * (bW - .001);
-      const phi = a + bend * u * u;
-      const X = x * Math.cos(phi) - r0 * Math.sin(phi), Y = x * Math.sin(phi) + r0 * Math.cos(phi);
-      pos.set([X, Y + th / 2, -bH / 2, X, Y + th / 2, bH / 2], i * 6);
+  // e＝這一頁從右邊（0）到左邊（1）走了多少；每一小段的方向從右邊那張的形狀內插到左邊那張的形狀，中途再加一點彎（外側的紙角帶頭）
+  function layoutTurn(e, t, dir) {
+    const bend = Math.sin(t * Math.PI) * .5 * dir;
+    let x = tsR[0] + (tsL[0] - tsR[0]) * e, y = tsR[1] + (tsL[1] - tsR[1]) * e + .0003;
+    for (let i = 0; i < nRow; i++) {
+      tpos.set([x, y, -bH / 2, x, y, bH / 2], i * 6);
+      if (i < NS) {
+        const aR = Math.atan2(tsR[i * 2 + 3] - tsR[i * 2 + 1], tsR[i * 2 + 2] - tsR[i * 2]); let aL = Math.atan2(tsL[i * 2 + 3] - tsL[i * 2 + 1], tsL[i * 2 + 2] - tsL[i * 2]); if (aL < -Math.PI / 2) aL += Math.PI * 2;
+        const um = (SF[i] + SF[i + 1]) / 2, a = aR + (aL - aR) * e + bend * 1.5 * um, len = (SF[i + 1] - SF[i]) * (bW - .0008);
+        x += Math.cos(a) * len; y += Math.sin(a) * len;
+      }
     }
-    tg.attributes.position.needsUpdate = true; tg.computeVertexNormals(); tg.computeBoundingSphere();
+    tPosA.needsUpdate = true; tgA.computeVertexNormals(); tgB.setAttribute('normal', tgA.attributes.normal);
   }
 
-  root.userData.open = v => { openT = v ? 1 : 0; if (v) AU.play('page', null); if (!v) { spread = 0; target = 0; turn = null; turnG.visible = false; showSpread(); } };
+  root.userData.open = v => { openT = v ? 1 : 0; idle = false; if (v) AU.play('page', null); if (!v) { spread = 0; target = 0; turn = null; turnG.visible = false; dirty = true; } };
   // 翻頁：可以點（自動翻完），也可以拖（頁面跟著手走，放開時過半就翻過去，不然彈回來）
   function begin(d) {
     if (turn) { if (turn.manual && turn.d === d) { turn.peek = false; return true; } return false; }
-    if (openK < .8) return false;
+    if (openK < .8 || !openT) return false;
     const ns = spread + d; if (ns < 0 || ns >= spreads) return false;
-    if (d > 0) { turnFrontM.map = pageTex[spread * 2 + 1]; turnBackM.map = flipTex(pageTex[spread * 2 + 2]); rTop.material.map = pageTex[spread * 2 + 3] || blankTex; }
-    else { turnFrontM.map = pageTex[spread * 2 - 1]; turnBackM.map = flipTex(pageTex[spread * 2]); lTop.material.map = pageTex[spread * 2 - 2] || blankTex; }
-    turnFrontM.needsUpdate = turnBackM.needsUpdate = rTop.material.needsUpdate = lTop.material.needsUpdate = true;
+    if (d > 0) { turnFrontM.map = tex(spread * 2 + 1); turnBackM.map = tex(spread * 2 + 2); rTop.material.map = tex(spread * 2 + 3); }
+    else { turnFrontM.map = tex(spread * 2 - 1); turnBackM.map = tex(spread * 2); lTop.material.map = tex(spread * 2 - 2); }
     turn = { d, t: 0, tm: 0, from: spread, manual: true, goal: 0 }; turnG.visible = true;
     return true;
   }
@@ -583,30 +762,32 @@ G.makeBook = o => {
   };
   root.userData.page = () => target; root.userData.count = spreads;
   root.userData.pageHtml = () => [pages[target * 2], pages[target * 2 + 1]].map(p => p && p.html || '').join('');
+  const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const reading = Math.PI - .14;
   root.userData.update = dt => {
-    openK += (openT - openK) * Math.min(1, dt * 5);
-    const reading = Math.PI - .14;
+    vis.visible = !root.userData.swapped;
+    if (idle) return;   // 合著沒人動的書（書架上那幾十本）每格不用重算
+    openK += (openT - openK) * Math.min(1, dt * 5); if (Math.abs(openT - openK) < 5e-4) openK = openT;
     front.rotation.z = openK * reading;
-    // 打開時書背壓扁（鼓出量剩 2 成），外弧才不會從書板底下凸出來
-    if (spG) { spG.rotation.z = openK * Math.PI / 2; spG.position.y = th / 2 - openK * (th / 2 - ct + .0003); spine.scale.x = 1 - openK * .8; }
+    // 打開時書背躺平：精裝壓扁（鼓出量剩 2 成），外弧才不會從書板底下凸出來；平裝躺在書底下
+    spG.rotation.z = openK * Math.PI / 2; spG.position.y = th / 2 - openK * (hard ? th / 2 - ct + .0003 : th / 2 + .0002); if (hard) spine.scale.x = 1 - openK * .8;
     if (hb) hb.visible = openK < .03;
     lTop.visible = rTop.visible = openK > .01 || !!turn;   // 合起來時夾在裡面看不到，省兩個 draw call
-    let pl = openK > .02 ? Math.min(1, (spread + (turn ? turn.d * Math.min(1, turn.t) : 0) + .5) / spreads) : 0;
-    if (openK < .5) pl = 0;
-    const { bR } = setStacks(Math.max(0, Math.min(1, pl)));
+    if (lTop.visible && dirty && !turn) showSpread();
+    const pl = Math.min(1, (spread + (turn ? turn.d * Math.min(1, turn.t) : 0) + .5) / spreads) * sstep(.25, .75, openK);
+    setStacks(Math.max(0, Math.min(1, pl)), sstep(.3, 1, openK));
     if (turn) {
       if (turn.manual) turn.t += (turn.tm - turn.t) * Math.min(1, dt * 16);
       else turn.t = turn.goal ? Math.min(1, turn.t + dt * (1.2 + (1 - turn.t) * 1.6)) : Math.max(0, turn.t - dt * 2.6);
-      const t = turn.t, e = t;
-      const a = turn.d > 0 ? e * reading : reading - e * reading;
-      const r0 = ct + bR + .0012 - th / 2;
-      layoutTurn(a, t, turn.d > 0 ? 1 : -1, r0);
+      const t = turn.t;
+      layoutTurn(turn.d > 0 ? t : 1 - t, t, turn.d > 0 ? 1 : -1);
       if (!turn.manual && turn.goal && t >= 1) { spread = turn.from + turn.d; target = spread; turn = null; turnG.visible = false; showSpread(); }
       else if (!turn.manual && !turn.goal && t <= 0) { turn = null; turnG.visible = false; showSpread(); }
     }
-    vis.visible = !root.userData.swapped;
+    const cT = held ? 1 - sstep(.05, .6, openK) : 0; cK += (cT - cK) * Math.min(1, dt * 7); if (Math.abs(cT - cK) < 1e-3) cK = cT; vis.position.x = -w / 2 * cK;
+    idle = openK === 0 && openT === 0 && !turn && cK === cT;
   };
-  lTop.visible = rTop.visible = false;
+  setStacks(0, 0);
   root.userData.size = { w, h, th }; root.userData.isOpen = () => openK > .8;
   return root;
 };

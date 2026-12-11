@@ -31,16 +31,18 @@
   /* 測光：像相機一樣量亮部。淺色的平面正對主光會整片過曝（便利貼、卡片、白紙變成一片白，筆跡和紙色都不見）→ 把曝光往下調到亮部還留得住顏色。
      量的是「物件上最亮兩成的起點」，深色的東西量出來本來就不亮，不會被動到。
      東西會動（飛到鏡頭前、攤開、翻面、被轉動），所以是邊畫邊量：剛拿起的半秒每格量，之後每 0.2 秒量一次；量過的記住，下次拿起直接用 */
-  const EXP0 = 1.05, seenExpo = {}; let expo = EXP0, mcv = null, mg = null, lastMeter = 0, openAt = 0, curId = '';
+  const EXP0 = 1.05, seenExpo = {}; let expo = EXP0, mcv = null, mg = null, lastMeter = 0, openAt = 0, curId = '', hiP = 232, satP = 0;   // hiP＝亮部壓到多少以下（書用低一點：紙要看得出米黃，不是一片白）
   function meter(now) {
     if (now - lastMeter < (now - openAt < 600 ? 30 : 200)) return; lastMeter = now;
     if (!mcv) { mcv = document.createElement('canvas'); mcv.width = mcv.height = 48; mg = mcv.getContext('2d', { willReadFrequently: true }); }
     mg.clearRect(0, 0, 48, 48); mg.drawImage(cv, 0, 0, 48, 48);
-    const d = mg.getImageData(0, 0, 48, 48).data, v = [];
-    for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 200) v.push(Math.max(d[k], d[k + 1], d[k + 2]));
+    const d = mg.getImageData(0, 0, 48, 48).data, v = [], sat = [];
+    for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 200) { const mx = Math.max(d[k], d[k + 1], d[k + 2]); v.push(mx); if (satP && mx > 40 && mx - Math.min(d[k], d[k + 1], d[k + 2]) > mx * .42) sat.push(mx); }
     if (v.length < 12) return; v.sort((a, b) => a - b);
     const p = v[(v.length * .8) | 0];
-    if (p > 232) expo = Math.max(.3, expo * .88); else if (p < 205 && expo < EXP0) expo = Math.min(EXP0, expo * 1.05);
+    // 12-11 大片有顏色的面（合著的書：深紅布、舊皮）：棚燈下會被照成粉亮的顏色，亮部那條規則量不到（它不到 232）→ 有顏色的像素占兩成以上時，另外把它們壓在 satP 以下
+    const ps = satP && sat.length > v.length * .2 ? sat.sort((a, b) => a - b)[(sat.length * .8) | 0] : 0;
+    if (p > hiP || ps > satP) expo = Math.max(.3, expo * .88); else if (p < hiP - 27 && (!ps || ps < satP - 22) && expo < EXP0) expo = Math.min(EXP0, expo * 1.05);
     if (curId) seenExpo[curId] = expo;
   }
   // 真的物件移進來。陰影旗標先記下來（拿在手上時每個網格都投影、收影），放回去時還原
@@ -113,7 +115,7 @@
     } catch (e) { console.warn('預先編手上展示用的著色器時出錯（不影響）', e); }
   }
   // 變暗的那一層：拿起時開、放回時關（東西飛回原位的那半秒畫布還在畫，只是背景先亮回來）
-  function show(def) { curId = (def && def.id) || ''; expo = seenExpo[curId] || EXP0; openAt = performance.now(); lastMeter = 0; el.classList.add('on'); }
+  function show(def) { curId = (def && def.id) || ''; hiP = (def && def.meterHi) || 232; satP = (def && def.meterSat) || 0; expo = seenExpo[curId] || EXP0; openAt = performance.now(); lastMeter = 0; el.classList.add('on'); }
   function hide() { el.classList.remove('on'); }
   // 說明：def＝要顯示的物件，null＝收掉
   let capKey = null;

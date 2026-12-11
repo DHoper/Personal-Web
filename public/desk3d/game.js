@@ -38,7 +38,10 @@
   // 字型只下載用得到的字：房間裡所有內容（data.js、viewtext.js）＋介面固定字
   const allText = JSON.stringify([OWNER.name, OWNER.nick, OWNER.phone(), CONTENT, typeof VIEWTEXT !== 'undefined' ? VIEWTEXT : null]).replace(/[\x00-\x7f]/g, '') + '展開' + '書桌日報天氣晴陰雨風夜頻道表搖擺慢藍調午後巴薩讀文字收起放回翻面拿起檢視離開起身坐下走近看複製已鍵盤滑鼠只用進入房間裡窗外設定操作回到書架矮櫃門邊閱讀角電話軟木板打字機筆電待辦完空格鉛筆寫著我不在想問什麼就打紙上答案先留好了午後雲量略增宜曬多入轉無濕氣重張易軟有出攜傘家讀雷尤烈遠行緩晨霧處可見近妨強閉壓、。一丁七三丑丙中乙九乾二五亥今代份伐估修倉價元八六分初動十卯友告售四國土填壬子學安客寅小己巳市帶年床庚府座廠廣廿徙忌戊戌拘掃整星時晝曆會月期未栽每民汐沐浴滿潮灸燈牌理甲申癸盟睡祀祭移種第納舊舍色華落號衣裁訂訟詞貘財購辛辰農造酉針鐘長零音類，冬臘正閏';
   const fontJobs = ['900 40px "Noto Serif TC"', '600 40px "Noto Serif TC"', '400 40px "Noto Serif TC"', '400 30px "LXGW WenKai TC"', '700 30px "LXGW WenKai TC"', '400 20px "Courier Prime"', '700 20px "Courier Prime"'];
-  const fontsP = Promise.race([Promise.all(fontJobs.map(f => document.fonts.load(f, allText).then(() => { pFont += 1 / fontJobs.length; prog(); }))), new Promise(r => setTimeout(r, 9000))]).catch(() => { });
+  // 12-11 書名用的明體（仙人掌明體）：只下載書名、作者用得到的字（書背、封面、扉頁），不是全部內容
+  const titleText = (() => { try { const a = []; (CONTENT.caseBooks || []).forEach(b => b && a.push(b.spine)); (CONTENT.shelfBooks || []).forEach(b => a.push(typeof b === 'string' ? b : b && [b.t, b.a])); (CONTENT.readingList || []).forEach(b => b && a.push([b.title, b.author])); if (typeof RESUME !== 'undefined' && RESUME.journey) RESUME.journey().forEach(j => j && a.push(j.spine)); return (JSON.stringify(a) || '').replace(/[\x00-\x7f]/g, '') + '郵票冊'; } catch (e) { return '郵票冊'; } })();
+  const mingP = titleText ? document.fonts.load('400 40px "Cactus Classical Serif"', titleText).catch(() => { }) : null;
+  const fontsP = Promise.race([Promise.all(fontJobs.map(f => document.fonts.load(f, allText).then(() => { pFont += 1 / fontJobs.length; prog(); })).concat(mingP || [])), new Promise(r => setTimeout(r, 9000))]).catch(() => { });
   await Promise.all([G.loadImages(imgs, p => { pImg = p; prog(); }), fontsP]);
   pImg = pFont = 1; prog();
 
@@ -85,14 +88,15 @@
   // 座位改成資料（2.5）：P.sit 存座位名稱；起身回到 rise、把那張椅子的碰撞框放回去
   const SEATS = {
     desk: { pos: [0, -.92], eye: 1.13, yaw: 0, turn: 1.3, down: 1.05, up: .9, rise: [0, -.42], col: () => G.chairCol, say: 'sit', before() { W.chair.position.z = -.82; } },
-    armchair: { pos: [-1.25, .50], eye: 1.05, yaw: -.7, turn: 1.3, down: .7, up: .9, rise: [-.62, .50], col: () => W.armCol, say: 'sitArm', reach: .95 },   // 12-10 深夜 配置 v2：椅子回原本朝向、在 (-1.35,.50)；坐下看向窗和書桌，壁爐在左前方
+    armchair: { pos: [-1.45, 1.35], eye: 1.05, yaw: .42, pitch: -.1, turn: 1.3, down: .7, up: .9, rise: [-1.45, .80],   // 12-11 配置 v4：扶手椅在胸牆靠門那側、朝窗（ry π）；坐下視線往左轉 20°，壁爐在畫面左邊、書桌和窗在右邊；起身站到椅子正前方
+      col: () => W.armCol, say: 'sitArm', reach: .95 },   // 12-11 v3：貘窩搬到扶手椅右手邊 → 起身站到扶手椅和爐床之間   // 12-10 深夜 配置 v2：椅子回原本朝向、在 (-1.35,.50)；坐下看向窗和書桌，壁爐在左前方
   };
   let sitAt = 0;
   G.toggleSit = seat => {
     if (P.sit) { const s = SEATS[P.sit]; P.sit = false; P.x = s.rise[0]; P.z = s.rise[1]; P.hT = 1.6; const c = s.col(); if (c && !G.cols.includes(c)) G.cols.push(c); AU.play('step', null, 1); _pk = -1e9; return; }
     const s = SEATS[seat || 'desk']; if (!s) return;
     P.sit = seat || 'desk'; P.hT = s.eye; const c = s.col(), i = c ? G.cols.indexOf(c) : -1; if (i >= 0) G.cols.splice(i, 1);
-    if (s.before) s.before(); AU.play('step', null, 1); P.yaw = s.yaw; P.pitch = 0; sitAt = performance.now(); _pk = -1e9; G.say(s.say, { once: 1 });
+    if (s.before) s.before(); AU.play('step', null, 1); P.yaw = s.yaw; P.pitch = s.pitch || 0; sitAt = performance.now(); _pk = -1e9; G.say(s.say, { once: 1 });
   };
   function collide(nx, nz) {
     for (const [a, b, c, d] of G.cols) {
@@ -192,7 +196,7 @@
     if (state === 'play' && !locked && !noLock) { lock(); drag = null; return; }
     if (state === 'inspect' && insp && insp.def.book && insp.def.pages.isOpen() && readable(insp.obj)) {
       aim(e.clientX, e.clientY);
-      ray.setFromCamera(mouse, cam); ray.far = 10; const hit = ray.intersectObjects(G.hitList, false)[0];
+      ray.setFromCamera(mouse, hcam); ray.far = 10; const hit = ray.intersectObjects(heldHits(), false)[0];
       if (hit && hit.object.userData.root === insp.obj) { const side = insp.obj.worldToLocal(hit.point.clone()).x >= 0 ? 1 : -1; drag.page = { side, x0: e.clientX, y0: e.clientY, pw: pagePx(insp.obj), dir: pageDir(insp.obj), started: false }; }
     }
   }
@@ -206,7 +210,7 @@
     else if (state === 'play' && (locked || noLock) && (!d || d.moved < 6)) interact();
     else if (state === 'inspect' && d && d.page && d.page.started) { insp.def.pages.dragEnd(); pagerSync(insp.def); }
     else if (state === 'inspect' && d && d.moved < 6) {
-      ray.setFromCamera(mouse, cam); ray.far = 10; const hit = ray.intersectObjects(G.hitList, false)[0], h = hit && hit.object.userData.root;
+      ray.setFromCamera(mouse, hcam); ray.far = 10; const hit = ray.intersectObjects(heldHits(), false)[0], h = hit && hit.object.userData.root;
       if (!h || h !== insp.obj) putBack(true);
       else if (insp.def.book) { if (readable(insp.obj)) { const lp = insp.obj.worldToLocal(hit.point.clone()); turnPage(lp.x >= 0 ? 1 : -1); } }
       else if (insp.def.alt) insp.def.alt.run();
@@ -260,7 +264,7 @@
     const p = new T.Vector3(); if (!ray.ray.intersectPlane(floorPlane, p)) return;
     if (cam.position.distanceTo(p) > 7) return;
     if (P.sit) G.toggleSit();
-    P.target = { x: Math.max(-W.RX + .3, Math.min(W.RX - .3, p.x)), z: Math.max(-W.RZ + .3, Math.min(W.RZ - .3, p.z)) };
+    P.target = { x: Math.max((W.XL != null ? W.XL : -W.RX) + .3, Math.min(W.RX - .3, p.x)), z: Math.max(-W.RZ + .3, Math.min(W.RZ - .3, p.z)) };
     walkRing.position.set(P.target.x, .015, P.target.z); walkRing.material.opacity = .9; walkRing.scale.setScalar(.6);
   }
   G.tapAt = tapAt;   // 自動測試用（tools/cdp_mobile.mjs）：跟手指點同一條路
@@ -401,7 +405,7 @@
   let promptHtml = '', hoverAt = 0;
   // 拿在手上時，每格的游標判斷只對手上那件東西打射線（它畫在最上層；原本每格兩次對整個房間）
   const heldHits = () => insp ? G.hitList.filter(m => m.userData.root === insp.obj) : G.hitList;
-  function pickMouse(list) { ray.setFromCamera(mouse, cam); ray.far = 10; const h = ray.intersectObjects(list || G.hitList, false)[0]; return h ? h.object.userData.root : null; }
+  function pickMouse(list) { ray.setFromCamera(mouse, insp ? hcam : cam); ray.far = 10; const h = ray.intersectObjects(list || G.hitList, false)[0]; return h ? h.object.userData.root : null; }
   const verbOf = d => typeof d.verb === 'function' ? d.verb() : d.verb;
   // 提示兩行：名稱／動作。最多兩顆：第一顆（E）＝有動作就是動作，否則「拿起」或「走近看」；第二顆（V）＝有動作又拿得起來的才有「拿起」。固定又沒動作的只有名稱
   // 鍵盤模式放在準星右側；只用滑鼠、觸控模式浮在游標／手指旁，動作是可以點的鈕
@@ -463,7 +467,7 @@
     // 正在飛回原位的又被拿起：沿用它原本的位置紀錄（不然會把「半路上」當成原位）
     { const j = returning.findIndex(x => x.obj === obj); if (j >= 0) { const x = returning.splice(j, 1)[0]; insp.parent = x.parent; insp.pos = x.pos; insp.quat = x.quat; insp.scl = x.scl; } }
     AU.play('pick', G.wp(obj)); G.stage.attach(obj); G.stage.show(d); hintDid('view');   // 真的這一件移到展示層（viewer.js）
-    if (d.pages && d.pages.coverHi) d.pages.coverHi(true);   // 低效模式：封面換回原圖（book.js）
+    if (d.pages && d.pages.coverHi) d.pages.coverHi(true); if (d.pages && d.pages.hold) d.pages.hold(true);   // 低效模式：封面換回原圖（book.js）
     { const o = d.inspect || {}; let w;
       let hh;
       if (d.book && obj.userData.size) { w = obj.userData.size.w * 2 * (innerWidth < innerHeight ? 1.22 : 1) + .03; /* 直式手機：翻開的書頁往上拱、離鏡頭近，看起來比書背那條線寬，多退一點才放得下整個跨頁 */ hh = obj.userData.size.h + .02; }
@@ -498,28 +502,35 @@
   }
   G.focusOn = name => focus(name);
   function putBack(relock) {
-    if (!insp) return; const i = insp; i.back = true; if (i.def.onPut) i.def.onPut();
+    if (!insp) return; const i = insp; i.back = true; if (i.def.onPut) i.def.onPut(); if (i.def.pages && i.def.pages.hold) i.def.pages.hold(false);
     i.obj.visible = true; returning.push(i); insp = null; hideActions(); readHide(); G.stage.hide();
     if (i.fromFocus) { setState('focus'); showFocusUI(); return; }
     setState('play'); if (relock || TOUCH) lock(); else if (!noLock) ui.resume.classList.add('on');
   }
   const returning = [];
+  // 12-11 使用者：「書本質感不合格」→ 東西擺在畫面左半邊、又用廣角看，書會歪成平行四邊形。改成：東西擺在鏡頭正前方，畫的時候再把整張畫面往左平移
+  // hcam＝房間鏡頭＋平移；拿在手上的東西，畫（viewer.js）和點選、翻頁方向都用它
+  const hcam = new T.PerspectiveCamera(); let holdS = 0; G.holdCam = hcam;
+  function syncHold() { hcam.position.copy(cam.position); hcam.quaternion.copy(cam.quaternion); hcam.fov = cam.fov; hcam.aspect = cam.aspect; hcam.near = cam.near; hcam.far = cam.far; hcam.updateMatrixWorld(true); hcam.matrixWorldInverse.copy(hcam.matrixWorld).invert();
+    hcam.projectionMatrix.copy(cam.projectionMatrix); hcam.projectionMatrix.elements[8] -= holdS; hcam.projectionMatrixInverse.copy(hcam.projectionMatrix).invert(); }
   function updateInspect(dt) {
     const k = 1 - Math.pow(.0005, dt);
+    if (!insp) { holdS += (0 - holdS) * k; syncHold(); }
     if (insp) {
       const o = insp.def.inspect || {}, obj = insp.obj;
       // 12-10 桌機：閱讀欄開著時蓋住右邊一塊 → 拿在手上的東西移到左邊露出來那塊的正中間，寬度不夠就退遠一點，整個看得到（收起時右邊還留一條 34px）
       // 沒有閱讀欄的東西右邊是名稱和說明（viewer.js 的 #cap）→ 一樣讓開
       const cr = G.stage.capRect();
       const pw = Math.max(innerWidth > 700 && rd.el && rd.el.classList.contains('on') ? (rd.el.classList.contains('off') ? 34 : rd.el.offsetWidth) / innerWidth : 0, cr && cr.side ? (innerWidth - cr.left + 24) / innerWidth : 0);
-      const ht = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, off = -Math.max(pw * ht * insp.zoom, innerWidth > 900 ? .13 : 0);
+      const ht = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, sT = -Math.max(pw, innerWidth > 900 ? .13 / ht : 0);
+      holdS += (sT - holdS) * k; syncHold();
       const dist = Math.max(o.d || .5, fitDist(insp.fit || .3, 1.12, insp.fitH || 0) + (insp.depth || 0) / 2, (insp.fit || .3) / 2 / (ht * Math.max(.4, 1 - pw)) * 1.12 + (insp.depth || 0) / 2);
       // 12-10 晚 使用者：「手機檢視物品都很容易被擠到上面，下方文字不該擠到物件空間，應該是上浮一層」→ 手機的文字面板只浮在上層，拿在手上的東西不再往上推、不再退遠
       const dd = dist, up = 0;
-      tmpV.set(off * dd, up, -dd * insp.zoom).applyQuaternion(cam.quaternion).add(cam.position);
+      tmpV.set(0, up, -dd * insp.zoom).applyQuaternion(cam.quaternion).add(cam.position);
       if (insp.ctr) insp.c.lerp(tmpV, k); else obj.position.lerp(tmpV, k);
       if (!drag && (Math.abs(insp.vx) + Math.abs(insp.vy)) > .3) { rotQ(insp.vx * dt * 60, insp.vy * dt * 60); const f = Math.pow(.8, dt * 60); insp.vx *= f; insp.vy *= f; }
-      const rx = o.face ? Math.PI / 2 - .32 : (o.rx || 0);
+      const rx = o.face ? Math.PI / 2 - (o.tilt ?? .32) : (o.rx || 0);
       e3.set(rx, o.ry || 0, o.rz || 0);
       tmpQ.setFromEuler(e3).premultiply(insp.q).premultiply(cam.quaternion); obj.quaternion.slerp(tmpQ, Math.max(k, drag ? .6 : k));
       tmpV.setScalar(o.s || 1); obj.scale.lerp(tmpV, k);
@@ -547,7 +558,7 @@
   // 書頁朝向鏡頭時才可以翻（轉到背面就不行）
   function readable(obj) { const up = new T.Vector3(0, 1, 0).applyQuaternion(obj.getWorldQuaternion(new T.Quaternion())); const to = cam.position.clone().sub(obj.getWorldPosition(new T.Vector3())).normalize(); return up.dot(to) > .3; }
   // 書口在螢幕上的方向（從書背指向書口），翻頁的拖曳方向依這個判斷，書轉了也對
-  function pageDir(obj) { const w = (obj.userData.size || { w: .2 }).w, a = obj.localToWorld(new T.Vector3(0, 0, 0)).project(cam), b = obj.localToWorld(new T.Vector3(w, 0, 0)).project(cam); const dx = (b.x - a.x) * innerWidth / 2, dy = -(b.y - a.y) * innerHeight / 2, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; }
+  function pageDir(obj) { const w = (obj.userData.size || { w: .2 }).w, a = obj.localToWorld(new T.Vector3(0, 0, 0)).project(hcam), b = obj.localToWorld(new T.Vector3(w, 0, 0)).project(hcam); const dx = (b.x - a.x) * innerWidth / 2, dy = -(b.y - a.y) * innerHeight / 2, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; }
   // 軌跡球式轉動：在鏡頭座標裡轉，往哪拖、正面就往哪轉
   const qA = new T.Quaternion(), qB = new T.Quaternion(), AX = new T.Vector3(1, 0, 0), AY = new T.Vector3(0, 1, 0);
   // 轉盤式：左右拖＝繞物品自己的直立軸轉，上下拖＝前後傾（最多約 75°），不會越轉越歪
@@ -561,7 +572,7 @@
   function spin(mx, my) { if (!insp) return; rotQ(mx, my); insp.vx = insp.vx * .6 + mx * .4; insp.vy = 0; insp.lastMove = performance.now(); }
   function pagePx(obj) {
     const w = (obj.userData.size || { w: .2 }).w, a = new T.Vector3(0, 0, 0), b = new T.Vector3(w, 0, 0);
-    obj.localToWorld(a).project(cam); obj.localToWorld(b).project(cam);
+    obj.localToWorld(a).project(hcam); obj.localToWorld(b).project(hcam);
     return Math.max(80, Math.hypot((a.x - b.x) * innerWidth / 2, (a.y - b.y) * innerHeight / 2));
   }
   function turnPage(d) { const pg = insp && insp.def.pages; if (!pg) return; if (!pg.turn(d) && insp.def.book) AU.play('ui'); pagerSync(insp.def); }
@@ -669,7 +680,8 @@
     calendar: () => { const c = W.cal, s = W.calSize; c.updateMatrixWorld(); const q = c.getWorldQuaternion(new T.Quaternion()), ctr = c.localToWorld(new T.Vector3(0, -s.h * .5, .004)), n = new T.Vector3(0, 0, 1).applyQuaternion(q);
       const d = Math.max(.16, fitDist(s.w * 1.08, 1.06, s.h * 1.04)); return { pos: ctr.clone().add(n.multiplyScalar(d)), look: ctr }; },
     // 12-11：板子搬到閱讀區上方，位置改從板子本身算（舊的寫死座標會對到壁爐）；右邊沒有文字欄了，正對中間
-    corkboard: () => { const c = W.cork.getWorldPosition(new T.Vector3()), d = Math.min(3.6, Math.max(1.1, fitDist(1.26, 1.05, .6))); return { pos: new T.Vector3(c.x + d, c.y, c.z), look: c }; },
+    corkboard: () => { const c = W.cork.getWorldPosition(new T.Vector3()), n = W.cork.getWorldDirection(new T.Vector3()), d = Math.min(3.6, Math.max(.5, fitDist(1.24, cam.aspect < 1 ? 1.03 : 1.04, .8)));   // 12-11 v4 協調：原本最近 1.1 公尺、板子只佔畫面三成 → 橫的照高度塞滿（約八成高）、直的照寬度塞滿
+      return { pos: c.clone().addScaledVector(n, d), look: c }; },   // 12-11 配置 v4：板子從左牆搬到前牆 → 相機照板子正面朝向（本地 +z）往外退，不再寫死 +x
   };
   /* 走近看（固定、值得細看的東西：掛畫、地圖、標本、胸像…）：鏡頭的位置從外框算。
      靠牆的薄東西正對它朝房間的那一面；立體的從它的正面看。右邊（直式手機是下面）有名稱和說明，東西擺在沒被蓋住的那一塊中間 */
@@ -908,9 +920,11 @@
   $('pResume').addEventListener('click', () => { AU.play('ui'); lock(); if (noLock) setState('play'); });
   // 「房間裡」：照位置列；選了只送到那裡站好、面向那一區，不自動拿起或打開東西（2.7）
   const QUICK = [
-    ['書桌', { sit: 'desk' }], ['打字機', { sit: 'desk', then: () => focus('typewriter') }], ['軟木板', { at: [-.62, .86, Math.PI / 2, .05], then: () => focus('corkboard') }],
+    ['書桌', { sit: 'desk' }], ['打字機', { sit: 'desk', then: () => focus('typewriter') }], ['軟木板', { at: [-.12, 1.02, Math.PI, .02], then: () => focus('corkboard') }],
     // 12-10 深夜 配置 v2：軟木板移到扶手椅上方、貘窩在爐床前、扶手椅換位置 → 軟木板、閱讀角、矮櫃三個站位跟著改（舊站位會站進貘窩或扶手椅）
-    ['書架', { at: [.95, -.55, -Math.PI / 2, -.25] }], ['閱讀角與電話', { at: [-.66, .90, 1.8, -.25] }], ['矮櫃', { at: [-.62, 1.15, Math.PI, 0] }], ['門邊', { at: [1.1, 1.2, Math.PI, 0] }]];
+    // 12-11 v3：貘窩搬到扶手椅右手邊（x -.93～-.15、z .04～1.08）→ 軟木板、閱讀角、矮櫃三個站位挪到窩的右邊
+    // 12-11 配置 v4：壁爐在左牆中段、矮櫃在靠窗壁龕、軟木板在扶手椅後面的前牆 → 站位全部重排，多一個「壁爐」（站在爐床前 80 公分的空地上）
+    ['書架', { at: [.95, -.55, -Math.PI / 2, -.25] }], ['閱讀角與電話', { at: [-.70, .72, 2.65, -.32] }], ['壁爐', { at: [-1.55, 0, Math.PI / 2, -.18] }], ['矮櫃', { at: [-2.05, -1.25, Math.PI / 2, -.22] }], ['門邊', { at: [1.1, 1.2, Math.PI, 0] }]];
   $('quick').innerHTML = QUICK.map((q, i) => `<button data-i="${i}">${q[0]}</button>`).join('');
   $('quick').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; AU.play('ui'); const q = QUICK[+b.dataset.i][1];
@@ -1073,11 +1087,11 @@
       if (insp && insp.def.book && insp.def.pages.isOpen()) {
         const rd = readable(insp.obj);
         if (drag && drag.page) onPage = drag.page.side;
-        else if (!drag) { ray.setFromCamera(mouse, cam); ray.far = 10; const hit = ray.intersectObjects(heldHits(), false)[0];
+        else if (!drag) { ray.setFromCamera(mouse, insp ? hcam : cam); ray.far = 10; const hit = ray.intersectObjects(heldHits(), false)[0];
           if (hit && hit.object.userData.root === insp.obj) { const lx = insp.obj.worldToLocal(hit.point.clone()).x, w = insp.obj.userData.size.w; if (Math.abs(lx) > w * .45) onPage = lx >= 0 ? 1 : -1; else onPage = .5; } }
         if (!drag) insp.def.pages.peek(rd && (onPage === 1 || onPage === -1) ? (insp.def.pages.canTurn(onPage) ? onPage : 0) : 0);
       }
-      if (!onPage && insp && !drag) { ray.setFromCamera(mouse, cam); ray.far = 10; const hh = ray.intersectObjects(heldHits(), false)[0]; if (hh && hh.object.userData.root === insp.obj) onPage = .5; }
+      if (!onPage && insp && !drag) { ray.setFromCamera(mouse, hcam); ray.far = 10; const hh = ray.intersectObjects(heldHits(), false)[0]; if (hh && hh.object.userData.root === insp.obj) onPage = .5; }
       canvasHot = !!(onPage || drag);
     }
     else if (!(state === 'play' && MOUSE)) canvasHot = false;
@@ -1121,7 +1135,7 @@
     }
     // 手上那件（或正在飛回原位的）畫在展示層；名稱和說明：拿著而且閱讀欄沒開、或走近看時顯示
     { const hi = insp || returning[0];
-      if (hi && G.stage.active()) G.stage.render(cam, hi === insp && hi.c ? hi.c : hi.obj.position, (hi.fit || .3) * .6, now);
+      if (hi && G.stage.active()) G.stage.render(hcam, hi === insp && hi.c ? hi.c : hi.obj.position, (hi.fit || .3) * .6, now);
       const rdOpen = rd.el && rd.el.classList.contains('on') && !rd.el.classList.contains('off');
       const lk = state === 'focus' && foc && foc.name === 'look'; G.stage.caption(state === 'inspect' && insp && !rdOpen ? insp.def : lk ? foc.obj.userData.def : null, lk); }
     requestAnimationFrame(frame);

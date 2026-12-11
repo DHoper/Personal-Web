@@ -49,22 +49,22 @@ G.buildWorld = () => {
 
   /* ================= 房間 ================= */
   const room = G.node(group(), 'room');
-  const RX = 2.1, RZ = 2.0, RH = 2.7; W.RX = RX; W.RZ = RZ;
-  box(4.4, .1, 4.2, floorM, room, 0, -.05, 0);
-  const ceil = box(4.4, .1, 4.2, M(0xf2ebde, { roughness: 1, emissive: 0x3a3226 }), room, 0, RH + .05, 0); ceil.castShadow = false;
+  const RX = 2.1, RZ = 2.0, RH = 2.7, XL = -2.9; W.RX = RX; W.RZ = RZ; W.XL = XL;   // 12-11 配置 v4：左牆往外推 80 公分（XL＝左牆，原本 -RX）→ 內部 5.0 × 4.0；窗、書桌、右牆、門不動
+  box(RX - XL + .2, .1, 4.2, floorM, room, (XL + RX) / 2, -.05, 0);
+  const ceil = box(RX - XL + .2, .1, 4.2, M(0xf2ebde, { roughness: 1, emissive: 0x3a3226 }), room, (XL + RX) / 2, RH + .05, 0); ceil.castShadow = false;
   // 後牆（窗洞）
   const WX = .66, WY1 = 1.02, WY2 = 2.12;
-  box(RX - WX + .1, RH, .1, wallM, room, -(WX + (RX - WX) / 2 + .05), RH / 2, -RZ - .05);
+  box(-XL - WX + .1, RH, .1, wallM, room, (XL - WX) / 2 - .05, RH / 2, -RZ - .05);
   box(RX - WX + .1, RH, .1, wallM, room, (WX + (RX - WX) / 2 + .05), RH / 2, -RZ - .05);
   box(WX * 2, WY1, .1, wallM, room, 0, WY1 / 2, -RZ - .05);
   box(WX * 2, RH - WY2, .1, wallM, room, 0, (RH + WY2) / 2, -RZ - .05);
-  box(.1, RH, RZ * 2, wallM, room, -RX - .05, RH / 2, 0);
+  box(.1, RH, RZ * 2, wallM, room, XL - .05, RH / 2, 0);
   box(.1, RH, RZ * 2, wallM, room, RX + .05, RH / 2, 0);
-  box(RX * 2, RH, .1, wallM, room, 0, RH / 2, RZ + .05);
+  box(RX - XL, RH, .1, wallM, room, (XL + RX) / 2, RH / 2, RZ + .05);
   // 踢腳板與腰線
   const baseM = M(0x6b4a33, { roughness: .6 });
-  [[0, -RZ + .01, RX * 2, .02, 0], [0, RZ - .01, RX * 2, .02, 0], [-RX + .01, 0, .02, RZ * 2, 1], [RX - .01, 0, .02, RZ * 2, 1]].forEach(([x, z, w, d]) => box(w, .1, d, baseM, room, x, .05, z));
-  G.col(-9, -9, 9, -RZ); G.col(-9, RZ, 9, 9); G.col(-9, -9, -RX, 9); G.col(RX, -9, 9, 9);
+  [[(XL + RX) / 2, -RZ + .01, RX - XL, .02, 0], [(XL + RX) / 2, RZ - .01, RX - XL, .02, 0], [XL + .01, 0, .02, RZ * 2, 1], [RX - .01, 0, .02, RZ * 2, 1]].forEach(([x, z, w, d]) => box(w, .1, d, baseM, room, x, .05, z));
+  G.col(-9, -9, 9, -RZ); G.col(-9, RZ, 9, 9); G.col(-9, -9, XL, 9); G.col(RX, -9, 9, 9);
 
   /* ================= 窗外 ================= */
   const skyDay = G.texFrom(canvas(16, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9fc6dc'); gr.addColorStop(1, '#eef3ea'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }));
@@ -149,7 +149,7 @@ G.buildWorld = () => {
   /* ================= 燈光 ================= */
   const hemi = new T.HemisphereLight(0xfff3df, 0x8a7662, .62); S.add(hemi);
   const sun = new T.DirectionalLight(0xffefd2, 2.1); sun.position.set(-1.4, 4.6, -6.5); sun.target.position.set(.15, .7, -1.2); S.add(sun.target);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -3.2, right: 3.2, top: 3.2, bottom: -3.2, near: 2, far: 14 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; S.add(sun);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4.0, right: 4.0, top: 4.0, bottom: -4.0, near: 2, far: 15 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;   /* 12-11 v4 協調：陰影範圍放大後每格 4 公釐，太陽斜掃壁爐檯正面時出現規則白點（shadow acne）→ 沿法線退 2 公分 */   /* 12-11 v4：左牆外推到 -2.9 後，±3.2 的影子範圍蓋不到左邊壁龕 → 那段牆沒有窗牆擋、被太陽直接照白；放大到 ±4 */ sun.shadow.normalBias = .02; S.add(sun);
   const fill = new T.PointLight(0xffe4c0, .32, 7); fill.position.set(0, 2.2, 1.2); S.add(fill);
   W.lights = { hemi, sun, fill };
   /* 環境反射：用一個簡化的房間（亮窗、暖牆、暗地板）算出反射與環境光 */
@@ -166,7 +166,7 @@ G.buildWorld = () => {
   const pShade = cyl(.06, .2, .16, shadeM, pend, 0, -.5, 0, 32); pShade.castShadow = false;
   const pBulbM = new T.MeshBasicMaterial({ color: 0x8a7f6a });
   ball(.035, pBulbM, pend, 0, -.55, 0);
-  const pLight = new T.PointLight(0xffd9a0, 0, 7, 1.6); pLight.position.set(0, -.58, 0); pLight.castShadow = true; pLight.shadow.mapSize.set(1024, 1024); pLight.shadow.radius = 3; pLight.shadow.bias = -.002; pend.add(pLight);
+  const pLight = new T.PointLight(0xffd9a0, 0, 7, 1.6); pLight.position.set(0, -.58, 0); pLight.castShadow = true; pLight.shadow.mapSize.set(1024, 1024); pLight.shadow.radius = 3; pLight.shadow.bias = -.002; pLight.shadow.normalBias = .03; pend.add(pLight);   // 12-11 v4：1 公分在 v3 截圖裡還看得到弧紋（光幾乎平行掠過胸牆側面，越斜越要退）→ 3 公分；12-11 v3：胸牆轉角那面（吊燈的光斜斜掠過）晚上有一圈圈淺色弧紋像木紋＝影子自己打到自己 → 沿法線退 1 公分
   W.pendant = { on: false, k: 0, light: pLight, bulb: pBulbM };
   G.node(pend, 'pendant_lamp', n => { const b = n.Bulb || n.Shade; if (b) { b.add(pLight); pLight.position.set(0, -.03, 0); } if (n.Bulb && n.Bulb.isMesh) { n.Bulb.material = pBulbM; n.Bulb.castShadow = false; } });
   // 12-09：開關移到門框旁約 13 公分（x .68，伸手就到）；吊燈本身也能開關，兩個共用 W.pendant.on
@@ -209,7 +209,8 @@ G.buildWorld = () => {
   const rugEdgeM = M(0x4a1c18, { roughness: 1 });
   rugMat.userData.envK = rugEdgeM.userData.envK = .15;   // 布料不該映出窗戶：環境反射壓低（否則斜看地毯會出現一塊亮的方形窗影）
   const rug = rbox(1.9, .014, 1.3, .006, rugEdgeM, rugG, 0, .007, 0); rug.castShadow = false;
-  const rugTop = plane(1.9, 1.3, rugMat, rugG, 0, .0142, 0); rugTop.rotation.x = -Math.PI / 2; rugTop.castShadow = false; rugTop.receiveShadow = true;
+  // 12-11 v3：上面那片原本只比墊子頂面（.014）高 0.2 公釐；手機若是 16 位元深度，3 公尺外只分得出約 4.6 公釐 → 抬到 1.2 公釐，不跟墊子搶
+  const rugTop = plane(1.9, 1.3, rugMat, rugG, 0, .0152, 0); rugTop.rotation.x = -Math.PI / 2; rugTop.castShadow = false; rugTop.receiveShadow = true;
   if (rugReal) {   // 兩個短邊的流蘇：一束束米色棉線，長短、方向略亂
     const FN = 70, fr = new T.InstancedMesh(new T.CylinderGeometry(.0018, .0014, 1, 5), M(0xd9ccb0, { roughness: .95 }), FN * 2), d = new T.Object3D();
     let k = 0; [-1, 1].forEach(s => { for (let i = 0; i < FN; i++) {
@@ -351,21 +352,26 @@ G.buildWorld = () => {
   const P = (o) => G.wp(o);
 
   // ---- 檯燈 ----
-  const lamp = onDesk(.58, -1.60, .36);   // 12-10 使用者：「穿模了」→ 原本 (.31,-1.78) 伸進拉上的窗簾；挪到桌面右後。12-10 晚「壓太低了不合理」→ lamp.glb 照雙臂檯燈重擺：下臂近直立約 49cm、上臂往前微下。
-  // 12-10 深夜「一樣沒照到筆電」→ 燈頭繞頂關節抬 9.5°（燈罩軸朝下約 48°、燈泡離桌面約 42cm），整支轉 .36：燈罩口正對筆電鍵盤／手托（lt），光的方向跟眼睛看到的燈罩方向一致。肘關節最後面約 z -1.66，拉上的布在 -1.83～-1.70，不要再往後退
+  const lamp = onDesk(.52, -1.60, .483);   // 12-11 v4 協調轉使用者：坐著時燈頭還遮到窗戶右上角 → 整座往右 7 公分（燈頭 x .15→.22）；光圈中心 lt 不動，照到的範圍一樣
+  //   // 12-10 使用者：「穿模了」→ 原本 (.31,-1.78) 伸進拉上的窗簾；挪到桌面右後。
+  // 12-11 v3 使用者：「桌燈角度還是不正確，通常應該高一點往下照吧？現在太近了」＋圈圖「根本沒涵蓋到主要工作區」（筆電整台＋資料夾）
+  // → lamp.glb 重擺（tools/lamp_repose.py .56 7 -26.5 .4276 -20.8 .05）：下臂 56cm 往後仰 7°、上臂 43cm 往前上抬 21°、燈罩軸朝下 84°（往筆電那側偏 6°），
+  //   燈泡離桌面 58cm，在資料夾正上方偏左（世界座標約 (.15, -1.43)；再往左站著看窗會擋在窗景正中間）。底座往左挪到資料夾右後方、轉 .483：燈罩朝向＝光的方向。
+  //   燈罩口只比燈泡深 5cm，坐著（仰角約 24°）會看進燈罩 → 燈泡網格往裡縮 5cm，光源留在原球心（glb 的空物件 LightPos）。
+  //   燈罩軸試過朝下 80°（往坐的人那側斜）：看得到燈泡，光還灑到椅墊。肘關節最後面約 z -1.65（拉上的布在 -1.83～-1.70）；底座半徑 .095，左邊是資料夾、右前是詩冊、後面是信封
   cyl(.085, .095, .025, brass, lamp, 0, .0125, 0); cyl(.03, .04, .03, brass, lamp, 0, .04, 0);
-  const a1 = cyl(.009, .009, .34, brass, lamp, 0, .2, 0); a1.rotation.z = .35; a1.position.x = -.06;
-  const j1 = ball(.016, brass, lamp, -.12, .36, 0);
-  const a2 = cyl(.009, .009, .3, brass, lamp, -.24, .4, 0); a2.rotation.z = -1.3;
-  const head = group(lamp, -.38, .43, 0); head.rotation.z = .9;
+  const a1 = cyl(.009, .009, .56, brass, lamp, .079, .403, 0); a1.rotation.z = -.122;
+  const j1 = ball(.016, brass, lamp, .113, .681, 0);
+  const a2 = cyl(.009, .009, .4276, brass, lamp, -.087, .757, 0); a2.rotation.z = 1.207;
+  const head = group(lamp, -.344, .66, 0); head.rotation.z = -.105;
   const shadeL = cyl(.03, .085, .12, M(0xc29a55, { metalness: .55, roughness: .35, side: T.DoubleSide }), head, 0, -.04, 0, 32);
   const bulbM = new T.MeshBasicMaterial({ color: 0x8a7f6a });
   ball(.026, bulbM, head, 0, -.08, 0);
-  const lampLight = new T.SpotLight(0xffc98a, 0, 3.4, 1.05, .55, 1.3);
+  const lampLight = new T.SpotLight(0xffb36a, 0, 3.4, 1.05, .55, 1.3);   // 12-11 v4：光色暖一點（原本 ffc98a）
   lampLight.position.set(0, -.08, 0); lampLight.castShadow = true; lampLight.shadow.mapSize.set(1024, 1024); lampLight.shadow.bias = -.0006; lampLight.shadow.normalBias = .005; head.add(lampLight);   // normalBias：夜晚開燈時桌墊、筆電、紙上一圈圈細條紋（影子自己打到自己）→ 查影子時沿表面法線退 5 公釐；試過 4 公釐就消掉，影子沒有跟東西脫開
-  const lt = new T.Object3D(); S.add(lt); lt.position.set(-.06, TOPY, -1.36); lampLight.target = lt; lampLight.angle = .7; lampLight.penumbra = .6;   // 12-10 深夜：光圈中心＝筆電鍵盤與手托（筆電在 onDesk(-.06,-1.42)），邊緣帶到資料夾；角度 .7 不灑到椅子
+  const lt = new T.Object3D(); S.add(lt); lt.position.set(.096, TOPY, -1.40); lampLight.target = lt; lampLight.angle = .72; lampLight.penumbra = .25;   // 12-11 v3：光圈中心＝筆電和資料夾中間（燈罩軸朝下 84°，從燈泡往筆電那側偏 6cm）；全亮內圈 31°＝桌面半徑約 36cm，蓋住整台筆電＋資料夾＋名片
   W.lamp = { light: lampLight, bulb: bulbM };
-  G.node(lamp, 'lamp', n => { const b = n.Bulb || n.Head; if (b) { b.add(lampLight); lampLight.position.set(0, 0, 0); } if (n.Bulb && n.Bulb.isMesh) { n.Bulb.material = bulbM; n.Bulb.castShadow = false; } });   // 燈泡不投影：聚光燈就在燈泡球心，投影會把自己的光整個擋掉（12-09 夜晚桌面全暗）
+  G.node(lamp, 'lamp', n => { const b = n.LightPos || n.Bulb || n.Head; if (b) { b.add(lampLight); lampLight.position.set(0, 0, 0); } if (n.Bulb && n.Bulb.isMesh) { n.Bulb.material = bulbM; n.Bulb.castShadow = false; } });   // 燈泡不投影：聚光燈就在燈泡球心，投影會把自己的光整個擋掉（12-09 夜晚桌面全暗）
   // 12-09：檯燈只管自己亮不亮；時間與天氣改到選單「窗外」（env.js）
   reg(lamp, { id: 'lamp', zone: 'desk', name: '檯燈', verb: () => W.lamp.on ? '關燈' : '開燈', kind: 'use', use() { W.lamp.on = !W.lamp.on; AU.play('click', P(lamp)); G.say(W.lamp.on ? 'lampOn' : 'lampOff'); } });
 
@@ -458,7 +464,7 @@ G.buildWorld = () => {
     const s = Math.sin(tilt);
     if (prev) { const xm = Math.min(prev.w, wd), f = x => prev.th * Math.cos(prev.a) + (prev.w - x) * prev.s - (wd - x) * s; stackY += Math.max(f(0), f(xm)) + .0003; }
     // 書長沿 x、書背朝房間（-z）；左邊是收音機（到 x≈-1.06）、右邊是乾燥花（x≈-.62）；書口那邊的底貼在 stackY
-    bk.position.set(-.86 + rnd(-.012, .012), stackY + wd * s, 1.72 + rnd(-.012, .004)); bk.rotation.set(0, -Math.PI / 2 + rnd(-.06, .06), -tilt); S.add(bk);
+    bk.position.set(XL + .238 + rnd(-.004, .012), stackY + wd * s, -1.335 + rnd(-.012, .012)); bk.rotation.set(0, -Math.PI + rnd(-.06, .06), -tilt); S.add(bk);   // 12-11 配置 v4：矮櫃搬進靠窗壁龕（正面朝 +x）→ 書疊跟著搬、轉 -90°，書背還是朝房間
     prev = { w: wd, th, s, a: tilt };
     const jd = bookDef(bk, `${jid}.${i + 1}`, title ? `「${title}」小冊` : '小冊', '翻開', title || '小冊', '', 'credenza'); if (wk.card) jd.card = () => wk.card;   // 閱讀欄是整段文字，不跟頁走
     reg(bk, jd);
@@ -856,11 +862,16 @@ G.buildWorld = () => {
   // 12-10 使用者：「馬來貘…應該體型放大一點」→ 模型 LEN .54→.66、窩外緣 .90×.68→1.02×.76；窩離窗牆只剩 3.6 公分 → 窩和貘一起往房內挪 4 公分
   // 12-10 深夜 配置 v2：窗邊左牆那段改成煙囪胸牆 → 窩和貘搬到爐床前、靠閱讀角那側（窩外緣 x -1.21～-.35、z -1.06～-.14，不擋門到書桌、門到扶手椅的路）；
   // 貘轉 180 度（窩是對稱的橢圓，照樣躺得進去）＝頭朝著火；窩本身不轉，名牌還是朝房間
-  const TPX = -.78, TPZ = -.60;
-  const bed = G.node(group(S, TPX, 0, TPZ), 'petbed');   // 貘的窩（模型另外一件）
-  const tp = G.node(group(S, TPX, .078, TPZ, -.9 + Math.PI), 'tapir');   // 12-09 晚 使用者：「跟畸形怪物一樣」→ 這裡不准再縮放（之前 1.72／1.72／1.95 非等比，臉壓扁、頭腳陷進窩邊）；大小、胖瘦一律在模型裡定（koros-3d/blender/assets/tapir.py 的 LEN），窩是配牠身長的橢圓（petbed.py） // 書桌左邊的角落（原本在書架前會擋路）
+  // 12-11 v3 repo嗎轉使用者：「貘窩擋在爐口正前面」、人走不到壁爐前 → 書桌椅（x ±.25、z 到 -.55）和扶手椅（x 到 -.93、z 從 .08）之間只留約 .68×.63 的入口，
+  // 窩（.87×.93）放在這一塊怎麼擺都會把爐口前圍成死角 → 整個搬到扶手椅右手邊（閱讀角那側）；窩的橢圓原本斜 45°，轉 -45° 讓長邊順著前後（佔 .76×1.02），
+  // 貘在窩裡偏 15° 朝向爐火。爐口正前方 x -1.44～-.82、z -1.45～-.85 整片空出來；扶手椅起身點改到扶手椅和爐床之間（game.js SEATS）
+  // 12-11 v4 使用者：「不要擋手擋腳…包括馬來貘位置」→ 壁爐搬到左牆中段，窩放進胸牆靠門那側的壁龕（貼左牆、緊鄰爐床、在扶手椅左手邊），不在任何走道上；
+  // 窩外緣 x -2.88～-2.10、z .80～1.84；貘頭朝爐火（往 -z、稍微偏向房間）
+  const TPX = -2.49, TPZ = 1.32;
+  const bed = G.node(group(S, TPX, 0, TPZ, -Math.PI / 4), 'petbed');   // 貘的窩（模型另外一件）
+  const tp = G.node(group(S, TPX, .078, TPZ, 1.72), 'tapir');   // 12-09 晚 使用者：「跟畸形怪物一樣」→ 這裡不准再縮放（之前 1.72／1.72／1.95 非等比，臉壓扁、頭腳陷進窩邊）；大小、胖瘦一律在模型裡定（koros-3d/blender/assets/tapir.py 的 LEN），窩是配牠身長的橢圓（petbed.py） // 書桌左邊的角落（原本在書架前會擋路）
   const cushM = M(0xc96f52, { roughness: 1 });
-  G.col(TPX - .43, TPZ - .46, TPX + .43, TPZ + .46);   // 窩外緣（窩 1.02×.76 橢圓，外框 .86×.92）
+  G.col(TPX - .39, TPZ - .52, TPX + .39, TPZ + .52);   // 窩外緣（窩 1.02×.76 橢圓轉正後外框 .76×1.02；右緣 -.93 剛好貼著扶手椅的框）
   // 12-10 使用者：「坐墊可能需要補個名牌」→ 窩邊朝房間那面縫一塊小布標，繡貘的名字（CONTENT.tapirName；沒填就是一塊空白布標）。
   // 位置是射線量到的窩外壁：離地 10.5 公分那圈在 (-1.093, -1.101)，法線約 (.77, 0, .63)；布標跟著外壁彎一點
   {
@@ -872,7 +883,8 @@ G.buildWorld = () => {
     const tg = new T.PlaneGeometry(.11, .044, 8, 1), tpos = tg.attributes.position;
     for (let i = 0; i < tpos.count; i++) { const x = tpos.getX(i); tpos.setZ(i, -x * x / (2 * .42)); }   // 外壁曲率半徑約 42 公分
     tg.computeVertexNormals();
-    const tag = new T.Mesh(tg, M(0xffffff, { map: G.texFrom(tagC), roughness: 1 })); tag.position.set(TPX + .357 + .77 * .003, .105, TPZ + .359 + .63 * .003); tag.rotation.y = Math.atan2(.77, .63); tag.receiveShadow = true; S.add(tag);
+    const tag = new T.Mesh(tg, M(0xffffff, { map: G.texFrom(tagC), roughness: 1 })); tag.position.set(.357 + .77 * .003, .105, -(.359 + .63 * .003)); tag.rotation.y = Math.atan2(.77, -.63);   // 12-11 v4：窩靠牆 → 布標換到窩的另一側，轉完朝房間（+x）
+     tag.receiveShadow = true; tag.userData.keep = true; bed.add(tag);   // 12-11 v3：掛在窩底下跟著窩轉（轉 -45° 後朝門那面）；keep：換成模型時不被藏起來
   }
   const tBlack = M(0x29282a, { roughness: .9 }), tWhite = M(0xf1ede4, { roughness: .9 });
   const body = group(tp, 0, .03, 0);
@@ -905,7 +917,9 @@ G.buildWorld = () => {
 
   /* ================= 軟木板（經歷，左牆） ================= */
   // 12-10 深夜 配置 v2：原本那段左牆變成煙囪胸牆 → 移到閱讀區上方（扶手椅 z .50、小圓桌 z 1.22 的中線），坐在扶手椅回頭就看得到
-  const cb = G.node(group(S, -RX + .02, 1.62, .86, Math.PI / 2), 'corkboard'); W.cork = cb;
+  // 12-11 v4：壁龕只有 125 公分寬，板子含框 122 公分塞不下 → 掛到前牆、扶手椅正後上方（中心 x -1.55；坐在扶手椅回頭就看得到，從房間中央正面看得到）
+  // 12-11 v4 協調轉：扶手椅、貘窩上方的人搆不到便條 → 跟《憂鬱 I》對調：板子掛到前牆小圓桌右上方、信插左邊（人站在桌子右邊就伸手拿得到），版畫掛扶手椅正上方；落地燈搬到扶手椅左後角
+  const cb = G.node(group(S, -.38, 1.62, RZ - .02, Math.PI), 'corkboard'); W.cork = cb;   // 中心 x -.38：含框 -.99～+.23，右邊離信插（.30）7 公分
   // 12-10 使用者：「工作版與上面的紙也請優化」→ 原本 130×50 的扁長條、四張一樣的卡通便條排一列，像佔位。改成 115×72 的真軟木板，紙張分四種真的紙（索引卡、方格紙、黃色橫線便箋、厚卡紙），
   // 紙有下緣微翹、陰影，圖釘做成真的推釘；下排補兩張沒有字的工作草圖（系統架構塗鴉、時程條）跟幾顆備用圖釘，板子看起來是天天在用的
   const cbW = 1.15, cbH = .72;
@@ -1037,7 +1051,8 @@ G.buildWorld = () => {
   // 書架本體只能檢視；先登記，書和擺飾之後各自登記會蓋過去（層板也順便擋住射線）
   reg(sh, { id: 'bookshelf', zone: 'shelf', name: '書架', verb: '檢視', kind: 'view' });
   W.skillBooks = [];
-  const STAND = new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(-1, 0, 0), new T.Vector3(0, 1, 0));
+  // 12-11：立著的書原本是頭朝下放（書背的圖反著畫來補償），在架上看不出來，拿到手上封面是正的、書背的字卻上下顛倒 → 改成書頭朝上、封面在右手邊（真的書就是這樣），書背的圖跟著轉回來（book.js drawSpine）
+  const STAND = new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0));
   const FLAT = new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(0, 1, 0), new T.Vector3(1, 0, 0));   // 橫放：封面朝上、書背朝外、書長沿 x
   const ZAX = new T.Vector3(0, 0, 1), YAX = new T.Vector3(0, 1, 0);
   // 12-09：每層放什麼（由下往上）：.45 常讀的書 6 本＋地球儀＋郵票冊／.81 常讀的書 11 本＋魔術方塊／1.16 常讀的書 11 本＋小畫框／1.50 工作筆記 6 本＋多肉
@@ -1045,7 +1060,7 @@ G.buildWorld = () => {
   // 書的樣子（裝訂、顏色、高矮厚薄）用格位當種子，不跟書名走：業主改書名時書架不會整個變樣
   const SB = (C.shelfBooks || []).map(b => typeof b === 'string' ? { t: b } : Object.assign({ t: '' }, b));
   // 12-10 使用者：工作筆記「超醜超粗糙…做不好就用一般書籍」→ 改成跟其他書同一套畫法的布面精裝書；布色＝對應便條圖釘的紅藍綠黃（壓暗成書布的顏色）
-  const CASE_CLOTH = { red: '#7a2a24', blue: '#263c5e', green: '#2f5238', yellow: '#8f6a22' };
+  const CASE_CLOTH = { red: '#5e2320', blue: '#243754', green: '#2c4a35', yellow: '#775a22' };   // 12-11：紅、黃太鮮豔，壓成酒紅與赭色（書房要穩重）
   const clothOf = cbk => { const cd = (C.corkCards || []).find(c => c.id === cbk.pin); return (cd && CASE_CLOTH[cd.pin]) || '#4a3526'; };
   let bookNo = 0;
   // 12-10 使用者：「書架上的書滿一點 可以塞一些經典書籍」→ 不再固定 28 格：照書的實際厚度一層一層排滿（留擺飾的位置），排不下的放最下層紙箱右邊
@@ -1090,7 +1105,7 @@ G.buildWorld = () => {
     const items = list.map((sk, k) => {
       const st = styleOf(sk), flat = k >= list.length - nFlat;
       const look = G.bookLook({ kind: st.kind, color: st.color, accent: st.accent, label: st.label, title: sk.n, author: (sk.b && sk.b.a) || '', sub: '', w: st.w, h: st.h, th: st.th, spine: flat ? 'flat' : 'stand', ao: !flat, coverTitle: !!sk.cbk });
-      const bk = G.makeBook({ w: st.w, h: st.h, th: st.th, look, pages: sk.cbk ? casePages(sk.cbk) : shelfPages(sk.b) });
+      const bk = G.makeBook({ w: st.w, h: st.h, th: st.th, look, pages: sk.cbk ? casePages(sk.cbk) : shelfPages(sk.b, st.kind) });
       return { sk, k, flat, bk, d: { w: st.w, h: st.h, th: st.th, bulge: look.bulge || 0, kind: st.kind } };
     });
     const crn = it => { const o = []; for (const x of [-it.d.bulge, it.d.w]) for (const y of [0, it.d.th]) for (const z of [-it.d.h / 2, it.d.h / 2]) o.push(new T.Vector3(x, y, z).applyQuaternion(it.bk.quaternion).add(it.bk.position)); return o; };
@@ -1165,7 +1180,9 @@ G.buildWorld = () => {
   // 第三次轉停下時報一個地名（＝郵票冊空格旁鉛筆寫的那個，想去還沒去）
   { let n = 0; reg(globe, { id: 'globe', zone: 'shelf', name: '地球儀', verb: '轉一下', kind: 'use', use() { W.globe.v = 9; AU.play('zip', G.wp(globe)); if (++n === 3 && C.globeStop) setTimeout(() => G.toast(`停在${C.globeStop}附近。`), 2200); } }); }
   // ---- 郵票冊：12-09 從書桌移到這裡、地球儀旁邊，橫放。每格一張空白郵票框寫地名，有一格空著、旁邊鉛筆寫著地球儀停下的那個地名 ----
-  const saCover = canvas(320, 500, g => { g.fillStyle = '#6b4a33'; g.fillRect(0, 0, 320, 500); g.strokeStyle = '#c29a55'; g.lineWidth = 6; g.strokeRect(20, 20, 280, 460); g.fillStyle = '#e9d3a3'; g.font = `900 46px ${FONT.serif}`; g.textAlign = 'center'; g.fillText('郵票冊', 160, 230); g.font = `22px ${FONT.serif}`; g.fillText('STAMPS', 160, 270); });
+  const saCover = canvas(320, 500, g => { g.fillStyle = '#6b4a33'; g.fillRect(0, 0, 320, 500); g.strokeStyle = '#c29a55'; g.lineWidth = 6; g.strokeRect(20, 20, 280, 460); g.lineWidth = 1.5; g.strokeRect(29, 29, 262, 442); g.fillStyle = '#e9d3a3'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    const BT = G.bookText, f = BT.tf('郵票冊', 600, .34); BT.hText(g, '郵票冊', 160, 214, 30, f);   // 12-11：原本 46 像素最粗的字，太大太黑 → 明體、小字、字距拉開（跟書名同一套）
+    g.fillRect(138, 236, 44, 1.2); g.font = `400 15px ${FONT.serif}`; g.fillText('S T A M P S', 160, 262); });
   const sa = G.makeBook({ w: .11, h: .17, th: .014, ct: .003, color: '#6b4a33', coverCanvas: saCover, pages: stampPages() });
   sa.quaternion.setFromRotationMatrix(FLAT); sa.position.set(decoX - .135, levels[1] + .0125, shD / 2 - .015); sh.add(sa);
   reg(sa, bookDef(sa, 'stampbook', '郵票冊', '拿下來', '郵票冊', '', 'shelf'));
@@ -1189,13 +1206,16 @@ G.buildWorld = () => {
   reg(cac, { id: 'cactus', zone: 'shelf', name: '十二卷', verb: '摸一下', kind: 'use', use() { AU.play('rustle', G.wp(cac)); G.sayText('葉子硬硬的，一道一道白色橫紋。'); } });
   /* 12-10 使用者：「電話桌可以放點東西 抽屜也是」→ 電話旁邊放講電話會用到的：一本電話留言便條（印好的空白表格，沒寫字）＋一枝鉛筆、一本皮面通訊錄；
      下層放兩本舊雜誌。抽屜（書桌那段）補一束用麻繩綁著的信、黃銅小鐵盒、兩枝鉛筆和一塊橡皮擦 */
-  const RDX = -.02, RDZ = 1.64;   // 12-10 深夜 配置 v2：小圓桌從 (-1.78,-.42) 搬到扶手椅右手邊 (-1.80,1.22)，桌上桌下的東西一起平移
+  // 12-11 v4：小圓桌搬到扶手椅右手前方 (-.75, 1.30)；桌上桌下的東西照原本 (-1.78,-.42) 那套擺法整組轉 RDA，讓電話、電話簿書口還是朝扶手椅
+  const RT0 = [-1.78, -.42], RT1 = [-.75, 1.30], RDA = 2.34, rdP = (x, z) => { const dx = x - RT0[0], dz = z - RT0[1], c = Math.cos(RDA), sn = Math.sin(RDA); return [RT1[0] + dx * c + dz * sn, RT1[1] - dx * sn + dz * c]; };
+  const rdg = (x, y, z, ry) => { const [a, b] = rdP(x, z); return group(S, a, y, b, ry + RDA); };
+  const RDX = 0, RDZ = 0;   // 12-10 深夜 配置 v2：小圓桌從 (-1.78,-.42) 搬到扶手椅右手邊 (-1.80,1.22)，桌上桌下的東西一起平移
   {
     const TT = .552, LOW = .104;   // 小圓桌桌面、下層板（射線量到的）
     const padC = canvas(256, 340, (g, w, h) => { G.paperFill(g, w, h, '#fbf6e6'); g.fillStyle = '#9a3b2c'; g.fillRect(0, 0, w, 46); g.fillStyle = '#fbf3e0'; g.font = `700 26px ${FONT.serif}`; g.textAlign = 'center'; g.fillText('電話留言', w / 2, 32); g.textAlign = 'left';
       g.fillStyle = '#7a5040'; g.font = `18px ${FONT.serif}`; ['致', '來電', '時間', '電話'].forEach((t, i) => { const y = 92 + i * 40; g.fillText(t, 18, y); g.strokeStyle = 'rgba(122,80,64,.5)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(66, y + 4); g.lineTo(w - 16, y + 4); g.stroke(); });
       g.strokeStyle = 'rgba(122,80,64,.35)'; for (let y = 268; y < h - 10; y += 22) { g.beginPath(); g.moveTo(16, y); g.lineTo(w - 16, y); g.stroke(); } });
-    const pad = group(S, -1.60 + RDX, TT, -.47 + RDZ, .35);   // 12-10 電話簿放大後，便條挪到電話右前方
+    const pad = rdg(-1.60, TT, -.47, .35);   // 12-10 電話簿放大後，便條挪到電話右前方
     box(.078, .012, .104, M(0x6b4a33, { roughness: .8 }), pad, 0, .006, 0);   // 硬紙板底
     const pt = plane(.074, .1, M(0xffffff, { map: G.texFrom(padC), roughness: .92 }), pad, 0, .0122, .001); pt.rotation.x = -Math.PI / 2;
     const pen = group(pad, .052, .004, .005, .12); const penW = M(0xd9a43a, { roughness: .6 });
@@ -1205,7 +1225,7 @@ G.buildWorld = () => {
     reg(pad, { id: 'phonepad', zone: 'reading', name: '電話留言便條', verb: '檢視', kind: 'view' });
     // 12-10 使用者：「電話旁可以放個電話本之類的」（原本那本皮面通訊錄 9×13 公分，從房間中央看不出來）→ 放大成真的電話簿：14×20 公分、3.4 公分厚，
     // 平放在電話前面、書名朝房間中央；封面燙金大字「電話簿」＋話筒圖樣，書口一排注音索引耳朵，看得到一頁一頁的紙層
-    const ab = group(S, -1.70 + RDX, TT, -.31 + RDZ, Math.PI / 2 + .12);   // 本地 -z（封面字的上方）朝牆、書口（本地 -x）朝扶手椅
+    const ab = rdg(-1.70, TT, -.31, Math.PI / 2 + .12);   // 本地 -z（封面字的上方）朝牆、書口（本地 -x）朝扶手椅
     { const leaM = M(0x5a1f19, { map: G.tex('book-leather.webp'), roughness: .5 }), ABW = .14, ABL = .2, ABT = .034;
       box(ABW, .004, ABL, leaM, ab, 0, .002, 0); box(ABW, .004, ABL, leaM, ab, 0, ABT - .002, 0);   // 封底、封面硬板
       box(.007, ABT, ABL, leaM, ab, ABW / 2 - .0035, ABT / 2, 0);   // 書背（朝電話那側）
@@ -1229,7 +1249,7 @@ G.buildWorld = () => {
       const abt = plane(ABW - .002, ABL - .002, M(0xffffff, { map: G.texFrom(abC), roughness: .45, metalness: .05 }), ab, 0, ABT + .0002, 0); abt.rotation.x = -Math.PI / 2; abt.receiveShadow = true; }
     reg(ab, { id: 'addrbook', zone: 'reading', name: '電話簿', verb: '檢視', kind: 'view' });
     // 下層：兩本舊雜誌，沒對齊
-    const mag = group(S, -1.79 + RDX, LOW, -.43 + RDZ, .5);
+    const mag = rdg(-1.79, LOW, -.43, .5);
     [[0x2f4a5c, 0, 0], [0xb8923e, .012, .1]].forEach(([c, dx, ry], k) => {
       const mc = canvas(220, 290, (g, w, h) => { g.fillStyle = '#' + c.toString(16).padStart(6, '0'); g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(245,236,214,.9)'; g.fillRect(16, 18, w - 32, 34); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(16, 70, w - 32, 150); g.fillStyle = 'rgba(245,236,214,.7)'; g.fillRect(16, 236, 90, 8); g.fillRect(16, 252, 130, 8); });
       const mg = group(mag, dx, k * .005, dx * 2, ry); box(.2, .004, .27, M(0xeee6d4, { roughness: .9 }), mg, 0, .002, 0);
@@ -1255,11 +1275,11 @@ G.buildWorld = () => {
       const set = v => { on = !!v; L.intensity = on ? 1.1 : 0; if (G.R) G.R.shadowMap.needsUpdate = true; };
       W.floorLamp = { set, get on() { return on; } }; if (W.nightLights) set(true);   // 模型比 env 晚載入時，補上目前該有的狀態
       return { id: 'floorlamp', zone: 'reading', name: '落地燈', verb: () => on ? '關燈' : '開燈', kind: 'use', use() { set(!on); AU.play('click', G.wp(g)); } }; },
-    credenza: () => ({ id: 'credenza', zone: 'credenza', name: '矮櫃', verb: '拉開看看', kind: 'use', use() { AU.play('slide', [-.9, .4, 1.7], 1); G.sayText('裡面是一疊舊雜誌和幾捲沒用完的膠帶。'); } }),
+    credenza: () => ({ id: 'credenza', zone: 'credenza', name: '矮櫃', verb: '拉開看看', kind: 'use', use() { AU.play('slide', [XL + .3, .4, -1.375], 1); G.sayText('裡面是一疊舊雜誌和幾捲沒用完的膠帶。'); } }),
     koros_statue: () => ({ id: 'koros', zone: 'credenza', name: 'Koros 像', verb: '檢視', kind: 'view' }),   // 12-09 晚：飽足之神 Koros，半躺舉杯（矮櫃上原本收音機的位置）
     vase: () => ({ id: 'vase', zone: 'credenza', name: '白水仙', verb: '拿起', kind: 'inspect', inspect: { d: .6, s: 1 } }),
     coat_rack: () => ({ id: 'coatrack', zone: 'door', name: '衣帽架', verb: '檢視', kind: 'view' }),
-    floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '馬拉巴栗', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.72, 1, 1.6]); G.sayText('葉子比手掌還大，摸起來有點涼。'); } }),
+    floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '馬拉巴栗', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.45, 1, -1.70]); G.sayText('葉子比手掌還大，摸起來有點涼。'); } }),
     reading_table: () => ({ id: 'readingtable', zone: 'reading', name: '小圓桌', verb: '檢視', kind: 'view' }),
     phone: g => ({ id: 'phone', zone: 'reading', name: '轉盤電話', verb: '拿起話筒', kind: 'card',
       card: () => ({ t: '撥號盤中間的小卡', sub: '', body: `<p>${esc(OWNER.name)}　${esc(OWNER.nick)}</p>` + G.phoneHtml() }),
@@ -1270,9 +1290,13 @@ G.buildWorld = () => {
   // 12-10 深夜 配置 v2（使用者：「家具擺放要重新設計調整，不然超怪」；壁爐搬到左牆靠窗、扶手椅維持原本朝向）：配置圖 koros-3d/renders/layout_v2/
   // 閱讀區沿左牆：落地燈塞在胸牆和牆的轉角（扶手椅左後方，燈罩轉向椅子、照在椅子上方）→ 扶手椅（原本朝向：坐下看向窗和書桌，壁爐在左前方）
   // → 小圓桌在右手邊、電話在上面 → 馬拉巴栗在前牆角；扶手椅坐下的位置、視線在 game.js SEATS.armchair
-  [['armchair', -1.35, 0, .50, 1.82, [-1.77, .08, -.93, .92]], ['floor_lamp', -1.93, 0, -.12, Math.PI, [-2.10, -.29, -1.76, .05]],
-   ['credenza', -.90, 0, 1.76, Math.PI, [-1.40, 1.50, -.40, 2.0]], ['reading_table', -1.78 + RDX, 0, -.42 + RDZ, 0, [-2.08, .94, -1.52, 1.50]], ['phone', -1.85 + RDX, .55, -.5 + RDZ, 1.57], ['vase', -.62, CRED_TOP, 1.82, Math.PI], ['koros_statue', -1.16, CRED_TOP, 1.78, Math.PI],
-   ['coat_rack', 1.78, 0, .62, 2.94, [1.54, .29, 2.08, .95]], ['floor_plant', -1.83, 0, 1.76, .6, [-2.08, 1.51, -1.58, 2.0]]].forEach(([id, x, y, z, ry, c]) => {
+  // 12-11 配置 v4（使用者：壁爐深色、搬到左牆中段；空間要像真人住、不擋手擋腳）：俯視圖與走道檢查 koros-3d/renders/layout_v4/（tools/layout_v4_plan.py）
+  // 扶手椅：坐下朝窗和書桌、壁爐在左前方約 40°（原本朝向的意思）→ 放在胸牆靠門那側、背靠前牆；左手邊是貘窩（壁龕裡），右手前方小圓桌放電話、左後角落地燈（燈罩從左肩上方照過來，坐著伸手拿得到）
+  // 矮櫃：嵌進胸牆靠窗那個壁龕（正面朝房內，門打開的範圍空著），上面 Koros 像、水仙，牆上巴別塔；馬拉巴栗在窗牆左段，跟窗右邊的邊桌盆栽對稱
+  const RPH = rdP(-1.85, -.5);
+  [['armchair', -1.45, 0, 1.45, Math.PI, [-1.87, 1.09, -1.03, 1.81]], ['floor_lamp', -2.04, 0, 1.80, -.98, [-2.21, 1.63, -1.87, 1.97]],
+   ['credenza', XL + .198, 0, -1.375, Math.PI / 2, [XL, -1.85, XL + .39, -.90]], ['reading_table', RT1[0], 0, RT1[1], RDA, [-1.03, 1.02, -.47, 1.58]], ['phone', RPH[0], .55, RPH[1], 1.57 + RDA], ['vase', XL + .138, CRED_TOP, -1.095, Math.PI / 2], ['koros_statue', XL + .178, CRED_TOP, -1.635, Math.PI / 2],
+   ['coat_rack', 1.78, 0, .62, 2.94, [1.54, .29, 2.08, .95]], ['floor_plant', -1.45, 0, -1.70, Math.PI, [-1.72, -1.98, -1.18, -1.48]]].forEach(([id, x, y, z, ry, c]) => {
     const g = G.node(group(S, x, y, z, ry), id); if (c) { G.col(c[0], c[1], c[2], c[3]); if (id === 'armchair') W.armCol = G.cols[G.cols.length - 1]; }
     if (id === 'armchair') W.armG = g;
     const D = DECOR[id]; if (D) reg(g, D(g));
@@ -1283,9 +1307,10 @@ G.buildWorld = () => {
   // 大理石壁爐檯鑲在胸牆正面（深度縮成 24 公分）；爐膛往胸牆裡挖 38 公分：燻黑耐火磚、兩側往內收、後壁上半往前傾、上方煙架往後斜到一條喉口；
   // 鑄鐵爐柵（Sketchfab sealandco，CC BY）上架四根劈柴（Sketchfab DigitalSouls，CC BY），底下一層炭、地上有灰；爐床石板跟地板齊平、往房內伸 45 公分
   // 模型 models/fireplace.glb（koros-3d/tools/fireplace_build.py）：原點＝胸牆正面、地板、爐口中心；FireAnchor＝柴堆中間；Embers＝炭床
-  { const CB_X = -1.68, FP_Z = -1.15, fpG = G.node(group(S, CB_X, 0, FP_Z, Math.PI / 2), 'fireplace');
-    G.col(-RX, -RZ, CB_X, -.30);                           // 胸牆
-    G.col(CB_X, FP_Z - .68, CB_X + .24, FP_Z + .68);        // 壁爐檯（爐床只高 4 公釐，可以踩）
+  // 12-11 配置 v4：胸牆移到左牆正中（x XL～XL+.42、z -.75～.75），離窗牆 1.25、離書桌左端 1.67；壁爐檯換成自己建模的古典深色大理石（fireplace_build.py CLASSIC：壁柱、楣、簷口，寬 1.43、檯面高 1.02）
+  { const CB_X = XL + .42, FP_Z = 0, fpG = G.node(group(S, CB_X, 0, FP_Z, Math.PI / 2), 'fireplace');
+    G.col(XL, -.75, CB_X, .75);                            // 胸牆
+    G.col(CB_X, FP_Z - .72, CB_X + .225, FP_Z + .72);       // 壁爐檯（爐床只高 4 公釐，可以踩）
     const fire = W.fire = { on: false, k: 0 };
     const fr = group(fpG, 0, .241, -.182); fr.userData.keep = true;   // 火的根：模型載入後掛到 FireAnchor 上（keep：swapModel 換模型時會把根底下其他東西藏起來）
     // 火焰：前後兩排會轉向鏡頭的小平面，著色器做往上竄的噪聲（加法混合、不寫深度、不投影）。柴火：比較高、會竄動、根部暗紅→橘→芯黃白→尖端紅，沒有藍色
@@ -1302,28 +1327,31 @@ G.buildWorld = () => {
         float sway = (fbm(vec2(uS * 3.0, uT * 1.1)) - .5) * .5 * y;
         float w = .40 * pow(max(1.0 - y, 0.0), .7) * (.7 + .6 * n);
         float d = abs(x - sway) / max(w, .001);
-        float top = 1.0 - smoothstep(.35, 1.0, y + (n - .5) * .6 + (n2 - .5) * .3);
+        float top = 1.0 - smoothstep(.5, 1.0, y + (n - .5) * .5 + (n2 - .5) * .3);   // 12-11 v3：火太弱 → 淡出從一半高度才開始，火舌留得比較長
         float a = (1.0 - smoothstep(.4, 1.0, d)) * top * smoothstep(0.0, .06, y0) * (.55 + .6 * n2);
         vec3 c = mix(vec3(.85, .22, .04), vec3(1.0, .52, .12), smoothstep(.0, .3, y));
         c = mix(c, vec3(1.0, .82, .4), clamp((1.0 - d) * (1.0 - y * 1.1) * (.4 + n2), 0.0, 1.0) * .8);
         c = mix(c, vec3(.9, .28, .05), smoothstep(.55, .95, y));
         float br = .75 + .45 * vn(vec2(uS * 4.3 + 2.0, uT * 3.0));
-        gl_FragColor = vec4(c * 1.2 * br, a * uK * uA);
+        gl_FragColor = vec4(c * 1.65 * br, a * uK * uA);
       }`;
-    const flames = [], fGeo = new T.PlaneGeometry(.1, .16); fGeo.translate(0, .08, 0);
+    // 12-11 v3 repo嗎轉使用者：「點火後幾乎看不到火」→ 火焰片從 16 加高到 24 公分、亮度和不透明度提高：火舌從柴縫竄到爐口一半高；爐膛裡另加一盞短距離的光照內壁和爐床
+    const flames = [], fGeo = new T.PlaneGeometry(.11, .24); fGeo.translate(0, .12, 0);
     // 前排 7 片（沿柴堆、片寬 1.5 倍互相疊）＋後排 5 片（電腦版才有：偏高偏暗，移動時前後錯開＝有厚度）
-    const FL = [...[1.6, 2.1, 1.75, 2.3, 1.85, 2.05, 1.55].map((h, i) => [-.15 + i * .05, .05 + (i % 2) * .012, 1.5, h, .6, 0]),
-                ...[2.2, 2.6, 2.4, 2.7, 2.15].map((h, i) => [-.13 + i * .065, -.035, 1.7, h, .38, 1])];
+    const FL = [...[1.3, 1.65, 1.4, 1.8, 1.5, 1.6, 1.25].map((h, i) => [-.15 + i * .05, .05 + (i % 2) * .012, 1.45, h, .95, 0]),
+                ...[1.7, 2.0, 1.85, 2.1, 1.65].map((h, i) => [-.13 + i * .065, -.035, 1.6, h, .62, 1])];
     FL.forEach(([x, z, sw, sh, al, back], i) => {
       const m = new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uK: { value: 0 }, uS: { value: i * .137 + .05 }, uA: { value: al } }, vertexShader: FV, fragmentShader: FF,
         transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
       const q = new T.Mesh(fGeo, m); q.position.set(x, 0, z); q.scale.set(sw, sh, 1); q.renderOrder = back ? 4 : 5; q.userData.back = back; q.visible = false; fr.add(q); flames.push(q);
     });
     // 火光：偏紅橘、閃得明顯；放在爐口前 12 公分（光源在胸牆裡面的話，胸牆正面和壁爐檯會照不到）；不投影（點光源投影要多算 6 張陰影圖）
-    const fL = new T.PointLight(0xff7a30, 0, 3.6, 2); fL.position.set(0, .14, .30); fr.add(fL);
+    const fL = new T.PointLight(0xff7a30, 0, 4.6, 2); fL.position.set(0, .14, .30); fr.add(fL);
+    // 爐膛裡的光：照燻黑的內壁、爐床、柴堆後面（距離只到 0.9 公尺、衰減快：不投影，牆後面不會被照到太多）
+    const fIn = new T.PointLight(0xff6a24, 0, .9, 2); fIn.position.set(0, .12, .04); fr.add(fIn);
     // 地上的光暈：爐床一片、爐床前地板一片（加法混合的放射漸層）
     const gTex = G.texFrom(canvas(256, 256, (g, w, h) => { const r = g.createRadialGradient(w / 2, h * .1, 0, w / 2, h * .1, w * .7); r.addColorStop(0, 'rgba(255,150,70,1)'); r.addColorStop(.45, 'rgba(255,100,40,.35)'); r.addColorStop(1, 'rgba(255,80,30,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }));
-    const glow = [[1.0, .45, .0058, .22, .75], [1.5, .7, .003, .78, .4]].map(([w, d, y, z, k]) => {
+    const glow = [[1.0, .45, .0058, .22, 1.0], [1.6, .8, .003, .8, .55]].map(([w, d, y, z, k]) => {
       const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshBasicMaterial({ map: gTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, color: 0xff8a40 }));
       m.rotation.x = -Math.PI / 2; m.position.set(0, y, z); m.userData.k = k; m.userData.keep = true; m.visible = false; fpG.add(m); return m; });
     // 火星：偶爾從柴堆往上飄一顆（只有電腦版；低效模式不做粒子）
@@ -1348,12 +1376,12 @@ G.buildWorld = () => {
       flames.forEach(q => q.visible = vis && !(G.LOW && q.userData.back)); glow.forEach(m => m.visible = vis); sparks.visible = vis && !G.LOW;
       // 炭：熄火後還紅一下才暗（k 往下掉比較慢的那段）
       const ek = Math.max(0, fire.k * 1.15 - .1);
-      if (!vis) { fL.intensity = 0; emM.forEach(m => m.emissiveIntensity = 0); return; }
+      if (!vis) { fL.intensity = fIn.intensity = 0; emM.forEach(m => m.emissiveIntensity = 0); return; }
       // 手機低效模式：火焰畫面、炭光、光暈都靜止，光不閃、沒有火星
       const f = G.LOW ? 1 : .74 + .1 * Math.sin(t * 5.3) + .08 * Math.sin(t * 11.1 + .8) + .05 * Math.sin(t * 17.7 + 2.1) + .05 * Math.sin(t * 2.3 + Math.sin(t * .7) * 3);
-      fL.intensity = fire.k * 1.35 * f;
+      fL.intensity = fire.k * 2.6 * f; fIn.intensity = fire.k * 3.2 * f;
       glow.forEach(m => m.material.opacity = fire.k * m.userData.k * f);
-      emM.forEach(m => m.emissiveIntensity = ek * (G.LOW ? 1.6 : 1.35 + .45 * Math.sin(t * 1.7) * Math.sin(t * .63 + 1)));
+      emM.forEach(m => m.emissiveIntensity = ek * (G.LOW ? 2.3 : 2.0 + .6 * Math.sin(t * 1.7) * Math.sin(t * .63 + 1)));
       if (!G.LOW) emTex.offset.set(t * .011, t * .007);
       fr.worldToLocal(camL.copy(G.cam.position));   // 火焰片轉向鏡頭（低效模式也轉：不然側面看是一條線）
       flames.forEach(q => { q.rotation.y = Math.atan2(camL.x - q.position.x, camL.z - q.position.z); q.material.uniforms.uK.value = fire.k; q.material.uniforms.uT.value = G.LOW ? 3.7 : t; });
@@ -1370,7 +1398,7 @@ G.buildWorld = () => {
       use() { fire.on = !fire.on; AU.play(fire.on ? 'match' : 'click', fpPos()); AU.fire(fpPos(), fire.on); G.say(fire.on ? 'fireOn' : 'fireOff'); } });
     // 檯面擺設（檯面高 1.015、深 19 公分 → 擺在離胸牆 10 公分那條線上）：黑繪雙耳陶瓶（Cleveland Museum of Art 1923.645 掃描，CC0）的博物館複製品、
     // 愛奧尼柱頭殘塊（Global Digital Heritage 掃描，CC BY；拿掉了黑色展示座）、一對沒點的黃銅燭台（Poly Haven brass_candleholders，CC0）
-    const MT = 1.015, MX = CB_X + .10;
+    const MT = 1.02, MX = CB_X + .10;
     reg(G.node(group(S, MX, MT, FP_Z + .30, Math.PI / 2), 'amphora'), { id: 'mantel.amphora', zone: 'reading', name: '黑繪陶瓶', verb: '檢視', kind: 'view' });
     reg(G.node(group(S, MX, MT, FP_Z - .30, Math.PI / 2), 'ionic_capital'), { id: 'mantel.capital', zone: 'reading', name: '愛奧尼柱頭殘塊', verb: '檢視', kind: 'view' });
     reg(G.node(group(S, MX, MT, FP_Z, Math.PI / 2), 'candlesticks'), { id: 'mantel.candles', zone: 'reading', name: '黃銅燭台', verb: '檢視', kind: 'view' });
@@ -1430,7 +1458,7 @@ G.buildWorld = () => {
   // 12-10 使用者：「星夜與房間風格似乎不符合」→ 梵谷的飽和藍跟深綠牆、胡桃木、黃銅不搭；換林布蘭《亞里斯多德與荷馬胸像》（1653，大都會博物館，公有領域）：
   // 暖褐與金、希臘題材，跟書架頂的大理石胸像、矮櫃上的雕像同一條線。畫是近正方形（143.5×136.5 cm），金色畫框
   // 12-10 使用者：「換阿」→ 換老彼得·布勒哲爾《巴別塔》（1563，維也納藝術史博物館，114×155 cm，橫幅）：一個沒有共同語言就蓋不完的大工程，跟想做系統架構／專案管理的人有關
-  if (G.hasImg('art-babel.webp')) regArt(hangArt(S, -.9, 1.67, RZ - .012, Math.PI, 'art-babel.webp', .96, .96 * 937 / 1280, { fw: .055, fd: .045, frame: 0x5e4219, oil: 1 }), 'art.babel', '布勒哲爾《巴別塔》', 'credenza');
+  if (G.hasImg('art-babel.webp')) regArt(hangArt(S, XL + .012, 1.67, -1.375, Math.PI / 2, 'art-babel.webp', .96, .96 * 937 / 1280, { fw: .055, fd: .045, frame: 0x5e4219, oil: 1 }), 'art.babel', '布勒哲爾《巴別塔》', 'credenza');
   // 12-09 晚 使用者：矮櫃上的甲蟲玻璃罩跟牆上標本盒重複、兩張蕨類壓花也重複 → 玻璃罩拿掉、壓花只留一張置中在扶手椅上方
   // 12-09 使用者：要有昆蟲、植物標本 → 左牆兩張改成真的壓花標本台紙（扶手椅上方），右牆（書架與門之間）掛一盒昆蟲標本（深木盒、有玻璃）
   // 12-09 晚 使用者：留正向（橫放）那張壓花、空著的地方補東西 → 扶手椅上方上下兩幅：上面壓花，下面一張 1640 年代荷蘭人畫的福爾摩沙手繪地圖（Nationaal Archief，公有領域）
@@ -1441,7 +1469,7 @@ G.buildWorld = () => {
   // 畫心高度跟前牆那排一樣 1.67
   // 12-10 深夜 配置 v2：壓花原本想放窗牆胸牆和窗之間，但窗簾拉開會收在那裡整個蓋住 → 改到右牆靠窗那段，以下面的邊桌（盆栽）為中線：植物標本跟盆栽一起、在窗邊有光的角落；那段牆原本空著
   if (G.hasImg('herbarium-3.webp')) regArt(hangArt(S, RX - .012, 1.67, -1.62, -Math.PI / 2, 'herbarium-3.webp', .32, .32 * 1188 / 854, { mat: .03, fw: .025, fd: .025, frame: 0x2b2019 }), 'herbarium', '壓花標本', 'reading');
-  if (G.hasImg('art-formosa-bellin.webp')) regArt(hangArt(S, -1.68 + .012, 1.67, -1.15, Math.PI / 2, 'art-formosa-bellin.webp', .46, .46 * 955 / 736, { mat: .03, fw: .025, fd: .025, frame: 0x2b2019 }), 'art.formosa', '福爾摩沙古地圖', 'reading');
+  if (G.hasImg('art-formosa-bellin.webp')) regArt(hangArt(S, XL + .42 + .012, 1.67, 0, Math.PI / 2, 'art-formosa-bellin.webp', .46, .46 * 955 / 736, { mat: .03, fw: .025, fd: .025, frame: 0x2b2019 }), 'art.formosa', '福爾摩沙古地圖', 'reading');
   // 12-09 晚 使用者：「轉個角度直接變平面」→ 標本照片拆開（tools/_insect_split.py）：底紙＋標籤留平面，每隻昆蟲各自一片、
   // 用高度圖隆起（甲蟲背殼圓、腳薄、蝴蝶翅膀平），插在針上離底紙 1～2 公分，真的光會在底紙上投影；蜻蜓翅膀半透明
   const SPEC3D = G.hasImg('specimen-board.webp') && G.hasImg('specimen-atlas.webp') && G.hasImg('specimen-height.webp');
@@ -1500,7 +1528,7 @@ G.buildWorld = () => {
   // 前牆：畫框與月曆。12-09 晚 使用者：馬來貘那幅換掉 → 1660 年 Cellarius《和諧大宇宙》的哥白尼星圖（公有領域，手工上色銅版畫）
   // 12-10 使用者：「星圖不要 換別的」→ 杜勒《憂鬱 I》（1514 銅版畫，NGA，CC0）：書房、工具、沙漏、魔方陣，跟這間房的解謎氣氛合
   // 12-10 fc 轉使用者：門這面牆太擠（月曆夾在門框和畫之間、下面又是開關）→ 月曆搬到窗牆時鐘下面；《憂鬱 I》跟《巴別塔》中心線對齊（1.67）、靠過去留 14 公分
-  const art = G.hasImg('art-melencolia.webp') ? hangArt(S, .01, 1.67, RZ - .012, Math.PI, 'art-melencolia.webp', .34, .34 * 1152 / 900, { mat: .035, fw: .03, fd: .028, frame: 0x3d2317 }) : group(S, .01, 1.62, RZ - .01, Math.PI);
+  const art = G.hasImg('art-melencolia.webp') ? hangArt(S, -1.45, 1.67, RZ - .012, Math.PI, 'art-melencolia.webp', .34, .34 * 1152 / 900, { mat: .035, fw: .03, fd: .028, frame: 0x3d2317 }) : group(S, -1.45, 1.62, RZ - .01, Math.PI);
   reg(art, { id: 'art.melencolia', zone: 'tapir', name: '杜勒《憂鬱 I》', verb: '檢視', kind: 'view' });
   // 12-10 fc 轉使用者：門框和《憂鬱 I》之間、開關上方那片綠牆「可以再掛點小東西」→ 三件：
   //   信插、帕德嫩神廟舊明信片（兩件中心都對齊版畫中線 1.67）、門邊鑰匙掛板（明信片正下方、開關上方）
@@ -1795,7 +1823,7 @@ G.buildWorld = () => {
   // 12-09：id 給 viewtext.js／選單用；name＝準心旁顯示的名字；drawn＝字已經畫在書頁上，拿起來不再自動唸
   function bookDef(bk, id, label, verb, title, sub, zone) {
     W.books.push(bk); W.anim.push(dt => bk.userData.update(dt));
-    return { id, zone, name: label, verb, kind: 'inspect', inspect: { d: .5, s: 1, face: 1 }, book: 1, drawn: 1, pages: bk.userData, title,
+    return { id, zone, name: label, verb, kind: 'inspect', inspect: { d: .3, s: 1, face: 1, tilt: .2 }, meterHi: 216, meterSat: 142, book: 1, drawn: 1, pages: bk.userData, title,
       card: () => (RS && /^case\./.test(id) ? RS.noteCard(id) : null) || { t: title || label, sub: sub || '', body: bk.userData.pageHtml() },   // 12-10：工作筆記的閱讀欄是一張知識卡，不跟頁走
       onInspect: () => { bk.userData.open(1); G.say && G.say('book', { once: 1 }); }, onPut: () => bk.userData.open(0) };
   }
@@ -1867,17 +1895,18 @@ G.buildWorld = () => {
   // 頂層工作筆記：每頁一段手寫，第一頁頂上是書背那行
   function casePages(cbk) {
     const src = (RS && RS.noteShort(cbk.id)) || cbk.pages || [];   // 有知識卡：手寫頁是它的短版（一句話一頁、要點各一頁）
-    const pg = (filled(cbk.spine) ? [{ draw: G.pageText([{ gap: 200 }, { t: cbk.spine, size: 40, weight: 900, center: 1 }]), html: '' }, { html: '' }] : [])   // 12-10 改真書：扉頁印書名，內文照書的排法印
+    const pg = (filled(cbk.spine) ? [{ draw: (g, w, h) => G.endpaper(g, w, h, 0, ['#56604f', '#7a6844', '#4c5562', '#6a4a3c'][G.bookHash(cbk.id) % 4]), end: 1, plain: 1, html: '' }, { draw: G.titlePage({ t: cbk.spine }), plain: 1, html: '' }] : [])   // 12-10 改真書：扉頁印書名，內文照書的排法印
       .concat(src.map(t => ({ draw: G.pageText([{ t, size: 28, lh: 1.75 }]), html: ps(t) })));
     if (pg.length % 2) pg.push({ html: '' });
     return pg.length ? pg : [{ html: '' }, { html: '' }];
   }
   // 常讀的書：扉頁（書名磨掉的就空著）；有寫 why／note 的才多一頁
-  function shelfPages(b) {
+  function shelfPages(b, kind) {
     b = b || {}; const t = filled(b.t) ? b.t : '';
-    const pg = [{ draw: t ? G.pageText([{ gap: 200 }, { t, size: 40, weight: 900, center: 1 }]) : null, html: '' }];   // 12-10 晚：扉頁的書名閱讀欄標題已經有，內文不再印一次
-    if (filled(b.why) || filled(b.note)) pg.push({ draw: G.pageText([...(filled(b.why) ? [{ t: b.why, size: 27, lh: 1.7, after: 30 }] : []), ...(filled(b.note) ? [{ t: b.note, size: 24, lh: 1.6, font: FONT.hand, color: PENCIL }] : [])]), html: ps([filled(b.why) ? b.why : '', filled(b.note) ? b.note : '']) });
-    else pg.push({ html: '' });
+    // 12-11：左邊是貼在封面內側的襯頁（精裝大理石紋、平裝素白），右邊扉頁：書名、作者、主人鉛筆寫的一行
+    const note = [b.why, b.note].filter(filled).join(''), seed = G.bookHash(t || 'x');
+    const pg = [kind === 'paper' ? { html: '' } : { draw: (g, w, h) => G.endpaper(g, w, h, seed, (kind === 'cloth' ? ['#56604f', '#7a6844', '#4c5562', '#6a4a3c'] : ['#43352b', '#2f3b31', '#2c3545', '#4b2d28'])[(seed >>> 4) % 4]), end: 1, plain: 1, html: '' },   // 襯頁素色：布面中間調，皮面深色（深褐、墨綠、藏青、酒紅）
+      { draw: t ? G.titlePage({ t, a: b.a, imprint: filled(b.why) ? b.why : '', note: filled(b.note) ? b.note : '' }) : null, plain: 1, html: ps([filled(b.why) ? b.why : '', filled(b.note) ? b.note : '']) }];
     return pg;
   }
   // 郵票冊：每格一張空白郵票框（鋸齒邊）寫地名＋一行。12-10：格數照 CONTENT.stamps；empty 的那一格框裡空著，地名和那一行用鉛筆寫在框旁邊（不再另外補一格寫 globeStop）

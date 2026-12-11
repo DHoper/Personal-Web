@@ -216,6 +216,7 @@ const G = {};
       if (o.isMesh) {
         o.castShadow = o.receiveShadow = true;
         const ms = Array.isArray(o.material) ? o.material : [o.material];
+        if (ms.some(m => m && m.name === 'win_glass')) o.castShadow = false;   // 12-11：窗玻璃不投影。原本連玻璃都投影，太陽的陰影圖把整扇窗當成實心，白天沒有任何日光照進房間
         ms.forEach(m => { if (!m) return; G.thin(m, o); if (m.map) m.map.encoding = THREE.sRGBEncoding; if (m.emissiveMap) m.emissiveMap.encoding = THREE.sRGBEncoding; ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(k => { const t = m[k]; if (t && t.anisotropy !== AN) { t.anisotropy = AN; t.needsUpdate = true; } }); });
         let r = root; while (r && !r.userData.isItem) r = r.parent;
         if (r) { o.userData.root = r; G.hitList.push(o); }

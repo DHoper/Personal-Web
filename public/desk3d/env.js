@@ -312,11 +312,51 @@ float rainL(vec2 p, float t, float sp) {
     const tree = new T.Mesh(new T.PlaneGeometry(TREE_W, TREE_H, 20, 16), treeM);
     tree.position.set(-6.9, -4.4 + TREE_H / 2, -7.6); tree.rotation.y = .2; tree.scale.x = -1; tree.frustumCulled = false; tree.renderOrder = -5; tree.castShadow = tree.receiveShadow = false;
     tree.visible = false; tree.userData.noEdge = 1; S.add(tree);   // 圖載好才出現；不畫進後製的描邊圖（不然整片長方形的邊會被描出來）
+    /* ---------- 樹影落進室內＋窗框泛光（12-11 使用者：「樹影落進室內跟窗框泛光都做」；原型 koros-3d/tools/win_patch2.js） ----------
+       樹影：窗外 1.2 公尺立一片「只投影、看不見」的片子，拿近景樹那張圖的透明度當鏤空，照進窗的日光被葉子切成一塊一塊落在書桌和地板，跟著風晃。
+         不加貼圖、不改任何現有材質，只在太陽的陰影圖裡多畫一片。柔邊：取樣取模糊的那幾層（mip），再用 2×2 交錯門檻決定鏤不鏤空，陰影圖本來的柔化會把它平均成半影。
+         uGS＝取樹圖的哪一塊（樹冠右上的稀疏邊緣：光束左上密、右下留完整的窗格光）；uGT＝鏤空門檻（調高透進來的光變多）
+       泛光：窗框前 1.5 公分一片算出來的光暈（模糊方框，沒有貼圖），光吃進窗框、牆上一圈淡淡的暈。假的泛光，每格只多畫一片，不用整個畫面再畫一遍去模糊。
+         濾色混（亮處少加、暗處多加）；玻璃那一塊只加三成（整片加的話窗外的樹和屋頂像起霧）；片子老實貼在窗框前、被前面的東西正常擋住（試過讓它蓋到檯燈上，燈罩像罩一層霧）。低效模式不畫 */
+    const gbU = { uT: { value: 0 }, uW: { value: 1 }, uGS: { value: new T.Vector4(.51, -.7, .62, 1.195) }, uGB: { value: 3 }, uGT: { value: new T.Vector2(.4, .7) } };
+    const gbD = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide });
+    gbD.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, gbU);
+      sh.fragmentShader = 'uniform float uT, uW, uGB; uniform vec4 uGS; uniform vec2 uGT;\n' + sh.fragmentShader.replace('#include <map_fragment>', [
+        'vec2 gUv = vUv * uGS.xy + uGS.zw;',
+        'gUv += uW * ( .0035 * vec2( sin( uT * .8 + vUv.y * 4. ), .6 * sin( uT * 1.15 + vUv.x * 5. ) ) + .0012 * vec2( sin( uT * 2.6 + vUv.y * 23. + vUv.x * 11. ), sin( uT * 2.1 + vUv.x * 29. ) ) );',   // 整枝慢慢擺＋葉子細碎的抖
+        'float gA = texture2D( map, gUv, uGB ).a;',
+        'vec2 gP = floor( mod( gl_FragCoord.xy, 2. ) ); float gTh = ( 2. * gP.x + 3. * gP.y - 4. * gP.x * gP.y + .5 ) / 4.;',   // 2×2 交錯門檻
+        'if ( smoothstep( uGT.x, uGT.y, gA ) < gTh ) discard;'].join('\n'));
+    };
+    gbD.customProgramCacheKey = () => 'koros-win-gobo';
+    const gobo = new T.Mesh(new T.PlaneGeometry(2.6, 2.2), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide }));
+    gobo.customDepthMaterial = gbD; gobo.castShadow = true; gobo.receiveShadow = false; gobo.userData.noEdge = 1; gobo.raycast = () => { };
+    gobo.position.set(-.15, 2.15, -W.RZ - 1.2); gobo.visible = false; S.add(gobo);   // 清晨到黃昏，照進窗洞的那束光都會穿過這一片；圖載好才開始投影（沒有圖時 shader 編不過）
+    const WHX = .66, WHY = .55, WCY = 1.57, BMG = .7;   // 窗洞半寬、半高、中心高度（world.js 的 WX、WY1、WY2）；光暈片往四邊多出去多少
+    const blU = { uHalf: { value: new T.Vector2(WHX, WHY) }, uCol: { value: new T.Color(1, 1, 1) }, uK: { value: 0 }, uSig: { value: .35 }, uIn: { value: .3 } };   // uSig：光暈往牆上散多遠（公尺）；uIn：玻璃那一塊加幾成
+    const blM = new T.ShaderMaterial({ uniforms: blU, transparent: true, depthWrite: false, toneMapped: false,
+      blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneMinusDstColorFactor, blendDst: T.OneFactor,
+      vertexShader: 'varying vec2 vP;\nvoid main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }',
+      fragmentShader: [
+        'uniform vec2 uHalf; uniform vec3 uCol; uniform float uK, uSig, uIn; varying vec2 vP;',
+        'float erfA( float x ) { float a = abs( x ), t = 1. + a * ( .278393 + a * ( .230389 + a * ( .000972 + a * .078108 ) ) ); t *= t; return sign( x ) * ( 1. - 1. / ( t * t ) ); }',
+        'float bx( float x, float w, float s ) { return .5 * ( erfA( ( x + w ) / s ) - erfA( ( x - w ) / s ) ); }',   // 一段亮帶模糊之後的亮度（方框模糊＝兩個方向相乘）
+        'void main() {',
+        '  float g = min( 1., 2. * bx( vP.x, uHalf.x, uSig ) * bx( vP.y, uHalf.y, uSig ) );',   // 窗洞和窗框上是平的一層，出了窗框往牆上慢慢淡掉
+        '  g *= mix( 1., uIn, bx( vP.x, uHalf.x - .04, .015 ) * bx( vP.y, uHalf.y - .04, .015 ) );',   // 玻璃的範圍（窗洞往內縮掉窗扇的邊條），交界藏在邊條上
+        '  float n = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );',
+        '  gl_FragColor = vec4( uCol * g * uK + n / 255., 1. );',   // 加一點雜訊，漸層才不會一階一階
+        '}'].join('\n') });
+    const bloom = new T.Mesh(new T.PlaneGeometry(WHX * 2 + BMG * 2, WHY * 2 + BMG * 2), blM);
+    bloom.position.set(0, WCY, -W.RZ + .045); bloom.renderOrder = 7; bloom.castShadow = bloom.receiveShadow = false; bloom.userData.noEdge = 1; bloom.raycast = () => { }; bloom.visible = false; S.add(bloom);
+    const blDay = new T.Color(.95, .98, 1), blWarm = new T.Color(1, .7, .42), blDawn = new T.Color(1, .86, .8), blGrey = new T.Color(.86, .88, .92);
     new T.ImageLoader().load('a/out-tree.webp', im => {
       let src = im;
       if (TOUCH_W || G.LOW) { try { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * im.height / im.width); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); src = c; } catch (e) { } }   // 手機：縮成一半（原圖 2048 寬，顯示記憶體約 18 MB）
       const tx = new T.Texture(src); tx.encoding = T.sRGBEncoding; tx.anisotropy = Math.min(8, G.R.capabilities.getMaxAnisotropy()); tx.needsUpdate = true;
       treeM.map = tx; treeM.needsUpdate = true; tree.visible = true;
+      gbD.map = tx; gbD.needsUpdate = true; gobo.visible = true;
     }, undefined, () => { });   // 圖抓不到就沒有近景樹，其他照常
     const refl = { on: false, sheets: [], sig: '', last: -9, dirty: 0, due: [2, 6, 12] };
     const reflInit = () => {
@@ -329,7 +369,7 @@ float rainL(vec2 p, float t, float sp) {
       for (let i = 0; i < 1400; i++) { g.fillStyle = 'rgba(255,255,255,' + (.05 + r() * .12) + ')'; g.fillRect(r() * 512, r() * 512, 1, 1); }   // 細塵點
       for (let i = 0; i < 9; i++) { const x = r() * 512, y = r() * 300; g.strokeStyle = 'rgba(255,255,255,' + (.02 + r() * .03) + ')'; g.lineWidth = 1 + r() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 12, y + 60 + r() * 160); g.stroke(); }   // 雨水乾掉的痕
       const dust = new T.CanvasTexture(dc); dust.wrapS = dust.wrapT = T.RepeatWrapping;
-      refl.U = { uEnv: { value: refl.rt.texture }, uDustT: { value: dust }, uRefl: { value: 0 }, uDust: { value: 0 }, uBoxMin: { value: new T.Vector3(-W.RX, 0, -W.RZ) }, uBoxMax: { value: new T.Vector3(W.RX, 2.7, W.RZ) }, uProbe: { value: refl.cc.position.clone() } };
+      refl.U = { uEnv: { value: refl.rt.texture }, uDustT: { value: dust }, uRefl: { value: 0 }, uDust: { value: 0 }, uBoxMin: { value: new T.Vector3(W.XL != null ? W.XL : -W.RX, 0, -W.RZ) }, uBoxMax: { value: new T.Vector3(W.RX, 2.7, W.RZ) }, uProbe: { value: refl.cc.position.clone() } };
       refl.M = new T.ShaderMaterial({ uniforms: refl.U, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
         vertexShader: 'varying vec3 vWp; varying vec3 vWn;\nvoid main() { vec4 wp = modelMatrix * vec4(position, 1.); vWp = wp.xyz; vWn = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }',
         fragmentShader: [
@@ -349,13 +389,19 @@ float rainL(vec2 p, float t, float sp) {
     };
     // 窗戶模型可能比這裡晚載入：定時找還沒掛反射片的玻璃（材質名 win_glass），掛一片同形狀的加色片（跟著窗扇一起動）
     const reflAttach = () => { S.traverse(ob => { if (ob.isMesh && ob.material && ob.material.name === 'win_glass' && !ob.userData.refl) { ob.userData.refl = 1; const m = new T.Mesh(ob.geometry, refl.M); m.renderOrder = 6; m.castShadow = m.receiveShadow = false; m.userData.noEdge = 1; ob.add(m); refl.sheets.push(m); refl.sig = ''; } }); };
-    const reflCapture = () => { const vis = refl.sheets.map(m => m.visible), tv = tree.visible; refl.sheets.forEach(m => { m.visible = false; }); tree.visible = false;
-      try { refl.cc.update(G.R, S); } catch (e) { console.warn('拍玻璃反射用的室內環境圖時出錯（不影響）', e); } refl.sheets.forEach((m, i) => { m.visible = vis[i]; }); tree.visible = tv; };
+    const reflCapture = () => { const vis = refl.sheets.map(m => m.visible), tv = tree.visible, bv = bloom.visible; refl.sheets.forEach(m => { m.visible = false; }); tree.visible = false; bloom.visible = false;
+      try { refl.cc.update(G.R, S); } catch (e) { console.warn('拍玻璃反射用的室內環境圖時出錯（不影響）', e); } refl.sheets.forEach((m, i) => { m.visible = vis[i]; }); tree.visible = tv; bloom.visible = bv; };
     const treeCol = new T.Color(); let fxT = 0, reflChk = 0;
     const winFx = (dt, t, day, fl) => {
       fxT += dt; tU.uT.value = fxT; tU.uWind.value = G.LOW ? 0 : .6 + 1.6 * cur.wind; tU.uHaze.value = Math.min(.4, cur.haze * .4);   // 近的樹霧要比遠景少（原本 .8，雨天近景樹比後面的遠景還白）
       const b = ((.045 + .955 * day) * (1 - .45 * cur.dark) * .82) * (1 + 2 * fl);
       treeM.color.copy(treeCol.setRGB(b * (1 - .1 * cur.grey) * (.75 + .25 * day), b * (1 - .06 * cur.grey) * (.85 + .15 * day), b));
+      // 樹影跟著風晃；窗框的光暈跟著窗外的亮度（陰天、黃昏變弱，晚上和窗簾拉上就沒有，閃電時亮一下），顏色跟著天色
+      gbU.uT.value = fxT; gbU.uW.value = G.LOW ? 0 : .6 + 1.6 * cur.wind;
+      const curtO = W.curtains[0].open;
+      blU.uCol.value.copy(blDay).lerp(cur.side < 0 ? blDawn : blWarm, cur.warm * (1 - cur.grey)).lerp(blGrey, cur.grey * .8);
+      blU.uK.value = G.LOW ? 0 : (.3 * day * (1 - .4 * cur.grey) * (1 - .35 * cur.dark) * (1 - .6 * cur.warm) + .15 * fl) * curtO * curtO;
+      bloom.visible = blU.uK.value > .003;
       if (G.LOW) { if (refl.on) refl.sheets.forEach(m => { m.visible = false; }); return; }   // 低效模式：不開玻璃反射
       if (!refl.on) reflInit();
       if ((reflChk -= dt) <= 0) { reflChk = 1.5; reflAttach(); }
@@ -369,7 +415,7 @@ float rainL(vec2 p, float t, float sp) {
       if (refl.due.length && fxT > refl.due[0]) { refl.due.shift(); shoot = true; }   // 進來後補拍幾次：模型陸續載入
       if (shoot) { refl.last = fxT; reflCapture(); }
     };
-    G.winFx = { tree, refl, capture: () => { if (refl.on) reflCapture(); } };   // 測試、調整用
+    G.winFx = { tree, refl, gobo, gbU, bloom, blU, capture: () => { if (refl.on) reflCapture(); } };   // 測試、調整用
 
     const sunPos = new T.Vector3(), cA = new T.Color(), cB = new T.Color(), cMoon = new T.Color().setHSL(.6, .35, .72), cFlash = new T.Color(.8, .85, 1), cClr = new T.Color(), cTmp = new T.Color();
     const sunBase = 2.1, camP = G.cam.position, DAY_FLOOR = .6;
@@ -419,7 +465,9 @@ float rainL(vec2 p, float t, float sp) {
       }
       // 檯燈：自己的開關，白天也能開
       W.lamp.k += ((W.lamp.on ? 1 : 0) - W.lamp.k) * Math.min(1, dt * 8);
-      W.lamp.light.intensity = W.lamp.k * 2.9; W.lamp.bulb.color.setHSL(.11, .6, .3 + W.lamp.k * .55);
+      W.lamp.light.intensity = W.lamp.k * (5.5 + .3 * day);   // 12-11 v4 協調轉使用者：白天太亮、資料夾被照白 → 白天降到約一半（11.5→5.8），看得出暖光圈、皮紋顏色還在
+      //   // 12-11 v3：原本固定 2.9，白天下雨開燈桌上看不出光圈 → 照時段加亮（白天 11.5）；夜晚 5.5：吊燈也開著時光圈還看得出來，只開檯燈也不爆
+      W.lamp.bulb.color.setHSL(.11, .6, .3 + W.lamp.k * .55);
       // 窗外照片
       U.uNight.value = ss(.05, .95, dark); U.uWarm.value = warm * (1 - .55 * cur.grey); U.uDawn.value = dawn; U.uDay.value = day; U.uSat.value = cur.sat;
       U.uGrey.value = cur.grey; U.uCloud.value = cur.cloud; U.uDark.value = cur.dark; U.uHaze.value = cur.haze; U.uRain.value = cur.rain; U.uFlash.value = fl * .9; U.uTime.value = t;
