@@ -457,9 +457,9 @@
     globe: { d: .5, s: 1.15, yaw: -.4, pitch: .1 }, cube: { d: .3, s: 1.9, yaw: -.6, pitch: .4 }, cactus: { d: .34, s: 1.6, yaw: -.4, pitch: .14 } };   // 俯角給小一點：東西在畫面左半邊，俯太多看起來會歪
   const HOLD_NOW = {    // 原本只能看、現在拿得起來
     phonepad: { d: .32, s: 1.5, face: 1 }, addrbook: { d: .36, s: 1.3, face: 1 }, magazines: { d: .5, s: 1, face: 1 }, 'wall.postcard': { d: .3, s: 1.7 },
-    'mantel.amphora': { d: .45, s: 1.3, yaw: 0, pitch: .1 }, 'mantel.capital': { d: .4, s: 1.5, yaw: -.3, pitch: .3 } };   // 12-10 深夜：壁爐檯上的陶瓶、柱頭殘塊拿得起來；燭台、壁爐本身不能拿（壁爐是〔點火／熄火〕）
+    'mantel.amphora': { d: .45, s: 1.3, yaw: 0, pitch: .1 }, 'mantel.capital': { d: .4, s: 1.5, yaw: -.3, pitch: .3 } };   // 12-10 深夜：壁爐檯上的陶瓶、柱頭殘塊拿得起來；燭台、壁爐本身不能拿（壁爐是〔點火／熄火〕，12-11 晚起燭台是〔點燃／吹熄〕）
   const LOOK = {        // 固定、值得細看：走近看（yaw 鏡頭左右繞一點、k 距離倍數、up 鏡頭抬高）
-    'art.babel': {}, 'art.melencolia': {}, 'art.formosa': {}, herbarium: {}, specimen: {}, bust: { up: .04 }, koros: { up: .05 }, 'wall.letters': { yawSide: .58, kSide: .9 }, 'wall.keys': {} };   // 信插：右邊緊貼軟木板，正對看時說明字會壓在板上的白便條上 → 橫的畫面鏡頭往右繞（說明背後是板框與空的軟木）；直式手機說明在下面，照舊正對
+    'art.babel': {}, 'art.melencolia': {}, 'art.formosa': {}, herbarium: {}, specimen: {}, bust: { up: .04 }, 'wall.letters': { yawSide: .58, kSide: .9 }, 'wall.keys': {} };   // 信插：右邊緊貼軟木板，正對看時說明字會壓在板上的白便條上 → 橫的畫面鏡頭往右繞（說明背後是板框與空的軟木）；直式手機說明在下面，照舊正對
   G.items.forEach(o => { const d = o.userData.def; if (!d) return; delete d.noView;
     if (HOLD_ALSO[d.id]) { d.hold = 1; d.inspect = d.inspect || HOLD_ALSO[d.id]; }
     else if (HOLD_NOW[d.id]) { d.kind = 'inspect'; d.verb = '拿起'; d.inspect = d.inspect || HOLD_NOW[d.id]; }

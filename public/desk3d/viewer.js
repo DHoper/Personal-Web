@@ -123,7 +123,7 @@
     } catch (e) { console.warn('預先編手上展示用的著色器時出錯（不影響）', e); }
   }
   // 變暗的那一層：拿起時開、放回時關（東西飛回原位的那半秒畫布還在畫，只是背景先亮回來）
-  function show(def) { curId = (def && def.id) || ''; hiP = (def && def.meterHi) || 232; satP = (def && def.meterSat) || 0; expo = seenExpo[curId] || EXP0; openAt = performance.now(); lastMeter = 0; el.classList.add('on'); }
+  function show(def) { curId = (def && def.id) || ''; hiP = (def && def.meterHi) || 232; satP = (def && def.meterSat) || 0; expo = seenExpo[curId] || (def && def.expo0) || EXP0; openAt = performance.now(); lastMeter = 0; el.classList.add('on'); }
   function hide() { el.classList.remove('on'); }
   // 說明：def＝要顯示的物件，null＝收掉
   let capKey = null;

@@ -305,16 +305,19 @@ body.touch #twgo::after{content:' ›'}
 .links a:hover,.links a:focus-visible{color:#fff;outline:none}
 #pause ::-webkit-scrollbar{width:6px;height:6px}#pause ::-webkit-scrollbar-thumb{background:rgba(243,232,214,.22);border-radius:6px}#pause ::-webkit-scrollbar-track{background:transparent}
 #pause *{scrollbar-width:thin;scrollbar-color:rgba(243,232,214,.22) transparent}
+#pbody section+section{margin-top:34px}
+/* 12-11 使用者：手機版「天氣等設定在最上方」→ 觸控裝置的選單，窗外（時間、天氣）排第一，走到排後面；直式手機連上面那排鈕也移到下面 */
+body.touch #pbody{display:flex;flex-direction:column}body.touch #pbody>*{flex:none}body.touch #pbody section{margin:0 0 30px}body.touch #secEnv{order:-1}body.touch #credits{margin-top:0}
 .ctl.tk{display:none}body.touch .ctl.tk{display:grid}body.touch .ctl.dk,body.touch .row.mo{display:none}
 .links .who{color:#e6dac6}.links .tel{display:inline-flex;align-items:center;color:#bfae92}.links .tel a{color:#e6dac6;text-decoration:none;font-size:14px}.links .lk a{color:#bfae92}
 @media(max-width:700px){#pause{place-items:stretch;background:rgba(12,8,5,.9)}
- #pause .in{width:auto;height:auto;padding:calc(18px + env(safe-area-inset-top)) 22px calc(18px + env(safe-area-inset-bottom));grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto;column-gap:0;min-height:0;max-height:100%}
+ #pause .in{width:auto;height:auto;padding:calc(18px + env(safe-area-inset-top)) 22px calc(18px + env(safe-area-inset-bottom));grid-template-columns:1fr;grid-template-rows:auto 1fr auto auto;column-gap:0;min-height:0;max-height:100%}
  #pause h2{font-size:30px;margin:6px 0 16px}
- #pnav{grid-row:2;flex-direction:row;flex-wrap:wrap;gap:4px 20px;align-items:center;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(243,232,214,.12)}
+ #pnav{grid-row:3;flex-direction:row;flex-wrap:wrap;gap:4px 20px;align-items:center;margin:10px 0 0;padding-top:12px;border-top:1px solid rgba(243,232,214,.12)}
  #pnav button{padding:6px 0;font-size:17px}#pnav button::before{display:none}
  #pnav button.on{border-bottom:2px solid #e8c48a}
  #pnav #pResume{margin:0 0 0 auto;order:9;font-size:16px}
- #pbody{grid-column:1;grid-row:3;padding:4px 0;border:0}
+ #pbody{grid-column:1;grid-row:2;padding:4px 0;border:0}
  .links{grid-row:4;padding-top:14px}
  .row{grid-template-columns:6.5em 1fr 2.6em;gap:12px}
 }
@@ -325,10 +328,10 @@ body.touch #twgo::after{content:' ›'}
   <!-- 12-09 晚 使用者：不要分一堆選單，統一一個畫面；設定只留一顆靜音 -->
   <nav id="pnav"><button id="pResume">回到房間</button><button id="pMute" aria-pressed="false">靜音</button><button id="pMouse" aria-pressed="false">只用滑鼠</button><button id="pLow" aria-pressed="false" hidden>畫面效果：完整</button></nav>
   <div id="pbody">
-    <h3>走到</h3><div id="quick"></div>
-    <h3 class="sub">窗外</h3><p class="envNow" id="envNow"></p>
+    <section><h3>走到</h3><div id="quick"></div></section>
+    <section id="secEnv"><h3>窗外</h3><p class="envNow" id="envNow"></p>
     <div class="envRow"><span class="lb">時間</span><div class="seg" id="envT"></div></div>
-    <div class="envRow"><span class="lb">天氣</span><div class="seg" id="envW"></div></div>
+    <div class="envRow"><span class="lb">天氣</span><div class="seg" id="envW"></div></div></section>
     <!-- 授權標示（CC BY 4.0 要求）：拿掉或換模型時這裡要跟著改，來源記在 koros-3d/blender/assets/fireplace_src/來源與授權.md -->
     <details id="credits"><summary>素材來源</summary><ul>
       <li>爐架：<a href="https://sketchfab.com/3d-models/wooers-alley-cottage-fire-grate-d37bc7de64f9435582a4d3e00e5a15b9" target="_blank" rel="noopener">Wooers Alley Cottage - Fire Grate</a>，sealandco，<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>，經修改</li>

@@ -206,7 +206,7 @@ G.buildWorld = () => {
   // 12-09：精修會話畫的整張地毯（rug.webp 2048×1400 對 1.9×1.3 公尺、rug-n 毛絨法線）；沒有圖時退回上面的程式畫
   const rugReal = G.hasImg('rug.webp');
   const rugMat = rugReal ? M(0xffffff, { map: G.tex('rug.webp'), roughness: 1 }) : M(0xffffff, { map: rugTex, roughness: 1 });
-  if (rugReal && G.hasImg('rug-n.webp')) { const n = G.tex('rug-n.webp'); n.encoding = T.LinearEncoding; rugMat.normalMap = n; rugMat.normalScale = new T.Vector2(.8, .8); }
+  if (rugReal && G.hasImg('rug-n.webp')) { const n = G.thinTex(G.tex('rug-n.webp'), 'RG'); n.encoding = T.LinearEncoding; rugMat.normalMap = n; rugMat.normalScale = new T.Vector2(.8, .8); }
   const rugG = G.node(group(S, 0, 0, -.55), 'rug');
   // 上面一片貼整張圖，側面用包邊的深紅（rbox 每一面都貼整張圖，側邊會拉成條紋）
   const rugEdgeM = M(0x4a1c18, { roughness: 1 });
@@ -389,7 +389,10 @@ G.buildWorld = () => {
   const P = (o) => G.wp(o);
 
   // ---- 檯燈 ----
-  const lamp = onDesk(.66, -1.58, .84);   // 12-11 v5 協調：坐書桌正看窗，燈罩還蓋到窗框右上角 → 底座移到桌面右後、轉 .84，燈頭往右、往人這邊（燈泡 (.43,-1.32)，高度不變 58cm）；
+  // 12-11 晚 使用者：「目前燈角度和光照方向根本不合理」→ v5 把燈頭挪右時光還瞄著原本的地方，燈罩朝正下、光卻斜射到左邊 30°。
+  // 改成燈罩跟光同一個方向：底座 (.675,-1.555) 轉 1.05，燈頭在頂關節往左轉 87°、軸朝下 67°（lamp_repose.py .56 7 -9.5 .4276 -20.8 .05 87），
+  //   燈泡在 (.39,-1.33)，罩口斜對著筆電和資料夾中間；光直接瞄模型裡的 LightAim（罩軸上 60 公分），以後重擺不會再對不上
+  const lamp = onDesk(.675, -1.555, 1.05);   // （以下是之前的紀錄）12-11 v5 協調：坐書桌正看窗，燈罩還蓋到窗框右上角 → 底座移到桌面右後、轉 .84，燈頭往右、往人這邊（燈泡 (.43,-1.32)，高度不變 58cm）；
   //   從眼睛 (0,1.13,-.92) 投影到窗面，燈罩左緣落在 x .85（窗框外緣 .76）；光圈中心 lt 不動。底座離印台、詩冊、拉上的窗簾都還有空隙
   //   （v4：整座往右 7 公分，燈頭 x .15→.22，只讓開一半）
   //   // 12-10 使用者：「穿模了」→ 原本 (.31,-1.78) 伸進拉上的窗簾；挪到桌面右後。
@@ -408,9 +411,17 @@ G.buildWorld = () => {
   ball(.026, bulbM, head, 0, -.08, 0);
   const lampLight = new T.SpotLight(0xffb36a, 0, 3.4, 1.05, .55, 1.3);   // 12-11 v4：光色暖一點（原本 ffc98a）
   lampLight.position.set(0, -.08, 0); lampLight.castShadow = true; lampLight.shadow.mapSize.set(1024, 1024); lampLight.shadow.bias = -.0006; lampLight.shadow.normalBias = .005; head.add(lampLight);   // normalBias：夜晚開燈時桌墊、筆電、紙上一圈圈細條紋（影子自己打到自己）→ 查影子時沿表面法線退 5 公釐；試過 4 公釐就消掉，影子沒有跟東西脫開
-  const lt = new T.Object3D(); S.add(lt); lt.position.set(.096, TOPY, -1.40); lampLight.target = lt; lampLight.angle = .72; lampLight.penumbra = .25;   // 12-11 v3：光圈中心＝筆電和資料夾中間（燈罩軸朝下 84°，從燈泡往筆電那側偏 6cm）；全亮內圈 31°＝桌面半徑約 36cm，蓋住整台筆電＋資料夾＋名片
+  const lt = new T.Object3D(); S.add(lt); lt.position.set(.135, TOPY, -1.355); lampLight.target = lt; lampLight.angle = .92; lampLight.penumbra = .65;   // 12-11 晚：光錐 41°→53°、邊緣放軟：罩口很淺，真的燈照出來是一大片往外淡掉，不是桌上一個圈
+  //   // 12-11 v3：光圈中心＝筆電和資料夾中間（燈罩軸朝下 84°，從燈泡往筆電那側偏 6cm）；全亮內圈 31°＝桌面半徑約 36cm，蓋住整台筆電＋資料夾＋名片
   W.lamp = { light: lampLight, bulb: bulbM };
-  G.node(lamp, 'lamp', n => { const b = n.LightPos || n.Bulb || n.Head; if (b) { b.add(lampLight); lampLight.position.set(0, 0, 0); } if (n.Bulb && n.Bulb.isMesh) { n.Bulb.material = bulbM; n.Bulb.castShadow = false; } });   // 燈泡不投影：聚光燈就在燈泡球心，投影會把自己的光整個擋掉（12-09 夜晚桌面全暗）
+  G.node(lamp, 'lamp', n => { const b = n.LightPos || n.Bulb || n.Head; if (b) { b.add(lampLight); lampLight.position.set(0, 0, 0); } if (n.LightAim) { lampLight.target = n.LightAim;
+      // 燈罩裡面：開燈時內壁被燈泡照亮（聚光燈只往外照，原本開著燈罩裡還是黑的，看不出它朝哪裡）
+      const dir = n.LightAim.position.clone().sub(n.LightPos.position).normalize(), g = new T.LatheGeometry([[.001, -.105], [.027, -.102], [.045, -.087], [.058, -.067], [.066, -.047], [.07, -.027], [.072, -.007], [.074, .013], [.08, .031]].map(p => new T.Vector2(...p)), 40), cA = [], pA = g.attributes.position;   // 量過的罩子內側，往裡收 4 公釐；罩口在光源前 3.3 公分
+      for (let i = 0; i < pA.count; i++) { const s = 1 - (pA.getY(i) + .105) / .136 * .6; cA.push(s, s * .74, s * .42); }
+      g.setAttribute('color', new T.Float32BufferAttribute(cA, 3));
+      const inM = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, color: 0 }), inner = new T.Mesh(g, inM); inner.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir); inner.userData.keep = true; n.LightPos.add(inner);
+      W.anim.push(() => { const k = W.lamp.k || 0; inner.visible = k > .02; inM.color.setScalar(k); }); }
+    if (n.Bulb && n.Bulb.isMesh) { n.Bulb.material = bulbM; n.Bulb.castShadow = false; } });   // 燈泡不投影：聚光燈就在燈泡球心，投影會把自己的光整個擋掉（12-09 夜晚桌面全暗）
   // 12-09：檯燈只管自己亮不亮；時間與天氣改到選單「窗外」（env.js）
   reg(lamp, { id: 'lamp', zone: 'desk', name: '檯燈', verb: () => W.lamp.on ? '關燈' : '開燈', kind: 'use', use() { W.lamp.on = !W.lamp.on; AU.play('click', P(lamp)); G.say(W.lamp.on ? 'lampOn' : 'lampOff'); } });
 
@@ -1548,7 +1559,7 @@ G.buildWorld = () => {
       W.floorLamp = { set, get on() { return on; } }; if (W.nightLights) set(true);   // 模型比 env 晚載入時，補上目前該有的狀態
       return { id: 'floorlamp', zone: 'reading', name: '落地燈', verb: () => on ? '關燈' : '開燈', kind: 'use', use() { set(!on); AU.play('click', G.wp(g)); } }; },
     credenza: () => ({ id: 'credenza', zone: 'credenza', name: '矮櫃', verb: '拉開看看', kind: 'use', use() { AU.play('slide', [XL + .3, .4, -1.375], 1); G.sayText('裡面是一疊舊雜誌和幾捲沒用完的膠帶。'); } }),
-    koros_statue: () => ({ id: 'koros', zone: 'credenza', name: 'Koros 像', verb: '檢視', kind: 'view' }),   // 12-09 晚：飽足之神 Koros，半躺舉杯（矮櫃上原本收音機的位置）
+    koros_statue: () => ({ id: 'koros', zone: 'credenza', name: 'Koros 像', verb: '拿起', kind: 'inspect', inspect: { d: .5, s: 1.1, yaw: -.35, pitch: .12 }, meterHi: 206, expo0: .34 }),   // 12-11 晚 使用者：「Koros像為何不能拿起？」→ 改成可以拿。12-09 晚：飽足之神 Koros，半躺舉杯（矮櫃上原本收音機的位置）
     vase: () => ({ id: 'vase', zone: 'credenza', name: '白水仙', verb: '拿起', kind: 'inspect', inspect: { d: .6, s: 1 } }),
     coat_rack: () => ({ id: 'coatrack', zone: 'door', name: '衣帽架', verb: '檢視', kind: 'view' }),
     floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '馬拉巴栗', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.15, 1, -1.70]); G.sayText('葉子比手掌還大，摸起來有點涼。'); } }),
@@ -1669,11 +1680,41 @@ G.buildWorld = () => {
     reg(fpG, { id: 'fireplace', zone: 'reading', name: '壁爐', verb: () => fire.on ? '熄火' : '點火', kind: 'use',
       use() { fire.on = !fire.on; AU.play(fire.on ? 'match' : 'click', fpPos()); AU.fire(fpPos(), fire.on); G.say(fire.on ? 'fireOn' : 'fireOff'); } });
     // 檯面擺設（檯面高 1.015、深 19 公分 → 擺在離胸牆 10 公分那條線上）：黑繪雙耳陶瓶（Cleveland Museum of Art 1923.645 掃描，CC0）的博物館複製品、
-    // 愛奧尼柱頭殘塊（Global Digital Heritage 掃描，CC BY；拿掉了黑色展示座）、一對沒點的黃銅燭台（Poly Haven brass_candleholders，CC0）
+    // 愛奧尼柱頭殘塊（Global Digital Heritage 掃描，CC BY；拿掉了黑色展示座）、一對黃銅燭台（12-11 晚起會點火）（Poly Haven brass_candleholders，CC0）
     const MT = 1.02, MX = CB_X + .10;
     reg(G.node(group(S, MX, MT, FP_Z + .30, Math.PI / 2), 'amphora'), { id: 'mantel.amphora', zone: 'reading', name: '黑繪陶瓶', verb: '檢視', kind: 'view' });
     reg(G.node(group(S, MX, MT, FP_Z - .30, Math.PI / 2), 'ionic_capital'), { id: 'mantel.capital', zone: 'reading', name: '愛奧尼柱頭殘塊', verb: '檢視', kind: 'view' });
-    reg(G.node(group(S, MX, MT, FP_Z, Math.PI / 2), 'candlesticks'), { id: 'mantel.candles', zone: 'reading', name: '黃銅燭台', verb: '檢視', kind: 'view' });
+    const cg = group(S, MX, MT, FP_Z, Math.PI / 2), CTOUCH = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
+    reg(G.node(cg, 'candlesticks'), { id: 'mantel.candles', zone: 'reading', name: '黃銅燭台', verb: () => candle.on ? '吹熄' : '點燃', kind: 'use', use() { candle.on = !candle.on; AU.play(candle.on ? 'match' : 'puff', G.wp(cg)); } });
+    /* 12-11 晚 使用者：「蠟燭應該要可以點燃吧且預設點燃」。每枝一片火苗（著色器畫的水滴形，繞直軸轉向鏡頭）＋一圈光暈；
+       光：電腦一枝一盞，手機兩枝合一盞（多一盞，整個房間的材質每格都要多算），低效模式沒有光、火苗不動 */
+    const candle = W.candle = { on: true, k: 1 };
+    const CF = `varying vec2 vUv; uniform float uT, uK, uS;
+      void main() { float y = vUv.y, sw = (sin(uT * 2.3 + uS * 9.0) * .10 + sin(uT * 7.1 + uS * 4.0) * .05) * y * y, x = (vUv.x - .5) * 2.0 - sw;
+        float w = .5 * pow(clamp(y * 1.02, 0.0, 1.0), .42) * pow(1.0 - y, .75) * 1.9 + .001, d = abs(x) / w;
+        float a = (1.0 - smoothstep(.45, 1.0, d)) * smoothstep(0.0, .05, y);
+        vec3 c = mix(vec3(1.0, .55, .16), vec3(1.0, .9, .62), clamp((1.0 - d) * 1.5, 0.0, 1.0));
+        c = mix(c, vec3(1.0, .5, .12), smoothstep(.6, 1.0, y) * .7);
+        float blue = 1.0 - smoothstep(.06, .24, y); c = mix(c, vec3(.16, .26, .75), blue * .85);
+        gl_FragColor = vec4(c * 1.5, a * uK * mix(1.0, .5, blue)); }`;
+    const cfG = new T.PlaneGeometry(.022, .046); cfG.translate(0, .023, 0);
+    const hTex = G.texFrom(canvas(128, 128, (g, w) => { const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgba(255,190,110,.55)'); r.addColorStop(.18, 'rgba(255,160,80,.22)'); r.addColorStop(.5, 'rgba(255,130,50,.06)'); r.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); }));
+    const cs = [-.56, .56].map((x, i) => { const g = group(cg, x, .3425, 0); g.userData.keep = true;
+      const f = new T.Mesh(cfG, new T.ShaderMaterial({ uniforms: { uT: { value: i * 3.1 }, uK: { value: 1 }, uS: { value: .3 + i * .47 } }, vertexShader: FV, fragmentShader: CF, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
+      const h = new T.Mesh(new T.PlaneGeometry(.26, .26), new T.MeshBasicMaterial({ map: hTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); h.position.y = .024;
+      f.renderOrder = 5; h.renderOrder = 4; g.add(h, f);
+      let L = null; if (!G.LOW && (!CTOUCH || i === 0)) { L = new T.PointLight(0xffa850, 0, CTOUCH ? 2.4 : 1.9, 2); if (CTOUCH) L.position.set(.56, .03, .12); else L.position.set(0, .035, .02); g.add(L); }
+      return { g, f, h, L, ph: i * 2.7 }; });
+    const cL = new T.Vector3();
+    W.anim.push((dt, t) => {
+      candle.k += ((candle.on ? 1 : 0) - candle.k) * Math.min(1, dt * (candle.on ? 4 : 9));
+      const vis = candle.k > .02;
+      cs.forEach(c => { c.f.visible = c.h.visible = vis; if (!vis) { if (c.L) c.L.intensity = 0; return; }
+        const tt = G.LOW ? 2 : t + c.ph, fl = G.LOW ? 1 : .9 + .06 * Math.sin(tt * 3.1) + .04 * Math.sin(tt * 8.3 + Math.sin(tt * 1.3) * 2);
+        c.g.worldToLocal(cL.copy(G.cam.position)); const ry = Math.atan2(cL.x, cL.z); c.f.rotation.y = c.h.rotation.y = ry;
+        c.f.material.uniforms.uT.value = tt; c.f.material.uniforms.uK.value = candle.k; c.f.scale.set(1, (.92 + .08 * fl) * (.4 + .6 * candle.k), 1);
+        c.h.material.opacity = candle.k * fl; if (c.L) c.L.intensity = candle.k * fl * (CTOUCH ? .75 : .6); });
+    });
   }
 
   // 12-10：扶手椅上讀到一半的書。CONTENT.readingList [{ title, author, about, cover }] 每次載入隨機挑一本；

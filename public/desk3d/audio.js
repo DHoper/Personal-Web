@@ -163,6 +163,7 @@ const AU = (() => {
     rustle(p) { const d = at(p), t = now(); for (let i = 0; i < 8; i++) noise(d, t + i * r(.04, .1), r(.08, .16), r(3000, 7000), 1, 'bandpass', r(.06, .14)); },
     ui() { if (!ctx) return; const t = now(); tone(sfxBus, t, 1250, .05, 'sine', .07); },
     zip(p) { const d = at(p), t = now(); const n = noise(d, t, .3, 1500, 3, 'bandpass', .25, .02); n.fl.frequency.linearRampToValueAtTime(4000, t + .28); },
+    puff(p) { const d = at(p), t = now(); noise(d, t, .16, 900, .8, 'bandpass', .16, .03); },   // 吹熄蠟燭：短短一口氣
     // 壁爐點火（12-10 深夜改燒柴）：劃火柴＝一下短促的擦刮（高頻帶通、往上掃）→ 火柴頭燒起來的「嗤」→ 引火的低低一聲「呼」
     match(p) { const d = at(p), t = now(); const a = noise(d, t, .13, 2200, 2.5, 'bandpass', .32, .004); a.fl.frequency.linearRampToValueAtTime(4200, t + .12);
       noise(d, t + .1, .45, 5200, 1.2, 'highpass', .1, .01); const b = noise(d, t + .35, .9, 220, .8, 'lowpass', .25, .25, .9); b.fl.frequency.linearRampToValueAtTime(520, t + 1.1); },
