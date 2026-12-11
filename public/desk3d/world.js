@@ -572,7 +572,7 @@ G.buildWorld = () => {
     const s = Math.sin(tilt);
     if (prev) { const xm = Math.min(prev.w, wd), f = x => prev.th * Math.cos(prev.a) + (prev.w - x) * prev.s - (wd - x) * s; stackY += Math.max(f(0), f(xm)) + .0003; }
     // 書長沿 x、書背朝房間（-z）；左邊是收音機（到 x≈-1.06）、右邊是乾燥花（x≈-.62）；書口那邊的底貼在 stackY
-    bk.position.set(XL + .238 + rnd(-.004, .012), stackY + wd * s, -1.335 + rnd(-.012, .012)); bk.rotation.set(0, -Math.PI + rnd(-.06, .06), -tilt); S.add(bk);   // 12-11 配置 v4：矮櫃搬進靠窗壁龕（正面朝 +x）→ 書疊跟著搬、轉 -90°，書背還是朝房間
+    bk.position.set(XL + .238 + rnd(-.004, .012), stackY + wd * s, -1.262 + rnd(-.008, .008)); bk.rotation.set(0, -Math.PI + rnd(-.06, .06), -tilt); S.add(bk);   // 12-11 配置 v4：矮櫃搬進靠窗壁龕（正面朝 +x）→ 書疊跟著搬、轉 -90°，書背還是朝房間
     prev = { w: wd, th, s, a: tilt };
     const jd = bookDef(bk, `${jid}.${i + 1}`, title ? `「${title}」小冊` : '小冊', '翻開', title || '小冊', '', 'credenza'); if (wk.card) jd.card = () => wk.card;   // 閱讀欄是整段文字，不跟頁走
     reg(bk, jd);
@@ -1127,15 +1127,17 @@ G.buildWorld = () => {
   const knobs = [cyl(.011, .011, .012, brass, rd, .045, .045, .055), cyl(.011, .011, .012, brass, rd, .075, .045, .055)]; knobs.forEach(k => k.rotation.x = Math.PI / 2);
   const ant = cyl(.002, .002, .22, M(0xb9bcc2, { metalness: .8, roughness: .3 }), rd, .07, .24, -.02); ant.rotation.z = -.35;
   AU.radio.pos = [RDP[0], RDP[1] + .08, RDP[2]];
-  W.radio = { i: -1, dialM, knobs };
-  G.node(rd, 'radio', n => { if (n.Dial && n.Dial.isMesh) n.Dial.material = dialM; if (n.Knob) W.radio.knobs = [n.Knob]; });
-  reg(rd, { id: 'radio', zone: 'window', name: '收音機', verb: () => W.radio.i < 0 ? '打開' : (W.radio.i < AU.STATIONS.length - 1 ? '下一首' : '關掉'), kind: 'use', use() {
-    const r = W.radio; r.i = r.i + 1 >= AU.STATIONS.length ? -1 : r.i + 1; AU.radio(r.i); AU.play('click', AU.radio.pos);
-    dialM.emissive.set(r.i < 0 ? 0x000000 : 0xffb050); dialM.emissiveIntensity = .8; r.knobs[0].rotation.y += 1.2;
-    if (r.i < 0) G.toast('收音機關了'); else songToast(r.i); } });
-  // 12-10 使用者：「歌曲 UI 超糟糕」→ 歌名一行，歌手與年份小字一行，不擠成一大塊
-  function songToast(i) { const st = AU.STATIONS[i], s = st && st.song; if (!s) return; G.toast('♪ ' + s.zh, 3200, `${s.a} · ${s.y}`); }
-  AU.radio.onChange = i => { W.radio.i = i; songToast(i); };   // 一首放完自動接下一首：轉盤狀態跟著
+  // 12-11 晚 使用者：「歌曲改成唱片機、收音機改成廣播」→ 歌搬到留聲機；收音機按一下開台、再按轉台、轉完一輪關掉。節目在 casts.js（氣象照窗外的天氣挑一段）
+  const CAST = typeof CASTS !== 'undefined' && CASTS.length ? CASTS : [{ name: '沙沙沙', sub: '這個時段沒有節目', clips: [{}] }];
+  const rdo = W.radio = { i: -1, dialM, knobs };
+  rdo.set = i => { rdo.i = i; const c = CAST[i]; dialM.emissive.set(c ? 0xffb050 : 0x000000); dialM.emissiveIntensity = .8; rdo.knobs[0].rotation.y += 1.2;
+    if (!c) { AU.radio(null); return; }
+    if (W.gram && W.gram.i >= 0) W.gram.go(-1);   // 留聲機讓開
+    const kd = G.envState ? G.envState().kind : 'sunny'; AU.radio(c.clips.find(x => x.w === kd) || c.clips[0]); G.toast(c.name, 3200, c.sub); };
+  G.node(rd, 'radio', n => { if (n.Dial && n.Dial.isMesh) n.Dial.material = dialM; if (n.Knob) rdo.knobs = [n.Knob]; });
+  reg(rd, { id: 'radio', zone: 'window', name: '收音機', verb: () => rdo.i < 0 ? '打開' : rdo.i < CAST.length - 1 ? '轉台' : '關掉', kind: 'use', use() {
+    AU.play('click', AU.radio.pos); rdo.set(rdo.i + 1 >= CAST.length ? -1 : rdo.i + 1); if (rdo.i < 0) G.toast('收音機關了'); } });
+  AU.radio.onEnd = () => { if (rdo.i >= 0) rdo.set((rdo.i + 1) % CAST.length); };   // 一段播完自動接下一段
 
   // ---- 馬來貘 ----
   // 12-10 使用者：「馬來貘…應該體型放大一點」→ 模型 LEN .54→.66、窩外緣 .90×.68→1.02×.76；窩離窗牆只剩 3.6 公分 → 窩和貘一起往房內挪 4 公分
@@ -1667,7 +1669,7 @@ G.buildWorld = () => {
       W.floorLamp = { set, get on() { return on; } }; if (W.nightLights) set(true);   // 模型比 env 晚載入時，補上目前該有的狀態
       return { id: 'floorlamp', zone: 'reading', name: '落地燈', verb: () => on ? '關燈' : '開燈', kind: 'use', use() { set(!on); AU.play('click', G.wp(g)); } }; },
     credenza: () => ({ id: 'credenza', zone: 'credenza', name: '矮櫃', verb: '拉開看看', kind: 'use', use() { AU.play('slide', [XL + .3, .4, -1.375], 1); G.sayText('裡面是一疊舊雜誌和幾捲沒用完的膠帶。'); } }),
-    koros_statue: () => ({ id: 'koros', zone: 'credenza', name: 'Koros 像', verb: '拿起', kind: 'inspect', inspect: { d: .5, s: 1.1, yaw: -.35, pitch: .12 }, meterHi: 206, expo0: .34 }),   // 12-11 晚 使用者：「Koros像為何不能拿起？」→ 改成可以拿。12-09 晚：飽足之神 Koros，半躺舉杯（矮櫃上原本收音機的位置）
+    koros_statue: () => ({ id: 'koros', zone: 'reading', name: 'Koros 像', verb: '拿起', kind: 'inspect', inspect: { d: .5, s: 1.1, yaw: -.35, pitch: .12 }, meterHi: 206, expo0: .34 }),   // 12-11 晚 使用者：「Koros像為何不能拿起？」→ 改成可以拿。12-09 晚：飽足之神 Koros，半躺舉杯（矮櫃上原本收音機的位置）
     vase: () => ({ id: 'vase', zone: 'credenza', name: '白水仙', verb: '拿起', kind: 'inspect', inspect: { d: .54, s: 1, pitch: .14 }, meterHi: 212, expo0: .46 }),
     coat_rack: () => ({ id: 'coatrack', zone: 'door', name: '衣帽架', verb: '檢視', kind: 'view' }),
     floor_plant: () => ({ id: 'floorplant', zone: 'credenza', name: '馬拉巴栗', verb: '摸摸葉子', kind: 'use', use() { AU.play('rustle', [-1.15, 1, -1.70]); G.sayText('葉子比手掌還大，摸起來有點涼。'); } }),
@@ -1686,12 +1688,51 @@ G.buildWorld = () => {
   // 矮櫃：嵌進胸牆靠窗那個壁龕（正面朝房內，門打開的範圍空著），上面 Koros 像、水仙，牆上巴別塔；馬拉巴栗在窗牆左段，跟窗右邊的邊桌盆栽對稱
   const RPH = rdP(-1.85, -.5);
   [['armchair', -1.45, 0, 1.45, Math.PI, [-1.87, 1.09, -1.03, 1.81]], ['floor_lamp', -2.04, 0, 1.80, -.98, [-2.21, 1.63, -1.87, 1.97]],
-   ['credenza', XL + .198, 0, -1.375, Math.PI / 2, [XL, -1.85, XL + .39, -.90]], ['reading_table', RT1[0], 0, RT1[1], RDA, [-1.03, 1.02, -.47, 1.58]], ['phone', RPH[0], .55, RPH[1], 1.57 + RDA], ['vase', XL + .165, CRED_TOP, -1.095, Math.PI / 2], ['koros_statue', XL + .178, CRED_TOP, -1.635, Math.PI / 2],
+   ['credenza', XL + .198, 0, -1.375, Math.PI / 2, [XL, -1.85, XL + .39, -.90]], ['reading_table', RT1[0], 0, RT1[1], RDA, [-1.03, 1.02, -.47, 1.58]], ['phone', RPH[0], .55, RPH[1], 1.57 + RDA], ['vase', XL + .165, CRED_TOP, -1.015, Math.PI / 2], ['koros_statue', XL + .515, 1.02, 0, Math.PI / 2],   // 12-11 晚：矮櫃靠窗那頭放留聲機 → Koros 像移到壁爐檯正中間（柱頭、陶瓶在兩邊）
+  
    ['coat_rack', 1.78, 0, .62, 2.94, [1.54, .29, 2.08, .95]], ['floor_plant', -1.15, 0, -1.70, Math.PI, [-1.42, -1.98, -.88, -1.48]]].forEach(([id, x, y, z, ry, c]) => {
     const g = G.node(group(S, x, y, z, ry), id); if (c) { G.col(c[0], c[1], c[2], c[3]); if (id === 'armchair') W.armCol = G.cols[G.cols.length - 1]; }
     if (id === 'armchair') W.armG = g;
     const D = DECOR[id]; if (D) reg(g, D(g));
   });
+  /* ---- 留聲機（12-11 晚 使用者：「歌曲感覺應該改成唱片機耶？看放哪」） ----
+     放矮櫃靠窗那頭、《巴別塔》底下：不佔走道、不加家具，站著順手。桌上型手搖留聲機（koros-3d/blender/assets/gramophone.py），跟那五首 1916～1925 年的 78 轉唱片同年代
+     按一下：搖發條 → 唱片轉起來 → 唱臂擺過去 → 唱針落下才出聲；放著再按＝換一張；最後一張再按＝收起來。一張放完自動換下一張 */
+  { const gmG = group(S, XL + .203, CRED_TOP, -1.62, Math.PI / 2), GP = [XL + .25, CRED_TOP + .2, -1.62];
+    rbox(.39, .16, .31, .006, M(0x4a281a, { roughness: .45 }), gmG, 0, .08, 0); const ph0 = cyl(.125, .125, .004, M(0x0c0b0a, { roughness: .3 }), gmG, -.036, .178, .005);
+    AU.phono.pos = GP;
+    const A0 = -.516, A1 = -1.31, N = AU.STATIONS.length;   // 唱臂角度：唱針在最外圈、最內圈（gramophone.py 印出來的）
+    const gm = W.gram = { i: -1, t: -1, yaw: 0, lift: 0, w: 0, wT: 0, disc: ph0, arm: null, crank: null };
+    // 圓標：每張唱片一張，歌名、歌手、年份（換唱片時換圖）
+    const LBC = ['#7a2a22', '#23402f', '#24365a', '#5d3d1c', '#43243a'], lbC = canvas(256, 256), lbT = G.texFrom(lbC), lbM = M(0xffffff, { map: lbT, roughness: .65 });
+    const setLabel = i => { const s = (AU.STATIONS[i] || {}).song, g = lbC.getContext('2d'); if (!s) return; g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = LBC[i % LBC.length]; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#d9b873'; g.lineWidth = 2; [118, 112].forEach(q => { g.beginPath(); g.arc(128, 128, q, 0, 7); g.stroke(); });
+      g.fillStyle = '#e6c98a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const fit = (t, y, px, mx, wt) => { g.font = `${wt} ${px}px ${FONT.serif}`; const k = Math.min(1, mx / g.measureText(t).width); g.font = `${wt} ${px * k}px ${FONT.serif}`; g.fillText(t, 128, y); };
+      fit('78', 34, 20, 60, 600); fit(s.t, 74, 27, 176, 700); g.fillRect(58, 94, 140, 1.5); const as = String(s.a).split(/ & /); fit(as[0], 168, 19, 170, 600); if (as[1]) fit('& ' + as[1], 190, 17, 150, 600); fit(String(s.y), 216, 18, 80, 600);
+      g.fillStyle = '#15100c'; g.beginPath(); g.arc(128, 128, 9, 0, 7); g.fill(); lbT.needsUpdate = true; };
+    if (N) setLabel(0);
+    G.node(gmG, 'gramophone', n => { if (n.Disc) gm.disc = n.Disc; if (n.Arm) { gm.arm = n.Arm; n.Arm.rotation.order = 'YXZ'; } gm.crank = n.Crank || null; if (n.Label) n.Label.material = lbM; });
+    const songToast = i => { const s = (AU.STATIONS[i] || {}).song; if (s) G.toast('♪ ' + s.zh, 3200, `${s.a} · ${s.y}`); };   // 12-10 使用者：「歌曲 UI 超糟糕」→ 歌名一行，歌手與年份小字一行
+    gm.go = i => { gm.was = gm.i >= 0; gm.i = i; AU.phono.lift(); gm.wT = 0;
+      if (i < 0) { gm.t = -1; AU.play('click', GP); G.toast('留聲機停了'); return; }
+      if (W.radio && W.radio.i >= 0) W.radio.set(-1);   // 收音機讓開
+      AU.phono.cue(i); gm.t = 0; gm.lab = 0; gm.T = gm.was ? .95 : 1.2; if (!gm.was) AU.play('wind', GP); };
+    AU.phono.onEnd = i => { if (gm.i === i) gm.go((i + 1) % N); };
+    reg(gmG, { id: 'gramophone', zone: 'credenza', name: '留聲機', verb: () => gm.i < 0 ? '放唱片' : gm.i < N - 1 ? '換一張' : '收起來', kind: 'use', use() { if (N) gm.go(gm.i + 1 >= N ? -1 : gm.i + 1); } });
+    W.anim.push(dt => {
+      let yT = 0, lT = Math.abs(gm.yaw) > .03 ? .07 : 0;
+      if (gm.t >= 0) { gm.t += dt; const k = gm.t, T = gm.T;
+        if (!gm.was && k < T - .1 && gm.crank) gm.crank.rotation.x -= dt * 9;
+        if (!gm.lab && k > T - .15) { gm.lab = 1; setLabel(gm.i); if (gm.was) AU.play('paper', GP); gm.wT = 8.17; }   // 每分鐘 78 轉
+        lT = .07; if (k > T) yT = A0; if (k > T + 1) lT = 0;
+        if (k > T + 1.2) { gm.t = -1; AU.phono.drop(); songToast(gm.i); } }
+      else if (gm.i >= 0) { yT = A0 + (A1 - A0) * AU.phono.progress(); lT = 0; }
+      else if (Math.abs(gm.yaw) < .002 && gm.w < .01 && gm.lift < .002) return;   // 收好了：不用再算
+      gm.yaw += (yT - gm.yaw) * (1 - Math.exp(-dt * 5)); gm.lift += (lT - gm.lift) * (1 - Math.exp(-dt * 9)); gm.w += (gm.wT - gm.w) * (1 - Math.exp(-dt * 2.6));
+      if (gm.arm) gm.arm.rotation.set(-gm.lift, gm.yaw, 0); gm.disc.rotation.y -= gm.w * dt;
+    });
+  }
   // ---- 壁爐（12-10 深夜第三版） ----
   // 使用者：「火爐我認為可以放馬來貘原本附近」「火請用煤火柴火 不要電子的壁爐」「要那種鑲嵌在房間的傳統壁爐，懂嗎」→
   // 左牆靠窗那段是煙囪胸牆（在 room.glb 裡：x -2.1～-1.68、z -2.0～-.30，地板到天花板，腰線、踢腳、天花線板都繞過轉角），

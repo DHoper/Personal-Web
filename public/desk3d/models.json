@@ -48,5 +48,6 @@
   "candlesticks": "models/candlesticks.glb",
   "key_rack": "models/key_rack.glb",
   "letter_rack": "models/letter_rack.glb",
-  "drawer_key": "models/drawer_key.glb"
+  "drawer_key": "models/drawer_key.glb",
+  "gramophone": "models/gramophone.glb"
 }

@@ -1,4 +1,4 @@
-/* Koros Studio 3D — 音效：環境聲、音效全部用 Web Audio 即時合成；只有收音機放真錄音（audio/，按了才載） */
+/* Koros Studio 3D — 音效：環境聲、音效全部用 Web Audio 即時合成；只有留聲機放真錄音（audio/，按了才載） */
 const AU = (() => {
   let ctx = null, master, sfxBus, musicBus, ambBus, nbuf, radioOut, radioPan, birdsGain, birdsLP, crickGain;
   const vol = { master: .8, music: .7, sfx: .9 };
@@ -164,6 +164,7 @@ const AU = (() => {
     ui() { if (!ctx) return; const t = now(); tone(sfxBus, t, 1250, .05, 'sine', .07); },
     zip(p) { const d = at(p), t = now(); const n = noise(d, t, .3, 1500, 3, 'bandpass', .25, .02); n.fl.frequency.linearRampToValueAtTime(4000, t + .28); },
     puff(p) { const d = at(p), t = now(); noise(d, t, .16, 900, .8, 'bandpass', .16, .03); },   // 吹熄蠟燭：短短一口氣
+    wind(p) { const d = at(p), t = now(); for (let i = 0; i < 9; i++) { noise(d, t + i * .115, .02, r(2400, 3000), 3, 'bandpass', .3); tone(d, t + i * .115, 380, .03, 'square', .03); } },   // 留聲機上發條：棘輪喀喀喀
     // 壁爐點火（12-10 深夜改燒柴）：劃火柴＝一下短促的擦刮（高頻帶通、往上掃）→ 火柴頭燒起來的「嗤」→ 引火的低低一聲「呼」
     match(p) { const d = at(p), t = now(); const a = noise(d, t, .13, 2200, 2.5, 'bandpass', .32, .004); a.fl.frequency.linearRampToValueAtTime(4200, t + .12);
       noise(d, t + .1, .45, 5200, 1.2, 'highpass', .1, .01); const b = noise(d, t + .35, .9, 220, .8, 'lowpass', .25, .25, .9); b.fl.frequency.linearRampToValueAtTime(520, t + 1.1); },
@@ -201,58 +202,89 @@ const AU = (() => {
   }
   function play(name, p, a) { if (!ctx || !fx[name]) return; try { fx[name](p, a); } catch (e) { } }
 
-  /* ---------- 收音機：放老唱片（songs.js 的 SONGS，五首 1916～1925 有人聲的公有領域錄音） ----------
+  /* ---------- 留聲機：放老唱片（songs.js 的 SONGS，五首 1916～1925 有人聲的公有領域錄音） ----------
      12-10 使用者：「我記得不是有推一版有人聲的歌曲嗎」→ 原本即時合成的爵士換成 2D 書桌版那批真錄音＋逐句中譯歌詞字幕
-     聲音走 <audio> → MediaElementSource → 收音機濾波 → 3D 定位（聲音從收音機出來）；檔案按下去才載，不拖慢進場 */
-  // 12-10 晚 使用者：「第一首歌預設是斯瓦尼」→ 打開收音機先放 Swanee，其餘照 songs.js 原本的順序接在後面（songs.js 跟 2D 版共用，不動它）
+     12-11 晚 使用者：「歌曲感覺應該改成唱片機」→ 從收音機搬到留聲機（動作在 world.js「留聲機」）：cue 按下去那一刻先載、drop 唱針落下才出聲、lift 提起唱針
+     聲音走 <audio> → MediaElementSource → 喇叭濾波 → 3D 定位（聲音從留聲機出來）；檔案按下去才載，不拖慢進場 */
+  // 12-10 晚 使用者：「第一首歌預設是斯瓦尼」→ 打開先放 Swanee，其餘照 songs.js 原本的順序接在後面（songs.js 跟 2D 版共用，不動它）
   const SL0 = typeof SONGS !== 'undefined' ? SONGS : [], SW = SL0.findIndex(s => /^Swanee$/i.test(s.t));
   const SL = SW > 0 ? [SL0[SW], ...SL0.slice(0, SW), ...SL0.slice(SW + 1)] : SL0;
   const STATIONS = SL.map(s => ({ name: `${s.zh}　${s.a}（${s.y}）`, song: s }));
-  let rBus = null, rStation = -1, rEl = null, lyrEl = null, lyrK = -2;
-  function radioChain() {
+  let rBus = null, rStation = -1, rEl = null, lyrEl = null, lyrK = -2, hissG = null;   // rStation：唱針在唱片上、正在放的那一首（-1＝沒在放）
+  const phono = { pos: null, onEnd: null, i: -1 };
+  function phonoChain() {
     if (rBus) return;
     rBus = ctx.createGain(); rBus.gain.value = 0;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 140;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
-    radioPan = ctx.createPanner(); radioPan.panningModel = 'HRTF'; radioPan.refDistance = 1.1; radioPan.rolloffFactor = .8; setPos(radioPan, radio.pos || [0, 1.1, -1.9]);
+    radioPan = ctx.createPanner(); radioPan.panningModel = 'HRTF'; radioPan.refDistance = 1.1; radioPan.rolloffFactor = .8; setPos(radioPan, phono.pos || [-2.6, .9, -1.6]);
     rBus.connect(hp); hp.connect(lp); lp.connect(radioPan); radioPan.connect(musicBus);
+    const hs = ctx.createBufferSource(); hs.buffer = nbuf; hs.loop = true; const hf = ctx.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 3600; hf.Q.value = .5;   // 唱針走在溝裡的沙沙底噪
+    hissG = ctx.createGain(); hissG.gain.value = 0; hs.connect(hf); hf.connect(hissG); hissG.connect(radioPan); hs.start();
     rEl = new Audio(); rEl.preload = 'none'; rEl.crossOrigin = 'anonymous';
     ctx.createMediaElementSource(rEl).connect(rBus);
-    rEl.addEventListener('ended', () => { const n = (rStation + 1) % STATIONS.length; radio(n); if (radio.onChange) radio.onChange(n); });   // 一首放完接下一首
+    rEl.addEventListener('ended', () => { if (rStation >= 0 && phono.onEnd) phono.onEnd(rStation); });   // 一首放完（接下一張：world.js）
   }
-  function radio(i) {
-    if (!ctx) return; radioChain(); const t = now();
-    const n = noise(radioPan, t, .5, 2000, .4, 'bandpass', .18, .01); n.fl.frequency.linearRampToValueAtTime(600, t + .45);   // 轉台雜訊
-    rStation = i; S.radio = i;
-    if (i < 0 || !STATIONS[i]) { rBus.gain.setTargetAtTime(0, t, .08); setTimeout(() => { if (rStation < 0) rEl.pause(); }, 400); lyric(-1); return; }
-    rBus.gain.setTargetAtTime(0, t, .05); rBus.gain.setTargetAtTime(.9, t + .4, .15);
-    rEl.src = STATIONS[i].song.src; rEl.currentTime = 0; lyrK = -2; lyric(-1);
-    setTimeout(() => { if (rStation === i) rEl.play().catch(() => { }); }, 380);
+  // 按下去那一刻就載、先靜音播一下：手機瀏覽器只准「手指按下的當下」開始放聲音，等唱針落下（兩秒後）才叫它放會被擋
+  phono.cue = i => { if (!ctx || !STATIONS[i]) return; phonoChain(); phono.i = i; rStation = -1; rBus.gain.cancelScheduledValues(now()); rBus.gain.setValueAtTime(0, now()); lyric(null, -1);
+    rEl.src = STATIONS[i].song.src; const p = rEl.play(); if (p) p.then(() => { if (rStation < 0) rEl.pause(); }).catch(() => { }); };
+  phono.drop = () => { if (!ctx || !rBus || phono.i < 0) return; const t = now(); rStation = S.radio = phono.i; lyrK = -2; lyric(null, -1);
+    noise(radioPan, t, .1, 1400, .8, 'bandpass', .3, .003); tone(radioPan, t, 120, .07, 'sine', .16, .002, 70);   // 唱針落下的一聲
+    hissG.gain.setTargetAtTime(.016, t, .05); rBus.gain.setTargetAtTime(.9, t + .15, .08);
+    try { rEl.currentTime = 0; } catch (e) { } rEl.play().catch(() => { }); };
+  phono.lift = () => { if (!ctx || !rBus) return; const t = now(); if (rStation >= 0) noise(radioPan, t, .06, 2600, 1, 'bandpass', .16, .003);
+    rStation = S.radio = -1; hissG.gain.setTargetAtTime(0, t, .03); rBus.gain.setTargetAtTime(0, t, .04); setTimeout(() => { if (rStation < 0 && rBus.gain.value < .05) rEl.pause(); }, 260); lyric(null, -1); };
+  phono.progress = () => rEl && rStation >= 0 && rEl.duration > 0 ? Math.min(1, rEl.currentTime / rEl.duration) : 0;
+  /* ---------- 收音機：廣播（12-11 晚 使用者：「收音機可能要改成廣播」） ----------
+     節目在 casts.js 的 CASTS（錄好的播報＋逐句字幕）。radio(clip)：開台放這一段；radio({})：只有沙沙聲；radio(null)：關掉。聲音比留聲機更窄、更悶，底下一直有雜訊 */
+  let bEl = null, bBus = null, bHiss = null, bPan = null, bClip = null;
+  function radio(clip) {
+    if (!ctx) return; const t = now();
+    if (!bBus) {
+      bBus = ctx.createGain(); bBus.gain.value = 0;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300;
+      const md = ctx.createBiquadFilter(); md.type = 'peaking'; md.frequency.value = 1500; md.Q.value = .8; md.gain.value = 5;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3300;
+      bPan = ctx.createPanner(); bPan.panningModel = 'HRTF'; bPan.refDistance = 1.1; bPan.rolloffFactor = .8; setPos(bPan, radio.pos || [.4, 1.1, -1.9]);
+      bBus.connect(hp); hp.connect(md); md.connect(lp); lp.connect(bPan); bPan.connect(musicBus);
+      const hs = ctx.createBufferSource(); hs.buffer = nbuf; hs.loop = true; const hf = ctx.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 2200; hf.Q.value = .4;
+      bHiss = ctx.createGain(); bHiss.gain.value = 0; hs.connect(hf); hf.connect(bHiss); bHiss.connect(bPan); hs.start();
+      bEl = new Audio(); bEl.preload = 'none'; bEl.crossOrigin = 'anonymous'; ctx.createMediaElementSource(bEl).connect(bBus);
+      bEl.addEventListener('ended', () => { const c = bClip; if (!c) return; const go = () => { if (bClip === c && radio.onEnd) radio.onEnd(); }; if (c.pips) pips(); setTimeout(go, c.pips ? 8500 : 2600); });
+    }
+    const n = noise(bPan, t, .7, 2400, .5, 'bandpass', .22, .01); n.fl.frequency.linearRampToValueAtTime(700, t + .6);   // 轉台雜訊
+    tone(bPan, t, 1900, .6, 'sine', .03, .05, 420);
+    bClip = clip; lyric(null, -1); bBus.gain.cancelScheduledValues(t); bBus.gain.setValueAtTime(0, t);
+    bHiss.gain.setTargetAtTime(!clip ? 0 : clip.src ? .028 : .07, t + (clip ? .2 : 0), .1);
+    if (!clip || !clip.src) { bEl.pause(); return; }
+    bEl.src = clip.src; const p = bEl.play(); if (p) p.catch(() => { }); bBus.gain.setTargetAtTime(1, t + .25, .12);
   }
-  radio.pos = null; radio.onChange = null;
-  /* 歌詞字幕：每句有開始／結束秒數，播到哪句淡入哪句；間奏時收起來（同 2D 書桌版） */
-  function lyric(k) {
+  radio.pos = null; radio.onEnd = null;
+  function pips() { const t = now() + .8; for (let i = 0; i < 6; i++) tone(bPan, t + i, 1000, i === 5 ? .55 : .12, 'sine', .1, .004); }   // 報時：五短一長
+
+  /* 字幕（歌詞、廣播共用）：每句有開始／結束秒數，播到哪句淡入哪句；間奏時收起來（同 2D 書桌版） */
+  function lyric(L, k) {
     if (!lyrEl) lyrEl = document.getElementById('lyr'); if (!lyrEl || k === lyrK) return; lyrK = k;
     lyrEl.classList.remove('on'); clearTimeout(lyrEl._t); if (k < 0) return;
-    const L = STATIONS[rStation].song.l[k];
-    lyrEl._t = setTimeout(() => { lyrEl.firstChild.textContent = L[0]; lyrEl.lastChild.textContent = L[1]; lyrEl.classList.add('on'); }, 180);
+    lyrEl._t = setTimeout(() => { lyrEl.firstChild.textContent = L[k][0]; lyrEl.lastChild.textContent = L[k][1]; lyrEl.classList.add('on'); }, 180);
   }
   function lyricTick() {
-    if (!rEl || rStation < 0 || rEl.paused || !rEl.duration) return;
-    const L = STATIONS[rStation].song.l, t = rEl.currentTime; let k = -1;
+    const rb = bClip && bClip.l && bEl && !bEl.paused, el = rb ? bEl : rStation >= 0 ? rEl : null; if (!el || el.paused || !el.duration) return;
+    const L = rb ? bClip.l : STATIONS[rStation].song.l, t = el.currentTime; let k = -1;
     for (let i = 0; i < L.length; i++) if (L[i][2] != null && L[i][2] <= t) k = i;
     if (k >= 0) { const nx = L[k + 1], end = L[k][3] != null ? L[k][3] : (nx && nx[2] != null ? nx[2] : L[k][2] + 6); if (t > end + .6) k = -1; }
-    lyric(k);
+    lyric(L, k);
   }
   /* 12-10 使用者：「手機版不該不在前台背景還有聲音」→ 切到別的 App／分頁／鎖螢幕：整個音訊停住，回來再接著放 */
   // 12-10 晚 使用者：「非移動裝置版應該要可以背景有聲音」→ 只有觸控手機／平板切到背景才停；電腦切分頁、縮小視窗照樣播
   const BG_MUTE = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
   function onVis() {
     if (!ctx || !BG_MUTE) return;
-    if (document.hidden) { ctx.suspend(); if (rEl && !rEl.paused) { rEl.pause(); rEl._bg = 1; } }
-    else { ctx.resume(); if (rEl && rEl._bg) { rEl._bg = 0; if (rStation >= 0) rEl.play().catch(() => { }); } }
+    if (document.hidden) { ctx.suspend(); hush(); }
+    else { ctx.resume(); if (rEl && rEl._bg) { rEl._bg = 0; if (rStation >= 0) rEl.play().catch(() => { }); } if (bEl && bEl._bg) { bEl._bg = 0; if (bClip) bEl.play().catch(() => { }); } }
   }
-  document.addEventListener('visibilitychange', onVis); addEventListener('pagehide', () => { if (ctx) ctx.suspend(); if (rEl && !rEl.paused) { rEl.pause(); rEl._bg = 1; } });
+  document.addEventListener('visibilitychange', onVis); addEventListener('pagehide', () => { if (ctx) ctx.suspend(); hush(); });
+  function hush() { [rEl, bEl].forEach(e => { if (e && !e.paused) { e.pause(); e._bg = 1; } }); }
 
   function setListener(p, f, u) {
     if (!ctx) return; const L = ctx.listener;
@@ -262,5 +294,5 @@ const AU = (() => {
     } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
   }
   function setVol(o) { Object.assign(vol, o); if (!ctx) return; master.gain.value = vol.master; musicBus.gain.value = vol.music; sfxBus.gain.value = vol.sfx; }
-  return { init, play, setEnv, thunder: () => boom(r(.7, 1)), setListener, setVol, vol, radio, STATIONS, startSnore, fire, setClock: p => clockPos = p, get ready() { return !!ctx; } };
+  return { init, play, setEnv, thunder: () => boom(r(.7, 1)), setListener, setVol, vol, phono, radio, STATIONS, startSnore, fire, setClock: p => clockPos = p, get ready() { return !!ctx; } };
 })();
