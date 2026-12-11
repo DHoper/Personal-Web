@@ -174,8 +174,23 @@ G.buildWorld = () => {
   G.node(pend, 'pendant_lamp', n => { const b = n.Bulb || n.Shade; if (b) { b.add(pLight); pLight.position.set(0, -.03, 0); } if (n.Bulb && n.Bulb.isMesh) { n.Bulb.material = pBulbM; n.Bulb.castShadow = false; } });
   // 12-09：開關移到門框旁約 13 公分（x .68，伸手就到）；吊燈本身也能開關，兩個共用 W.pendant.on
   const sw = G.node(group(S, .68, 1.25, RZ - .01, Math.PI), 'light_switch');
-  rbox(.08, .12, .015, .006, brass, sw);
-  const tog = rbox(.018, .035, .02, .004, M(0x1c1814, { roughness: .35 }), sw, 0, 0, .012);
+  // 12-11 精修：原本是一塊圓角方塊加一顆小黑方塊 → 老式黃銅撥桿開關：倒角銅面板（直向拉絲、邊緣和螺絲周圍氧化發暗、撥桿旁被手磨亮）、兩顆一字螺絲、車出來的銅座、圓頭撥桿
+  const tog = group(sw, 0, 0, -.001);
+  { const swT = G.texFrom(canvas(128, 192, (g, w, h) => { g.fillStyle = '#b58d4a'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 460; i++) { const x = rnd(0, w); g.strokeStyle = `rgba(${rnd(0, 1) > .5 ? '255,236,180' : '110,80,34'},${rnd(.015, .045)})`; g.lineWidth = rnd(.3, .7); g.beginPath(); g.moveTo(x, rnd(-20, h)); g.lineTo(x + rnd(-1, 1), rnd(0, h + 20)); g.stroke(); }
+      const eg = g.createRadialGradient(w / 2, h / 2, w * .3, w / 2, h / 2, h * .62); eg.addColorStop(0, 'rgba(60,40,14,0)'); eg.addColorStop(1, 'rgba(60,40,14,.45)'); g.fillStyle = eg; g.fillRect(0, 0, w, h);
+      [[w / 2, 22], [w / 2, h - 22]].forEach(([x, y]) => { const sg = g.createRadialGradient(x, y, 5, x, y, 17); sg.addColorStop(0, 'rgba(50,34,12,.42)'); sg.addColorStop(1, 'rgba(50,34,12,0)'); g.fillStyle = sg; g.fillRect(x - 17, y - 17, 34, 34); });
+      const pg = g.createRadialGradient(w / 2, h / 2, 12, w / 2, h / 2, 36); pg.addColorStop(0, 'rgba(255,232,170,.32)'); pg.addColorStop(1, 'rgba(255,232,170,0)'); g.fillStyle = pg; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(48,34,14,${rnd(.05, .16)})`; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(.4, 1.3), 0, 7); g.fill(); } }));
+    const plateM = M(0xffffff, { map: swT, metalness: .9, roughness: .34 }), polM = M(0xb98a3c, { metalness: .85, roughness: .3 }), sh = m => { m.castShadow = m.receiveShadow = true; return m; };
+    const PW = .076, PH = .118, pr = .007, ps = new T.Shape(); ps.moveTo(-PW / 2 + pr, -PH / 2); ps.lineTo(PW / 2 - pr, -PH / 2); ps.quadraticCurveTo(PW / 2, -PH / 2, PW / 2, -PH / 2 + pr); ps.lineTo(PW / 2, PH / 2 - pr); ps.quadraticCurveTo(PW / 2, PH / 2, PW / 2 - pr, PH / 2); ps.lineTo(-PW / 2 + pr, PH / 2); ps.quadraticCurveTo(-PW / 2, PH / 2, -PW / 2, PH / 2 - pr); ps.lineTo(-PW / 2, -PH / 2 + pr); ps.quadraticCurveTo(-PW / 2, -PH / 2, -PW / 2 + pr, -PH / 2);
+    const pg = new T.ExtrudeGeometry(ps, { depth: .0028, bevelEnabled: true, bevelThickness: .0016, bevelSize: .0018, bevelOffset: -.0018, bevelSegments: 3, curveSegments: 6 }), pu = pg.attributes.uv, pp = pg.attributes.position;
+    for (let i = 0; i < pu.count; i++) pu.setXY(i, pp.getX(i) / PW + .5, pp.getY(i) / PH + .5);
+    const plate = sh(new T.Mesh(pg, plateM)); plate.position.z = -.0084; sw.add(plate);
+    [[.046, .5], [-.046, -.9]].forEach(([y, a]) => { const s = sh(new T.Mesh(new T.CylinderGeometry(.0042, .0046, .0016, 20), polM)); s.rotation.x = Math.PI / 2; s.position.set(0, y, -.0034); sw.add(s);
+      const sl = new T.Mesh(new T.BoxGeometry(.0076, .0009, .0007), M(0x2a1f10, { roughness: .7 })); sl.position.set(0, y, -.0026); sl.rotation.z = a; sw.add(sl); });
+    const collar = sh(new T.Mesh(new T.LatheGeometry([[.0128, 0], [.0128, .0018], [.0108, .0036], [.0088, .0042], [.0088, .0062], [.0062, .0068], [0, .0068]].map(p => new T.Vector2(p[0], p[1])), 32), polM)); collar.rotation.x = Math.PI / 2; collar.position.z = -.004; sw.add(collar);
+    const lever = sh(new T.Mesh(new T.LatheGeometry([[.0032, 0], [.0035, .008], [.0044, .0165], [.005, .0195], [.0044, .0222], [.0024, .0238], [0, .0242]].map(p => new T.Vector2(p[0], p[1])), 20), polM)); lever.rotation.x = Math.PI / 2; tog.add(lever); }
   W.pendant.set = on => { W.pendant.on = !!on; tog.rotation.x = on ? -.35 : .35; };   // env.js 天黑時自動開（使用者 12-09：晚上預設把燈開著）
   const pendToggle = at => { W.pendant.set(!W.pendant.on); AU.play('switch', at); if (W.pendant.on) G.say('pendantOn'); };
   reg(sw, { id: 'switch', zone: 'door', name: '電燈開關', verb: () => W.pendant.on ? '關燈' : '開燈', kind: 'use', use() { pendToggle([.68, 1.15, 1.95]); } });
@@ -964,9 +979,19 @@ G.buildWorld = () => {
   // 原本桌面那張會被報紙蓋住 → 刪掉、內容併進筆記本；原本貼在上蓋背面、窗洞裡、絲絨簾後面的都點不到或沒有牆
   const notes = C.notes || {};
   [['sticky.a', notes.laptop, 'laptop', 'desk']].forEach(([id, t, at, zone]) => {
-    const sc = canvas(300, 296, (g, w, h) => { g.drawImage(G.IMG['ui-sticky.webp'], 0, 0, w, h); g.fillStyle = '#3b3128'; g.font = `27px ${FONT.hand}`; text(g, t || '', 28, 70, 244, 38, { max: 5 }); });
-    const s = group(S);
-    const m = plane(.075, .074, M(0xffffff, { map: G.texFrom(sc), roughness: .9, side: T.DoubleSide, transparent: true, alphaTest: .3 }), s); m.castShadow = true;
+    // 12-11 精修：原本是一張卡通水彩的便條圖（整疊的厚邊和捲角都是畫的、拿起來是一片白）→ 真的一張便利貼：淡黃紙、上緣背面一條膠、下半張自己離開桌面翹起來、右下角多捲一點、紙纖維；字是文案，沒填就空白
+    const SK = HI2 ? 2 : 1, spn = G.paperNormal ? G.paperNormal() : null, spO = spn ? { normalMap: spn, normalScale: new T.Vector2(.3, .3) } : {};
+    const sface = bk => G.texFrom(canvas(300 * SK, 296 * SK, g => { const w = 300, h = 296; g.scale(SK, SK); G.paperFill(g, w, h, '#eed96e'); g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(244,220,104,.62)'; g.fillRect(0, 0, w, h); g.restore();
+      for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(150,120,40,${rnd(.03, .08)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(.6, 1.8), rnd(.6, 1.8)); }
+      const eg = g.createLinearGradient(0, h * .55, 0, h); eg.addColorStop(0, 'rgba(255,250,215,0)'); eg.addColorStop(1, 'rgba(255,250,215,.2)'); g.fillStyle = eg; g.fillRect(0, 0, w, h);                 // 翹起來的下半張受光亮一點
+      if (bk) { g.fillStyle = 'rgba(150,118,34,.14)'; g.fillRect(0, 0, w, 58); g.fillStyle = 'rgba(255,255,240,.1)'; for (let i = 0; i < 70; i++) g.fillRect(rnd(0, w), rnd(2, 56), rnd(2, 9), rnd(.5, 1.2));                                   // 背面上緣的膠條：顏色深一點、沾了一點灰
+        g.strokeStyle = 'rgba(120,94,26,.25)'; g.lineWidth = .8; g.beginPath(); g.moveTo(0, 58.5); g.lineTo(w, 58.5); g.stroke(); }
+      else if (filled(t)) { g.fillStyle = '#3b3128'; g.font = `27px ${FONT.hand}`; text(g, t, 28, 70, 244, 38, { max: 5 }); } }));
+    const s = group(S), SW2 = .075, SH2 = .074, sg = new T.PlaneGeometry(SW2, SH2, 10, 10), sp = sg.attributes.position;
+    for (let i = 0; i < sp.count; i++) { const u = sp.getX(i) / SW2 + .5, d = Math.max(0, (.5 - sp.getY(i) / SH2) - .22) / .78, c = Math.max(0, u + d - 1.25); sp.setZ(i, .0004 + .0045 * d * d + .008 * c * c); }
+    sg.computeVertexNormals(); const sgB = sg.clone(), sbu = sgB.attributes.uv; for (let i = 0; i < sbu.count; i++) sbu.setX(i, 1 - sbu.getX(i));
+    const m = new T.Mesh(sg, M(0xffffff, { map: sface(0), roughness: .9, ...spO })); m.castShadow = m.receiveShadow = true; s.add(m);
+    s.add(new T.Mesh(sgB, M(0xffffff, { map: sface(1), roughness: .9, side: T.BackSide, ...spO })));
     if (at === 'laptop') { lid.add(s); s.position.set(.15, .19, .0045); s.rotation.z = -.08; s.scale.setScalar(.05 / .075); W.lpSticky = s; }   // 上蓋邊框只有約 1.3 公分，縮成 5 公分
     reg(s, { id, zone, drawn: 1, name: '便利貼', verb: '拿起', kind: 'inspect', inspect: { d: .28, s: at === 'laptop' ? 2.2 : 1.5 }, card: () => ({ t: '便利貼', sub: '', body: `<p class="hand">${esc(t)}</p>` }), onInspect: () => AU.play('paper', null) });
   });
@@ -1019,7 +1044,7 @@ G.buildWorld = () => {
   const ink = G.node(onDesk(.69, -1.27), 'ink_pad');
   cyl(.04, .04, .018, M(0x8a8f96, { metalness: .6, roughness: .35 }), ink, 0, .009, 0);
   cyl(.034, .034, .002, M(0xa3362c, { roughness: .9 }), ink, 0, .019, 0);
-  reg(ink, { id: 'inkpad', zone: 'desk', name: '印台', verb: '拿起', kind: 'inspect', inspect: { d: .3, s: 1.6 } });
+  reg(ink, { id: 'inkpad', zone: 'desk', name: '印台', verb: '拿起', kind: 'inspect', inspect: { d: .3, s: 1.6, yaw: -.3, pitch: .8 } });   // 12-11：原本拿起來是正側面一條鐵邊，俯一點才看得到印泥
   const stp = G.node(onDesk(.70, -1.37), 'stamp');
   cyl(.016, .022, .02, M(0x6b4a33), stp, 0, .01, 0); cyl(.012, .014, .05, M(0x8a5a3a, { roughness: .5 }), stp, 0, .045, 0); ball(.018, M(0x8a5a3a, { roughness: .5 }), stp, 0, .075, 0);
   const stampTex = G.tex('stamp-tapir.webp'); const decalM = new T.MeshBasicMaterial({ map: stampTex, transparent: true, opacity: .8, color: 0xd9776a, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -1033,7 +1058,7 @@ G.buildWorld = () => {
   { const st = new T.Mesh(G.bookMerge([G.bookBox(.12, SCH - .0004, .08, 0, .0004 + (SCH - .0004) / 2, 0, 0)]), G.bookPagesMat('#efe6d4')); st.castShadow = st.receiveShadow = true; sCard.add(st); }   // 一疊卡片
   box(.12, .0004, .08, M(0xe9e0cc, { roughness: .9 }), sCard, .0022, .0002, .0018).rotation.y = .02;   // 最底下那張沒對齊
   plane(.12, .08, scM, sCard, 0, SCH + .0001, 0).rotation.x = -Math.PI / 2;
-  reg(sCard, { id: 'stampcard', zone: 'desk', name: '蓋章卡', verb: '拿起', kind: 'inspect', inspect: { d: .3, s: 1.6, face: 1 } });
+  reg(sCard, { id: 'stampcard', zone: 'desk', name: '蓋章卡', verb: '拿起', kind: 'inspect', inspect: { d: .3, s: 1.6, face: 1 }, meterHi: 214 });
   W.decals = [];
   W.stamp = { t: -1 };
   reg(stp, { id: 'stamp', zone: 'desk', name: '印章', verb: '蓋一個', kind: 'use', use() {
@@ -1750,7 +1775,9 @@ G.buildWorld = () => {
     const g = group(p, x, y, z, ry), fw = o.fw || .035, fd = o.fd || .03, mat = o.mat || 0;
     // 12-09 晚 使用者：「裱框部分材質也沒處理好」→ 原本是四根素色方塊對接；改成有線腳斷面（外高內低、內側一道凹槽）的木條、四角 45° 斜接，貼木紋（a/frame-wood.webp 灰階，顏色各框自己乘）
     const [fwT, fwN] = W.fwTex || [null, null];   // 12-11：木紋跟軟木板框、小畫框共用同一份（原本每幅畫各開一份）
-    const frM = M(fwT ? new T.Color(o.frame || 0x4a3020).multiplyScalar(1.12).getHex() : (o.frame || 0x4a3020), { map: fwT, normalMap: fwN, roughness: .5 });
+    // 12-11：木框跟軟木板框同樣的問題（frame-wood 圖滿是凹坑、偏灰，像漂流木）→ 平滑的深色木紋，各框的深淺照原本的顏色；油畫的金框（o.oil）維持原樣
+    const frM = o.oil ? M(fwT ? new T.Color(o.frame || 0x4a3020).multiplyScalar(1.12).getHex() : (o.frame || 0x4a3020), { map: fwT, normalMap: fwN, roughness: .5 })
+      : M(0xffffff, { map: woodTex, color: new T.Color(o.frame || 0x4a3020).multiplyScalar(1.9).getHex(), roughness: .42 });
     const PROF = [[0, 0], [0, .86], [.07, 1], [.34, 1], [.42, .9], [.5, .93], [.58, .72], [.8, .6], [.86, .5], [1, .46], [1, 0]];   // [離外緣（×fw）, 高度（×fd）]
     const Wo = w / 2 + mat + fw, Ho = h / 2 + mat + fw;
     [[2 * Wo, 0, Ho, 0], [2 * Ho, Wo, 0, -Math.PI / 2], [2 * Wo, 0, -Ho, Math.PI], [2 * Ho, -Wo, 0, Math.PI / 2]].forEach(([Lo, fx, fy, rz], si) => {
