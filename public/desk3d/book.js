@@ -593,10 +593,14 @@ G.makeBook = o => {
   const n = pages.length, spreads = n / 2;
 
   /* ---- 材質 ---- */
-  const covM = L ? L.cov : (o.coverMat || M(o.color || '#3c5a7a', { roughness: .75 }));
+  // 12-11 資料夾、筆記本、郵票冊（沒有 look 的舊樣式）：封底和封面內側原本是純色平面 → o.skin＝封面料子（board、leather…，跟書同一批圖）、o.backCanvas＝封底的圖、o.inner＝封面內側貼的紙色
+  const sk = !L && o.skin ? G.bookSkin(o.skin) : null, skO = sk ? { skin: sk, amt: o.skinAmt ?? .4, ns: o.skinNs ?? .5, rough: o.rough ?? .75 } : null;
+  const skM = (cv, col) => sk ? G.bookMat(Object.assign(cv ? { map: G.texFrom(cv) } : { color: col }, skO)) : cv ? M(0xffffff, { map: G.texFrom(cv), roughness: o.rough ?? .75 }) : M(col, { roughness: o.rough ?? .75 });
+  const covM = L ? L.cov : (o.coverMat || skM(null, o.color || '#3c5a7a'));
   const edgeM = L ? L.pages : G.bookPagesMat(null);
-  const frontM = L ? L.front : o.coverCanvas ? M(0xffffff, { map: G.texFrom(o.coverCanvas), roughness: .75 }) : covM;
-  const spineM = L ? L.spine : o.spineCanvas ? M(0xffffff, { map: G.texFrom(o.spineCanvas), roughness: .75 }) : covM;
+  const frontM = L ? L.front : o.coverCanvas ? skM(o.coverCanvas) : covM;
+  const spineM = L ? L.spine : o.spineCanvas ? skM(o.spineCanvas) : covM;
+  const backM = !L && o.backCanvas ? skM(o.backCanvas) : covM, innerM = !L && o.inner ? M(0xffffff, { map: G.texFrom(canvas(256, 256, g => { const im = G.IMG && G.IMG['paper.webp']; g.fillStyle = o.inner; g.fillRect(0, 0, 256, 256); if (im) { g.globalCompositeOperation = 'multiply'; g.globalAlpha = .7; g.drawImage(im, 0, 0, 256, 256); } })), roughness: .92 }) : covM;
   const paperN = G.paperNormal ? G.paperNormal() : null;
   const pageMat = side => { const m = new T.MeshStandardMaterial({ map: blankTex, roughness: .93, side: side ?? T.FrontSide }); if (paperN) { m.normalMap = paperN; m.normalScale.set(.4, .4); } return m; };
 
@@ -658,14 +662,14 @@ G.makeBook = o => {
     const parts = [G.bookBox(w - jw, ct, h, jw + (w - jw) / 2, ct / 2, 0, [1, 0, 0, 0, 1, 1])];
     if (hard) parts.push(G.bookBox(jw + .0004, ct * .55, h, jw / 2 + .0002, ct * .725, 0, 0));   // 書槽：比書板薄、往內凹
     back.add(shadow(new T.Mesh(G.bookUvShift(G.bookMerge(parts), uvo), [L.cov, L.wear])));
-  } else G.box(w, ct, h, covM, back, w / 2, ct / 2, 0);
+  } else back.add(shadow(new T.Mesh(G.bookMerge([G.bookBox(w, ct, h, w / 2, ct / 2, 0, [0, 0, 2, 1, 0, 0])]), [covM, backM, innerM])));   // 封底：外面（-y）貼封底圖、裡面（+y）是內襯紙
   const SR = mkStack(false, back, ct), rTop = SR.top;
   // 書背：打開時繞書脊中線轉 90°、降到書頁底下（變成書溝底下那一條）。12-11：平裝和舊樣式的書背原本打開後還直直站在書溝中間，一起改成躺平
   const spG = new T.Group(); spG.position.set(0, th / 2, 0); vis.add(spG);
   let spine;
   if (hard) spine = shadow(new T.Mesh(G.bookUvShift(G.bookSpineGeo(th, h, bulge, 1, 0, { hol: 2, bands: L.bandsZ }), uvo), [L.cov, L.spine, L.hol]));   // 圓書背
   else if (L) spine = shadow(new T.Mesh(G.bookUvShift(G.bookMerge([G.bookBox(ct * 1.2, th, h, -ct * .6, th / 2, 0, [0, 1, 0, 0, 0, 0])]), uvo), [L.cov, L.spine]));   // 平裝：平的書背
-  else { spine = shadow(new T.Mesh(new T.BoxGeometry(ct * 1.2, th, h), [covM, spineM, covM, covM, covM, covM])); spine.geometry.translate(-ct * .6, th / 2, 0); }   // 書背的面要朝 -x：BoxGeometry 第 2 個材質是 -x
+  else spine = shadow(new T.Mesh(G.bookMerge([G.bookBox(ct * 1.2, th, h, -ct * .6, th / 2, 0, [0, 1, 0, 0, 0, 0])]), [covM, spineM]));   // 書背的面朝 -x
   spine.position.y = -th / 2; spG.add(spine); nodes.Spine = spine;
   if (o.spiral) spine.visible = false;   // 線圈本沒有書背
   // 書頭布（書頁塊上下兩端靠書背的那一小條花布）
@@ -679,7 +683,7 @@ G.makeBook = o => {
     if (hard) parts.push(G.bookBox(jw + .0004, ct * .55, h, jw / 2 + .0002, th / 2 - ct * .725, 0, 0));
     front.add(shadow(new T.Mesh(G.bookUvShift(G.bookMerge(parts), uvo), [L.cov, L.wear, L.front])));
   } else {
-    const frontCover = new T.Mesh(new T.BoxGeometry(w, ct, h), [covM, covM, frontM, covM, covM, covM]); frontCover.position.set(w / 2, th / 2 - ct / 2, 0); shadow(frontCover); front.add(frontCover);
+    front.add(shadow(new T.Mesh(G.bookMerge([G.bookBox(w, ct, h, w / 2, th / 2 - ct / 2, 0, [0, 0, 1, 2, 0, 0])]), [covM, frontM, innerM])));   // 封面：外面（+y）貼封面圖、裡面（-y）是內襯紙
   }
   const SL = mkStack(true, front, th / 2 - ct), lTop = SL.top;
   if (o.spiral) {

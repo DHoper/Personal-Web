@@ -39,7 +39,7 @@
   const allText = JSON.stringify([OWNER.name, OWNER.nick, OWNER.phone(), CONTENT, typeof VIEWTEXT !== 'undefined' ? VIEWTEXT : null]).replace(/[\x00-\x7f]/g, '') + '展開' + '書桌日報天氣晴陰雨風夜頻道表搖擺慢藍調午後巴薩讀文字收起放回翻面拿起檢視離開起身坐下走近看複製已鍵盤滑鼠只用進入房間裡窗外設定操作回到書架矮櫃門邊閱讀角電話軟木板打字機筆電待辦完空格鉛筆寫著我不在想問什麼就打紙上答案先留好了午後雲量略增宜曬多入轉無濕氣重張易軟有出攜傘家讀雷尤烈遠行緩晨霧處可見近妨強閉壓、。一丁七三丑丙中乙九乾二五亥今代份伐估修倉價元八六分初動十卯友告售四國土填壬子學安客寅小己巳市帶年床庚府座廠廣廿徙忌戊戌拘掃整星時晝曆會月期未栽每民汐沐浴滿潮灸燈牌理甲申癸盟睡祀祭移種第納舊舍色華落號衣裁訂訟詞貘財購辛辰農造酉針鐘長零音類，冬臘正閏';
   const fontJobs = ['900 40px "Noto Serif TC"', '600 40px "Noto Serif TC"', '400 40px "Noto Serif TC"', '400 30px "LXGW WenKai TC"', '700 30px "LXGW WenKai TC"', '400 20px "Courier Prime"', '700 20px "Courier Prime"'];
   // 12-11 書名用的明體（仙人掌明體）：只下載書名、作者用得到的字（書背、封面、扉頁），不是全部內容
-  const titleText = (() => { try { const a = []; (CONTENT.caseBooks || []).forEach(b => b && a.push(b.spine)); (CONTENT.shelfBooks || []).forEach(b => a.push(typeof b === 'string' ? b : b && [b.t, b.a])); (CONTENT.readingList || []).forEach(b => b && a.push([b.title, b.author])); if (typeof RESUME !== 'undefined' && RESUME.journey) RESUME.journey().forEach(j => j && a.push(j.spine)); return (JSON.stringify(a) || '').replace(/[\x00-\x7f]/g, '') + '郵票冊'; } catch (e) { return '郵票冊'; } })();
+  const titleText = (() => { try { const a = []; (CONTENT.caseBooks || []).forEach(b => b && a.push(b.spine)); (CONTENT.shelfBooks || []).forEach(b => a.push(typeof b === 'string' ? b : b && [b.t, b.a])); (CONTENT.readingList || []).forEach(b => b && a.push([b.title, b.author])); a.push((CONTENT.newspaper || {}).mast); if (typeof RESUME !== 'undefined' && RESUME.journey) RESUME.journey().forEach(j => j && a.push(j.spine)); return (JSON.stringify(a) || '').replace(/[\x00-\x7f]/g, '') + '郵票冊'; } catch (e) { return '郵票冊'; } })();
   const mingP = titleText ? document.fonts.load('400 40px "Cactus Classical Serif"', titleText).catch(() => { }) : null;
   const fontsP = Promise.race([Promise.all(fontJobs.map(f => document.fonts.load(f, allText).then(() => { pFont += 1 / fontJobs.length; prog(); })).concat(mingP || [])), new Promise(r => setTimeout(r, 9000))]).catch(() => { });
   await Promise.all([G.loadImages(imgs, p => { pImg = p; prog(); }), fontsP]);
@@ -526,7 +526,8 @@
       holdS += (sT - holdS) * k; syncHold();
       const dist = Math.max(o.d || .5, fitDist(insp.fit || .3, 1.12, insp.fitH || 0) + (insp.depth || 0) / 2, (insp.fit || .3) / 2 / (ht * Math.max(.4, 1 - pw)) * 1.12 + (insp.depth || 0) / 2);
       // 12-10 晚 使用者：「手機檢視物品都很容易被擠到上面，下方文字不該擠到物件空間，應該是上浮一層」→ 手機的文字面板只浮在上層，拿在手上的東西不再往上推、不再退遠
-      const dd = dist, up = 0;
+      // 12-11 例外：整張白紙的大東西（報紙）在手機直拿時會蓋住底下的名稱和說明（白字壓白紙）→ 個別物件可以給 inspect.upT（往上挪，單位＝半個畫面高）、farT（退遠的倍數）；其他東西照舊
+      const pt = TOUCH && innerHeight > innerWidth, dd = dist * (pt && o.farT || 1), up = pt && o.upT ? o.upT * Math.tan(cam.fov * Math.PI / 360) * dd * insp.zoom : 0;
       tmpV.set(0, up, -dd * insp.zoom).applyQuaternion(cam.quaternion).add(cam.position);
       if (insp.ctr) insp.c.lerp(tmpV, k); else obj.position.lerp(tmpV, k);
       if (!drag && (Math.abs(insp.vx) + Math.abs(insp.vy)) > .3) { rotQ(insp.vx * dt * 60, insp.vy * dt * 60); const f = Math.pow(.8, dt * 60); insp.vx *= f; insp.vy *= f; }
