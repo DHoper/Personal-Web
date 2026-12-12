@@ -1065,7 +1065,8 @@ G.buildWorld = () => {
 
   // ---- 馬克杯：右手邊，坐著拿得到、熱氣看得到。只摸，不喝（那是主人的咖啡） ----
   // 12-10 使用者：「杯子那邊穿模」→ 原本 (.24,-1.50) 跟資料夾右緣（x 到 .24）疊在一起；移到資料夾和詩冊（x .42 起）中間的空位
-  const mug = onDesk(.31, -1.30, -1.35);   // 12-12 使用者：「有些物體都放在快掉下去」→ 杯底原本貼著桌緣（0.3 公分）→ 往裡收到 8 公分，杯耳轉到右手邊
+  const mug = onDesk(.432, -1.60, -1.35);   // 12-12 使用者：「印章和印章卡為啥不放一起」→ 杯子讓位給印台印章，搬到資料夾和檯燈中間（燈光底下）；杯耳朝前
+  //   // 12-12 使用者：「有些物體都放在快掉下去」→ 杯底原本貼著桌緣（0.3 公分）→ 往裡收到 8 公分，杯耳轉到右手邊
   const mugM = M(0xf4efe4, { roughness: .35 });
   const mugBody = cyl(.038, .034, .092, mugM, mug, 0, .046, 0);
   const handle = new T.Mesh(new T.TorusGeometry(.024, .007, 10, 20, Math.PI), mugM); handle.position.set(.04, .05, 0); handle.rotation.z = -Math.PI / 2; handle.castShadow = true; mug.add(handle);
@@ -1079,14 +1080,21 @@ G.buildWorld = () => {
   W.anim.push((dt, t) => { W.steam.forEach(s => { const k = (t * .35 + s.ph) % 1; s.sp.position.set(Math.sin(t + s.ph * 6) * .01, .1 + k * .12, 0); s.sp.material.opacity = W.mug.level > 0 ? Math.sin(k * Math.PI) * .45 : 0; s.sp.scale.set(.05 + k * .04, .09 + k * .05, 1); }); });
 
   // ---- 印台 + 馬來貘印章 ----
-  // 12-12 使用者：「放在邊緣」→ 印台、印章原本擺在桌子最右邊；移到資料夾和檯燈中間的空位（燈光底下）
-  const ink = G.node(onDesk(.432, -1.60), 'ink_pad');
+  // 12-12 使用者：「放在邊緣」「印章和印章卡為啥不放一起」→ 印台、印章擺在蓋章卡右邊，三樣一組
+  const ink = G.node(onDesk(.296, -1.305), 'ink_pad');
   cyl(.04, .04, .018, M(0x8a8f96, { metalness: .6, roughness: .35 }), ink, 0, .009, 0);
   cyl(.034, .034, .002, M(0xa3362c, { roughness: .9 }), ink, 0, .019, 0);
   reg(ink, { id: 'inkpad', zone: 'desk', name: '印台', verb: '拿起', kind: 'inspect', inspect: { d: .3, s: 1.6, yaw: -.3, pitch: .8 } });   // 12-11：原本拿起來是正側面一條鐵邊，俯一點才看得到印泥
-  const stp = G.node(onDesk(.445, -1.685), 'stamp');
+  const stp = G.node(onDesk(.362, -1.31), 'stamp'); stp.scale.setScalar(.62);   // 12-12 使用者：「印章為啥不是圓形 印章卡明明是圓形」→ 印面原本 4.4 公分、蓋出來是一張方形郵票圖；縮成印面約 2.2 公分（剛好蓋進卡上的圓格），印子改成圓形朱印
   cyl(.016, .022, .02, M(0x6b4a33), stp, 0, .01, 0); cyl(.012, .014, .05, M(0x8a5a3a, { roughness: .5 }), stp, 0, .045, 0); ball(.018, M(0x8a5a3a, { roughness: .5 }), stp, 0, .075, 0);
-  const stampTex = G.tex('stamp-tapir.webp'); const decalM = new T.MeshBasicMaterial({ map: stampTex, transparent: true, opacity: .8, color: 0xd9776a, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  // 圓形朱印：外粗內細兩圈＋睡著的馬來貘（取郵票圖中間那隻貘，深色的地方上墨、白色鞍背留白），墨色有一點斑駁
+  const stampC = canvas(256, 256, (g, w) => { const im = G.IMG['stamp-tapir.webp'], IN = [176, 46, 38];
+    const t = canvas(196, 196, h => { h.save(); h.beginPath(); h.arc(98, 98, 90, 0, 7); h.clip(); h.fillStyle = '#fff'; h.fillRect(0, 0, 196, 196); if (im) h.drawImage(im, 24, 22, 212, 146, -4, 30, 204, 140); h.restore();
+      const d = h.getImageData(0, 0, 196, 196), p = d.data; let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < p.length; i += 4) { const L = .3 * p[i] + .59 * p[i + 1] + .11 * p[i + 2], a = Math.max(0, Math.min(1, (128 - L) / 50)) * p[i + 3] / 255; p[i] = IN[0]; p[i + 1] = IN[1]; p[i + 2] = IN[2]; p[i + 3] = 255 * a * (.72 + .28 * R()); }
+      h.putImageData(d, 0, 0); });
+    g.drawImage(t, 30, 30); g.strokeStyle = 'rgba(176,46,38,.92)'; g.lineWidth = 11; g.beginPath(); g.arc(w / 2, w / 2, 120, 0, 7); g.stroke(); g.lineWidth = 3; g.beginPath(); g.arc(w / 2, w / 2, 106, 0, 7); g.stroke(); });
+  const decalM = new T.MeshBasicMaterial({ map: G.texFrom(stampC), transparent: true, opacity: .88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   // 12-09：蓋章卡（一疊小卡，最上面一張）：印子只蓋在卡上 3×3 的格位、掛在卡片底下（拿起卡片會跟著走）；蓋滿 9 個換一張新的
   const sCard = onDesk(.165, -1.305, .1);
   // 卡面原本是一張什麼都沒印的素色卡，拿起來或檢視時只看到一片白 → 印上細框和九個蓋章的格位（位置跟下面蓋章的 3×3 格位一致）
@@ -1113,7 +1121,7 @@ G.buildWorld = () => {
     const go = E(c(.1, .52)) - E(c(.96, 1.4)), h = s.home, x = h.x + (s.at[0] - h.x) * go, z = h.z + (s.at[1] - h.z) * go;
     const y = h.y + UP * E(c(0, .22)) - (UP - SCH) * c(.5, .62) ** 2 + (UP - SCH) * E(c(.76, .98)) - UP * E(c(1.3, 1.54));
     stp.position.set(x, y, z);
-    if (k > .62 && !s.done) { s.done = 1; AU.play('stamp', [x, TOPY, z]); const d = plane(.034, .024, decalM, sCard, s.slot.x, SCH + .0006 + W.decals.length * .00005, s.slot.z); d.rotation.x = -Math.PI / 2; d.rotation.z = rnd(-.25, .25); W.decals.push(d); G.say(W.decals.length >= 9 ? 'stampFull' : 'stamp', { once: W.decals.length < 9 }); }
+    if (k > .62 && !s.done) { s.done = 1; AU.play('stamp', [x, TOPY, z]); const d = plane(.0225, .0225, decalM, sCard, s.slot.x, SCH + .0006 + W.decals.length * .00005, s.slot.z); d.rotation.x = -Math.PI / 2; d.rotation.z = rnd(-.25, .25); W.decals.push(d); G.say(W.decals.length >= 9 ? 'stampFull' : 'stamp', { once: W.decals.length < 9 }); }
     if (k > 1.54) { s.t = -1; s.done = 0; stp.position.copy(h); }
   });
 

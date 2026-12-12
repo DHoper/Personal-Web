@@ -1,6 +1,6 @@
 /* Koros Studio 3D — 時間與天氣（12-09）
    選單可以切換時間（清晨／白天／黃昏／夜晚）與天氣（晴／多雲／陰／雨／雷雨／霧）。
-   預設「比照真實世界」：時間照訪客自己的時鐘，天氣抓 Open-Meteo（不跳定位詢問；已經允許過定位才用所在地，否則用台北）。
+   預設「比照真實世界」：時間照訪客自己的時鐘，天氣抓 Open-Meteo（不跳定位詢問；已經允許過定位才用所在地，否則用台中＝房間主人住的地方）。
    對外：G.setTime(phase|'real', instant)、G.setWeather(kind|'real', instant)、G.envState()。 */
 (() => {
   const ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -34,18 +34,21 @@
   // WMO 天氣代碼 → 選項
   const wmo = (c, cc, pr) => {
     if (c >= 95) return 'storm';
-    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+    // 12-12 使用者：「明明現在外面都大太陽 遊戲卻在下雨」→ 原本抓台北、而且「小毛毛雨」(51) 也算下雨。
+    // 預設地點改台中；小毛毛雨、降雨量不到 0.5 毫米算陰天（窗外下大雨的畫面要真的在下雨才出現）
+    if ((c >= 53 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+    if (c === 51) return 'overcast';
     if (c >= 71 && c <= 86) return 'overcast';           // 下雪：這裡沒有雪景，先當陰天
     if (c === 45 || c === 48) return 'fog';
-    if (pr > .2) return 'rain';
+    if (pr >= .5) return 'rain';
     if (c === 3) return 'overcast';
     if (c === 2) return 'cloudy';
     return cc > 60 ? 'cloudy' : 'sunny';
   };
 
   /* ---------- 實際天氣（Open-Meteo，不用金鑰） ---------- */
-  const REAL = G.REALWX = { kind: null, place: '台北', ok: false, done: false };
-  const CK = 'koros3d-wx', TPE = { lat: 25.03, lon: 121.56, place: '台北' };
+  const REAL = G.REALWX = { kind: null, place: '台中', ok: false, done: false };
+  const CK = 'koros3d-wx2', TPE = { lat: 24.15, lon: 120.67, place: '台中' };   // 快取鍵換新：舊版存的台北天氣不再沿用
   async function where() {
     try {
       if (navigator.permissions && navigator.geolocation) {
@@ -265,11 +268,11 @@ float rainL(vec2 p, float t, float sp) {
       if (instant) { lerpKeys.forEach(k => cur[k] = tgt[k]); lampsNow(); }
       G.envUI && G.envUI();
     };
-    // 舊的介面：測試腳本還在用。它們要的是「固定的白天／夜晚」，所以天氣也固定成晴，截圖才不會跟著台北當下天氣變
+    // 舊的介面：測試腳本還在用。它們要的是「固定的白天／夜晚」，所以天氣也固定成晴，截圖才不會跟著當下天氣變
     G.setNight = (n, instant) => { G.setTime(n ? 'night' : 'day', instant); G.setWeather('sunny', instant); };
     G.envState = () => ({ time: mode.time, weather: mode.weather, phase: phaseOf(sNow), kind, label: { time: TIMES[mode.time], weather: KINDS[kind] }, real: { place: REAL.place, kind: REAL.kind, ok: REAL.ok, done: REAL.done, err: REAL.err, phase: phaseOf(solar()) }, lamp: W.lamp.on, k: Object.assign({}, cur) });
     G.envAudio = audio;
-    // 「比照真實世界」那一行：台北・多雲・19:06（抓不到天氣就只寫地點和時間，不把失敗秀給訪客看）
+    // 「比照真實世界」那一行：台中・多雲・19:06（抓不到天氣就只寫地點和時間，不把失敗秀給訪客看）
     G.envNowText = () => {
       const d = new Date(), hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
       if (!REAL.done) return `${REAL.place}・查詢中・${hm}`;
