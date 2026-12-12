@@ -34,6 +34,12 @@ body.mouse #lyr{left:auto;right:calc(72px + env(safe-area-inset-right));transfor
 body.mouse #toast.on ~ #lyr{top:calc(84px + env(safe-area-inset-top))}
 body.mouse #lyr.on{transform:translate(0,0)}
 body.mouse[data-state=focus] #lyr,body.mouse[data-state=focus] #toast.on ~ #lyr{top:calc(134px + env(safe-area-inset-top))}
+/* 12-12 使用者：「電腦版字幕似乎不太明顯」（歌詞、收音機）→ 位置照 12-10 留在右上，但原本 20px、沒有底，壓在窗戶亮處看不清楚：
+   電腦兩種模式都改：中文放大到 26px、原文 16px；底下墊一條半透明暗底，兩端（滑鼠模式只有左端）淡出 */
+body:not(.touch) #lyr{padding:10px 60px 13px;background:rgba(14,9,6,.56);-webkit-mask-image:linear-gradient(to right,transparent,#000 60px,#000 calc(100% - 60px),transparent);mask-image:linear-gradient(to right,transparent,#000 60px,#000 calc(100% - 60px),transparent);text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 14px rgba(0,0,0,.6)}
+body:not(.touch) #lyr b{font-size:26px;line-height:1.45}
+body:not(.touch) #lyr span{font-size:16px;color:rgba(244,232,210,.9)}
+body.mouse #lyr{padding:10px 20px 13px 64px;max-width:min(780px,58vw);background:rgba(14,9,6,.56);-webkit-mask-image:linear-gradient(to right,transparent,#000 64px);mask-image:linear-gradient(to right,transparent,#000 64px);border-radius:4px;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 14px rgba(0,0,0,.6)}
 @media (max-width:700px){#lyr span{font-size:12px}#lyr b{font-size:16px}}
 </style>
 </head>
