@@ -431,10 +431,27 @@ G.buildWorld = () => {
     const s = new T.Shape(); s.moveTo(.047, 0); s.lineTo(.047, .0115); s.lineTo(.0505, .0115); s.lineTo(.0505, .0075); s.lineTo(.0535, .0075); s.lineTo(.0535, .0115); s.lineTo(.059, .0115); s.lineTo(.059, .0045); s.lineTo(.0565, .0045); s.lineTo(.0565, 0); s.closePath();
     const bg = new T.ExtrudeGeometry(s, { depth: .0026, bevelEnabled: false }); bg.rotateX(Math.PI / 2); kb(new T.Mesh(bg, brass), 0, .0013, 0); }
   // 鑰匙紙牌：綁在鑰匙環上的一小張紙（打孔那頭朝鑰匙）
-  const tagC = canvas(200, 130, (g, w, h) => { G.paperFill(g, w, h, '#efe4cc'); g.strokeStyle = 'rgba(80,60,40,.5)'; g.lineWidth = 3; g.beginPath(); g.arc(22, h / 2, 9, 0, 7); g.stroke(); g.fillStyle = '#3b3128'; g.font = `22px ${FONT.hand}`; text(g, C.key || '', 44, 40, 146, 28, { max: 3 }); });
-  const tag = plane(.034, .022, M(0xffffff, { map: G.texFrom(tagC), roughness: .9, side: T.DoubleSide }), key, -.034, -.0021, .006); tag.rotation.x = -Math.PI / 2; tag.rotation.z = Math.PI - .2;
+  // 12-14：原本是一片沒有厚度感的白色長方形、孔是畫上去的圈 → 馬尼拉紙吊牌：孔那頭兩個角裁掉、孔真的打穿、孔邊一圈紅褐色補強紙環、邊緣摸舊、一道折痕；牌身微微翹起。背面不印字（原本背面是正面的鏡像）
+  const TGK = HI2 ? 2 : 1, tagDraw = t => canvas(200 * TGK, 130 * TGK, g => { const w = 200, h = 130, cy = h / 2; g.scale(TGK, TGK); let s = 4177; const R = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const outline = () => { g.beginPath(); g.moveTo(20, 0); g.lineTo(w, 0); g.lineTo(w, h); g.lineTo(20, h); g.lineTo(0, h - 22); g.lineTo(0, 22); g.closePath(); };
+    g.save(); outline(); g.clip();
+    G.paperFill(g, w, h, '#e6d3a8'); g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(214,186,134,.75)'; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 9; k++) { const x = R() * w, y = R() * h, r = 14 + R() * 30, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(120,88,44,${.05 + R() * .07})`); gr.addColorStop(1, 'rgba(120,88,44,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }   // 放久了的深淺
+    g.globalCompositeOperation = 'source-over';
+    outline(); g.strokeStyle = 'rgba(96,68,34,.26)'; g.lineWidth = 6; g.stroke(); g.strokeStyle = 'rgba(70,48,24,.22)'; g.lineWidth = 1.6; g.stroke();   // 邊緣摸舊（描在裁切線上，只留裡面那一半）
+    g.strokeStyle = 'rgba(255,248,226,.22)'; g.lineWidth = .8; g.beginPath(); g.moveTo(121, 0); g.lineTo(104, h); g.stroke(); g.strokeStyle = 'rgba(80,56,28,.16)'; g.beginPath(); g.moveTo(122.2, 0); g.lineTo(105.2, h); g.stroke();   // 一道折過的痕
+    g.restore();
+    g.fillStyle = '#8f4a36'; g.beginPath(); g.arc(24, cy, 14, 0, 7); g.fill();                                                                                  // 孔邊的補強紙環
+    g.strokeStyle = 'rgba(52,22,14,.5)'; g.lineWidth = 1; g.beginPath(); g.arc(24, cy, 14, 0, 7); g.stroke();
+    g.strokeStyle = 'rgba(255,214,190,.2)'; g.lineWidth = 1.2; g.beginPath(); g.arc(24, cy, 12.3, 3.4, 5.2); g.stroke();
+    g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(24, cy, 6.5, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';              // 孔打穿
+    if (t) { g.fillStyle = '#3b3128'; g.font = `22px ${FONT.hand}`; text(g, t, 46, 40, 144, 28, { max: 3 }); } });
+  const tagG = new T.PlaneGeometry(.034, .022, 10, 4); { const p = tagG.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / .034 + .5; p.setZ(i, .0022 * u * u + .0007 * u * p.getY(i) / .011); } tagG.computeVertexNormals(); }
+  const tagTxt = filled(C.key) ? C.key : '', tagPn = G.paperNormal ? G.paperNormal() : null, tagMat = (t, side) => M(0xffffff, Object.assign({ map: G.texFrom(tagDraw(t)), roughness: .92, alphaTest: .5, side }, tagPn ? { normalMap: tagPn, normalScale: new T.Vector2(.3, .3) } : {}));
+  const tag = new T.Mesh(tagG, tagMat(tagTxt, tagTxt ? T.FrontSide : T.DoubleSide)); tag.position.set(-.034, -.0021, .006); tag.rotation.x = -Math.PI / 2; tag.rotation.z = Math.PI - .2; tag.castShadow = tag.receiveShadow = true; key.add(tag);
+  if (tagTxt) { const tb = new T.Mesh(tagG, tagMat('', T.BackSide)); tb.position.copy(tag.position); tb.rotation.copy(tag.rotation); key.add(tb); }
   { const c = new T.CatmullRomCurve3([[-.0118, .0012, .001], [-.0155, .0016, .0035], [-.019, -.0002, .0068], [-.0212, -.0013, .0085], [-.0185, -.0012, .0105], [-.0135, .0002, .0075], [-.0108, .0012, .0035]].map(p => new T.Vector3(...p)));
-    const o = new T.Mesh(new T.TubeGeometry(c, 28, .00035, 4, false), M(0xb59a6a, { roughness: 1 })); o.castShadow = true; key.add(o); }
+    const o = new T.Mesh(new T.TubeGeometry(c, 28, .00035, 4, false), M(0xb59a6a, { roughness: 1 })); o.material.color.convertSRGBToLinear(); o.castShadow = true; key.add(o); }
   reg(key, { id: 'key', zone: 'desk', inDrawer: 1, name: '備用鑰匙', verb: '拿起', kind: 'inspect', inspect: { d: .25, s: 2.2, face: 1 }, card: () => ({ t: '備用鑰匙', sub: '紙牌上寫著', body: `<p class="hand">${esc(C.key)}</p>` }) });
 
   // 12-10 使用者：「頻道表位置很怪 移除」→ 拿掉（收音機改放老唱片，按一下換下一首，歌名直接跳在畫面上）
