@@ -350,6 +350,7 @@ G.buildWorld = () => {
       const o = sh(new T.Mesh(g, tm)); o.position.y = DOCH + .0006; o.rotation.y = Math.PI / 2 + .035; docs.add(o); }
     // 麻繩：短邊、長邊各繞一圈，交叉的地方打一個結，兩條繩頭散在紙上
     const twM = M(0x9c7f4e, { roughness: 1 }), XA = .03, ZB = -.035, HT = DOCH + .0012;
+    twM.color.convertSRGBToLinear();   // 12-14：原本被當線性值畫成近白色，像橡皮筋
     const ring = (half, to) => { const r = .0035, q = [], arc = (cx, cy, a0) => { for (let k = 0; k <= 3; k++) { const a = a0 + k * Math.PI / 6; q.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } };
       arc(half - r, r, -Math.PI / 2); q.push([half, HT / 2]); arc(half - r, HT - r, 0); q.push([half / 2, HT], [0, HT], [-half / 2, HT]); arc(-half + r, HT - r, Math.PI / 2); q.push([-half, HT / 2]); arc(-half + r, r, Math.PI); q.push([-half / 2, 0], [0, 0], [half / 2, 0]);
       docs.add(sh(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(q.map(([u, v]) => to(u, v + .0009)), true, 'catmullrom', .2), 120, .0011, 6, true), twM))); };
@@ -358,10 +359,7 @@ G.buildWorld = () => {
       [[1, .5], [-1, -.3]].forEach(([sx, sz]) => { const c = new T.CatmullRomCurve3([[0, .002, 0], [.008 * sx, .0025, .005 * sz], [.02 * sx, .0006, .013 * sz], [.031 * sx, .0002, .011 * sz]].map(([x, y, z]) => new T.Vector3(XA + x, HT + y - .0002, ZB + z)));
         docs.add(sh(new T.Mesh(new T.TubeGeometry(c, 16, .001, 6, false), twM))); }); }
     // ---- 一枝黃鉛筆：六角桿、削過的筆尖、金屬箍、橡皮擦頭；靠著那疊稿紙的右邊 ----
-    { const pc = dKeep(group(drawer, .003, FL + .0038, -.100, Math.PI / 2 - .12)), seg = (rt, rb, x0, x1, m, n = 6) => { const o = sh(new T.Mesh(new T.CylinderGeometry(rt, rb, x1 - x0, n), m)); o.rotation.z = -Math.PI / 2; o.position.x = (x0 + x1) / 2; pc.add(o); };
-      const fer = M(0xc9b27a, { metalness: .8, roughness: .35 });
-      seg(.0033, .0033, -.084, -.076, M(0xd98a8a, { roughness: .95 }), 14); seg(.0035, .0035, -.076, -.064, fer, 16); seg(.0037, .0037, -.074, -.073, fer, 16); seg(.0037, .0037, -.068, -.067, fer, 16);
-      seg(.0036, .0036, -.064, .066, M(0xd9a43a, { roughness: .45 })); seg(.0011, .0036, .066, .080, M(0xd8b98a, { roughness: .85 })); seg(.0002, .0011, .080, .084, M(0x2a2a2c, { roughness: .5, metalness: .3 }), 8); }
+    W.dwPen = dKeep(group(drawer, .003, FL + .0038, -.100, Math.PI / 2 - .12));   // 12-14：原本在這裡用素色圓柱拼，顏色洗成奶油色 → 只留位置，筆在下面「鉛筆 + 筆筒」那段用 makePencil 做（跟書桌那幾支同一套）
     // ---- 能拿起來看的小物（id drawer.*，說明在 viewtext.js） ----
     const at = (p, x, y, z, ry = 0, rx = 0, rz = 0) => { const g = dKeep(group(p, x, y, z, ry)); g.rotation.x = rx; g.rotation.z = rz; return g; };
     const item = (id, name, x, y, z, ry, s = 1.6) => { const g = dKeep(group(drawer, x, y, z, ry)); g.userData.drawerItem = { id, name, s }; return g; };
@@ -1049,7 +1047,7 @@ G.buildWorld = () => {
 
   // ---- 鉛筆 + 筆筒 ----
   // 12-11 精修：原本是六邊的圓柱上色（稜線被平滑法線抹圓）、桿上沒有字 → 六角桿稜線分明的亮漆、桿尾燙金的硬度標記（刻字的文案填了就一起燙上去）、削出來的圓錐木頭和石墨筆芯、銅箍兩道壓紋、用過的橡皮擦
-  const PENCILS = C.pencils || [], PEN_COL = ['#2f4a3a', '#b98a3a', '#3c5a7a', '#7a3b33'], PK = HI2 ? 2 : 1;
+  const PENCILS = C.pencils || [], PEN_COL = ['#2f4a3a', '#b98a3a', '#3c5a7a', '#7a3b33', '#b98a3a'], PK = HI2 ? 2 : 1;
   const pencilM = PEN_COL.map((col, ci) => { const pe = PENCILS[ci - 1] || [], mark = /^[\x20-\x7e]+$/.test(pe[0] || '') ? pe[0] : '', carve = filled(pe[1]) ? pe[1] : '';
     const t = G.texFrom(canvas(60 * PK, 320 * PK, g => { g.scale(PK, PK); const w = 60, h = 320; let s = 77 + ci * 131; const R = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
       g.fillStyle = col; g.fillRect(0, 0, w, h);
@@ -1065,6 +1063,7 @@ G.buildWorld = () => {
   const penG = { body: new T.CylinderGeometry(.0045, .0045, .16, 6), cone: new T.CylinderGeometry(.0012, .0039, .02, 20, 1, true), lead: new T.CylinderGeometry(.00025, .0012, .0065, 12), fer: new T.CylinderGeometry(.0047, .0047, .012, 20), ring: new T.TorusGeometry(.00475, .00032, 6, 20), er: new T.CylinderGeometry(.0044, .004, .0085, 16) };
   const makePencil = (p, col) => { const g = group(p), add = (geo, m, y) => { const o = new T.Mesh(geo, m); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
     add(penG.body, col, 0); add(penG.cone, woodTip, .09); add(penG.lead, lead, .10325); add(penG.fer, brass, -.083); [-.0805, -.0855].forEach(y => { add(penG.ring, brass, y).rotation.x = Math.PI / 2; }); add(penG.er, eraserM, -.09325); return g; };
+  { const pk = makePencil(W.dwPen, pencilM[4]); pk.rotation.z = -Math.PI / 2; pk.scale.set(.85, .84, .85); pk.position.set(-.004, -.0005, 0); }   // 抽屜裡那支黃鉛筆（位置在抽屜那段定的；這支沒有刻字）
   const cup = G.node(onDesk(.05, -1.655), 'pencil_cup');   // 12-10 使用者：「筆筒位置很怪」→ 原本 (.10,-1.93) 孤零零貼在桌子後緣；移到筆電後面、躺著的鉛筆旁邊、檯燈左邊，跟文具湊在一起
   cyl(.036, .032, .1, M(0x8fa8b4, { roughness: .3, metalness: .1, transparent: true, opacity: .55 }), cup, 0, .05, 0);
   for (let i = 0; i < 4; i++) { const pp = makePencil(cup, pencilM[i]); pp.position.set(Math.cos(i * 1.6) * .015, .1, Math.sin(i * 1.6) * .015); pp.rotation.set(Math.sin(i * 2) * .18, 0, Math.cos(i * 2) * .18); }
