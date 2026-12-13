@@ -1635,14 +1635,10 @@ G.buildWorld = () => {
     { const sh2 = m => { m.castShadow = m.receiveShadow = true; pad.add(m); return m; }, pn = G.paperNormal ? G.paperNormal() : null;
       sh2(new T.Mesh(G.bookMerge([G.bookBox(.079, .0014, .106, 0, .0007, 0, 0)]), M(0xffffff, { map: G.texFrom(nbBack), roughness: .95 })));   // 灰紙板底，比紙大一圈（跟筆記本封底同一張紙板圖）
       sh2(new T.Mesh(G.bookMerge([G.bookBox(.074, .0098, .1, 0, .0063, .001, 0)]), G.bookPagesMat('#f1e9d6')));   // 一疊紙
-      sh2(new T.Mesh(G.bookMerge([G.bookBox(.0746, .0104, .0075, 0, .0066, -.0458, 0)]), M(0x5c241c, { roughness: .9 })));   // 頂端的布膠（包住上緣）
+      sh2(new T.Mesh(G.bookMerge([G.bookBox(.0746, .0104, .0075, 0, .0066, -.0458, 0)]), M(0x240705, { roughness: .9 })));   // 頂端的布膠（12-14：0x5c241c 被當線性值畫成粉褐色 → 壓深）（包住上緣）
       const pt = plane(.074, .1, M(0xffffff, Object.assign({ map: G.texFrom(padC), roughness: .92 }, pn ? { normalMap: pn, normalScale: new T.Vector2(.3, .3) } : {})), pad, 0, .01125, .001); pt.rotation.x = -Math.PI / 2; pt.receiveShadow = true; }
-    { const pen = group(pad, .054, .0035, .005, .12), penW = M(0xd9a43a, { roughness: .55 });   // 鉛筆：六角桿、削過的木頭與筆芯、金屬箍、橡皮擦
-      cyl(.0035, .0035, .15, penW, pen, 0, 0, 0, 6).rotation.x = Math.PI / 2;
-      cyl(.0035, .0009, .014, M(0xe7cfa6, { roughness: .8 }), pen, 0, 0, -.082, 6).rotation.x = -Math.PI / 2;
-      cyl(.0009, .0002, .004, M(0x2a2a2c, { roughness: .5 }), pen, 0, 0, -.091, 6).rotation.x = -Math.PI / 2;
-      cyl(.0037, .0037, .008, M(0xb9b2a0, { metalness: .8, roughness: .35 }), pen, 0, 0, .079).rotation.x = Math.PI / 2;
-      cyl(.0035, .0035, .009, M(0xd98a8a, { roughness: .9 }), pen, 0, 0, .0875).rotation.x = Math.PI / 2;
+    { const pen = group(pad, .054, .0032, .005, .12), pk = makePencil(pen, pencilM[0]);   // 12-14：原本是素色六角柱、顏色洗成奶油色 → 跟書桌那幾支同一套做法（亮漆六角桿、銅箍、削過的筆尖），用短了的一支，平的那面躺在桌上
+      pk.rotation.set(0, -Math.PI / 2, Math.PI / 2); pk.scale.set(.8, .84, .8);
       S.attach(pen); }   // 留在桌上：拿起便條時不跟著走（原本斜插出畫面）
     reg(pad, { id: 'phonepad', zone: 'reading', name: '電話留言便條', verb: '檢視', kind: 'view' });
     // 12-10 使用者：「電話旁可以放個電話本之類的」（原本那本皮面通訊錄 9×13 公分，從房間中央看不出來）→ 放大成真的電話簿：14×20 公分、3.4 公分厚，
