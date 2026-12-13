@@ -980,7 +980,8 @@ G.buildWorld = () => {
     const fi = new T.Mesh(fg(1 - 320 / 500, 179 / 500), evInM), fo = new T.Mesh(fg(1 - 640 / 820, 179 / 820), evOutBM); flapM.add(fi, fo); evNoSh.push(fi, fo); }
   flapM.rotation.x = Math.PI / 2; // 蓋上時朝前
   // 12-10：封蠟拆信時裂成兩半，還黏在信封上（旁白：「紅蠟封口裂成兩半」）。12-11：邊緣不規則的蠟餅、鼓邊，中間一道鋸齒裂縫
-  { const waxM = M(0x4a0b08, { roughness: .66 }), seal = group(ev, 0, .0023, .01), R0 = .0108, rr = a => R0 * (1 + .07 * Math.sin(a * 3 + 1) + .05 * Math.sin(a * 5 + 2.2) + .03 * Math.sin(a * 9));
+  { const waxM = M(0x2c0605, { roughness: .6 }),   // 12-14：0x4a0b08 在桌上逆光看是粉紅色（這版 three 把十六進位色直接當線性值）→ 壓深
+     seal = group(ev, 0, .0023, .01), R0 = .0108, rr = a => R0 * (1 + .07 * Math.sin(a * 3 + 1) + .05 * Math.sin(a * 5 + 2.2) + .03 * Math.sin(a * 9));
     const crack = [[-.62, .07], [-.3, -.05], [.05, .09], [.38, -.04], [.7, .06]];
     [0, 1].forEach(s => { const sh = new T.Shape(), a0 = s ? Math.PI : 0;
       for (let i = 0; i <= 18; i++) { const a = a0 + i / 18 * Math.PI, r = rr(a); if (i) sh.lineTo(Math.cos(a) * r, Math.sin(a) * r); else sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -1277,7 +1278,7 @@ G.buildWorld = () => {
     geo.computeVertexNormals(); return geo; };
   // 推釘：塑膠握柄＋圓頭，斜一點插進軟木
   const pushPin = (parent, x, y, col, tilt = .25) => { const pg = group(parent, x, y, .002); pg.rotation.x = -tilt; pg.rotation.z = (x * 37 % 1) - .5;
-    const pm = M(col, { roughness: .35 }); cyl(.0016, .0016, .006, M(0xc8c8c8, { metalness: .9, roughness: .3 }), pg, 0, 0, .002).rotation.x = Math.PI / 2;
+    const pm = M(col, { roughness: .35 }); pm.color.convertSRGBToLinear();   /* 12-14：顏色原本被當線性值，紅變粉紅、綠變薄荷 */ cyl(.0016, .0016, .006, M(0xc8c8c8, { metalness: .9, roughness: .3 }), pg, 0, 0, .002).rotation.x = Math.PI / 2;
     cyl(.0055, .0045, .005, pm, pg, 0, 0, .007).rotation.x = Math.PI / 2; cyl(.0035, .0035, .007, pm, pg, 0, 0, .012).rotation.x = Math.PI / 2; ball(.006, pm, pg, 0, 0, .017, 1, 1, .55).castShadow = true; return pg; };
   // 12-09：4 張便條，一張一個領域。正面手寫標題＋一張程式畫的圖（看圖就知道是哪種事），背面是一次實際的狀況（F 翻面）
   // 圖釘顏色＝書架頂層工作筆記書背膠帶的顏色（W.PIN 共用）
