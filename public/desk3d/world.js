@@ -1197,10 +1197,23 @@ G.buildWorld = () => {
   // 改成模型載入後用射線量窩的表面，縫在人走得到的那一側（朝爐火前面）的窩邊上緣，布面跟著窩邊起伏，站著低頭就讀得到
   {
     const nm = filled(C.tapirName) ? String(C.tapirName) : '';
-    const tagC = canvas(320, 128, (g, w, h) => { g.fillStyle = '#efe6d2'; g.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 3) { g.fillStyle = 'rgba(120,100,70,.07)'; g.fillRect(0, y, w, 1); } for (let x = 0; x < w; x += 3) { g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x, 0, 1, h); }   // 棉布織紋
-      g.strokeStyle = '#8a3a2e'; g.lineWidth = 3; g.setLineDash([9, 6]); g.strokeRect(10, 10, w - 20, h - 20); g.setLineDash([]);   // 車縫線
-      if (nm) { g.fillStyle = '#2a3550'; g.font = `700 ${nm.length > 3 ? 54 : 80}px ${FONT.hand}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(nm.slice(0, 6), w / 2, h / 2 + 3); } });
+    // 12-14：原本是一塊純白底、紅虛線框、麥克筆字的牌子，近看像貼紙 → 棉布布標：本色棉布經緯、四邊摺邊、一針一針的車縫線、名字是緞面繡（斜的繡線、微微浮起）
+    const BTK = HI2 ? 2 : 1, tagC = canvas(320 * BTK, 128 * BTK, g => { const w = 320, h = 128; g.scale(BTK, BTK); let s = 9241; const R = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+      g.fillStyle = '#d6c8aa'; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(92,74,48,${.05 + R() * .09})`; g.fillRect(0, y, w, 1); }
+      for (let x = 0; x < w; x += 2) { g.fillStyle = `rgba(255,250,236,${.04 + R() * .1})`; g.fillRect(x, 0, 1, h); }                                         // 棉布經緯
+      for (let k = 0; k < 10; k++) { const x = R() * w, y = R() * h, r = 20 + R() * 46, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(96,74,44,${.04 + R() * .06})`); gr.addColorStop(1, 'rgba(96,74,44,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }   // 用久了的深淺
+      g.strokeStyle = 'rgba(70,52,30,.2)'; g.lineWidth = 7; g.strokeRect(0, 0, w, h); g.strokeStyle = 'rgba(255,248,230,.16)'; g.lineWidth = 1; g.strokeRect(4.5, 4.5, w - 9, h - 9);   // 四邊往裡摺的摺邊
+      const ln = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+      const stitch = (x0, y0, x1, y1) => { const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 12.5), dx = (x1 - x0) / n, dy = (y1 - y0) / n; g.lineCap = 'round';
+        for (let k = 0; k < n; k++) { const j = (R() - .5) * .9, ax = x0 + dx * (k + .16) + (dy ? j : 0), ay = y0 + dy * (k + .16) + (dx ? j : 0), bx = x0 + dx * (k + .82) + (dy ? j : 0), by = y0 + dy * (k + .82) + (dx ? j : 0);
+          g.strokeStyle = 'rgba(40,24,14,.34)'; g.lineWidth = 3.2; ln(ax + .5, ay + 1.1, bx + .5, by + 1.1);       // 線壓進布裡的影子
+          g.strokeStyle = '#7a2e25'; g.lineWidth = 2.5; ln(ax, ay, bx, by);
+          g.strokeStyle = 'rgba(236,160,138,.42)'; g.lineWidth = .8; ln(ax + .4, ay - .55, bx - .4, by - .55); } };
+      stitch(13, 11.5, w - 13, 11.5); stitch(w - 11.5, 13, w - 11.5, h - 13); stitch(w - 13, h - 11.5, 13, h - 11.5); stitch(11.5, h - 13, 11.5, 13);
+      if (nm) { const fs = nm.length > 3 ? 54 : 80, tl = canvas(w * BTK, h * BTK, t => { t.scale(BTK, BTK); t.font = `700 ${fs}px ${FONT.hand}`; t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillStyle = '#26304a'; t.fillText(nm.slice(0, 6), w / 2, h / 2 + 3);
+          t.globalCompositeOperation = 'source-atop'; t.lineWidth = .9; let q = 0; for (let x = -h; x < w + h; x += 2.4) { t.strokeStyle = (q++ & 1) ? 'rgba(150,168,214,.34)' : 'rgba(8,12,28,.3)'; t.beginPath(); t.moveTo(x, h); t.lineTo(x + h * .5, 0); t.stroke(); } });   // 緞面繡：一道道斜的繡線
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.shadowColor = 'rgba(30,20,10,.5)'; g.shadowBlur = 2.5 * BTK; g.shadowOffsetX = .8 * BTK; g.shadowOffsetY = 1.6 * BTK; g.drawImage(tl, 0, 0); g.restore(); } });
     const tagM = M(0xffffff, { map: G.texFrom(tagC), roughness: 1, side: T.DoubleSide });
     W.bedTag = () => {
       if (W.bedTagMesh) return; bed.updateWorldMatrix(true, true);
