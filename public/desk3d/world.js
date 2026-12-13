@@ -261,18 +261,24 @@ G.buildWorld = () => {
   if (rugReal && G.hasImg('rug-n.webp')) { const n = G.thinTex(G.tex('rug-n.webp'), 'RG'); n.encoding = T.LinearEncoding; rugMat.normalMap = n; rugMat.normalScale = new T.Vector2(.8, .8); }
   const rugG = G.node(group(S, 0, 0, -.55), 'rug');
   // 上面一片貼整張圖，側面用包邊的深紅（rbox 每一面都貼整張圖，側邊會拉成條紋）
-  const rugEdgeM = M(0x4a1c18, { roughness: 1 });
+  const rugEdgeM = M(0x220b09, { roughness: 1 });   // 12-14：原本 0x4a1c18 畫出來偏粉紅 → 壓成深紅褐
   rugMat.userData.envK = rugEdgeM.userData.envK = .15;   // 布料不該映出窗戶：環境反射壓低（否則斜看地毯會出現一塊亮的方形窗影）
   const rug = rbox(1.9, .014, 1.3, .006, rugEdgeM, rugG, 0, .007, 0); rug.castShadow = false;
   // 12-11 v3：上面那片原本只比墊子頂面（.014）高 0.2 公釐；手機若是 16 位元深度，3 公尺外只分得出約 4.6 公釐 → 抬到 1.2 公釐，不跟墊子搶
   const rugTop = plane(1.9, 1.3, rugMat, rugG, 0, .0152, 0); rugTop.rotation.x = -Math.PI / 2; rugTop.castShadow = false; rugTop.receiveShadow = true;
-  if (rugReal) {   // 兩個短邊的流蘇：一束束米色棉線，長短、方向略亂
-    const FN = 70, fr = new T.InstancedMesh(new T.CylinderGeometry(.0018, .0014, 1, 5), M(0xd9ccb0, { roughness: .95 }), FN * 2), d = new T.Object3D();
-    let k = 0; [-1, 1].forEach(s => { for (let i = 0; i < FN; i++) {
-      const z = -.62 + 1.24 * (i + .5) / FN, L = .045 + Math.random() * .015, a = (Math.random() - .5) * .35;
-      d.position.set(s * (.95 + L / 2 * Math.cos(a)), .0035, z + L / 2 * Math.sin(a)); d.rotation.set(0, -a, s * Math.PI / 2); d.scale.set(1, L, 1); d.updateMatrix(); fr.setMatrixAt(k++, d.matrix);
-    } });
-    fr.castShadow = false; fr.receiveShadow = true; rugG.add(fr);
+  if (rugReal) {   // 兩個短邊的流蘇
+    // 12-14：原本每邊 70 根直挺挺的白圓棍，近看像一排牙籤 → 經線頭每 8 公釐收成一束、根部一個結，每束散出幾股毛線，平躺在地上、微微彎、長短方向不齊，根部壓在毯子底下比較暗；整片合成一個網格（一次畫完）
+    const P = [], C = [], I = [], NS = G.LOW ? 4 : 7, SEG = 4; let s0 = 9041; const R = () => (s0 = (Math.imul(s0, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const strip = (sd, z, a, cv, L, hw, y0, tn, d0, seg) => { const base = P.length / 3;
+      for (let k = 0; k <= seg; k++) { const t = k / seg, d = d0 + t * L, an = a + cv * t * .6, ax = Math.cos(an), az = Math.sin(an), px = sd * (.946 + d * ax), pz = z + d * az, py = y0 * (1 - t) * (1 - t) + .0012 + (k & 1) * .0005, w = hw * (1 - .35 * t), sh = tn * (.5 + .5 * Math.min(1, t * 2.2));
+        P.push(px - az * w, py, pz + sd * ax * w, px + az * w, py, pz - sd * ax * w); C.push(.5 * sh, .43 * sh, .3 * sh, .5 * sh, .43 * sh, .3 * sh); }
+      for (let k = 0; k < seg; k++) { const q = base + k * 2; I.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } };
+    [-1, 1].forEach(sd => { for (let z = -.63; z < .63; z += .0074 + R() * .0014) { const L0 = .05 + R() * .016, a0 = (R() - .5) * .34, tone = .8 + R() * .2;
+      for (let j = 0; j < NS; j++) strip(sd, z, a0 + (j / (NS - 1) - .5) * .3 + (R() - .5) * .1, (R() - .5) * .7, L0 * (.78 + R() * .26), .0007 + R() * .0004, .006 + j * .0002, tone * (.86 + R() * .14), .004, SEG);
+      strip(sd, z, a0, 0, .008, .0019, .0085, tone * .92, -.001, 1); } });                                                                                   // 結
+    const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.Float32BufferAttribute(P, 3)); fg.setAttribute('color', new T.Float32BufferAttribute(C, 3)); fg.setIndex(I); fg.computeVertexNormals();
+    const fm = M(0xffffff, { vertexColors: true, roughness: 1, side: T.DoubleSide }); fm.userData.envK = .15;
+    const fr = new T.Mesh(fg, fm); fr.castShadow = false; fr.receiveShadow = true; rugG.add(fr);
   }
   reg(rugG, { id: 'rug', zone: 'center', name: '地毯', verb: '掀起一角', kind: 'use', use() { AU.play('rustle', [0, .2, -.5]); G.sayText('底下的地板顏色比較淺。'); } });
 
@@ -375,7 +381,13 @@ G.buildWorld = () => {
         for (let k = 0; k < 420; k++) { const a = R() * 6.3, rr = 128 - 17 * Math.pow(R(), 1.7); rust(c, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, .8 + R() * 2.8); }                          // 邊緣的鏽
         for (let k = 0; k < 26; k++) { c.strokeStyle = `rgba(${R() < .5 ? '0,0,0' : '255,235,200'},${.08 + R() * .14})`; c.lineWidth = .5 + R() * .6; const x = R() * w, y = R() * h, a = R() * 6.3, l = 6 + R() * 30; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); } });   // 刮痕
       const side = tex(256, 32, (c, w, h) => { c.fillStyle = '#4f1b16'; c.fillRect(0, 0, w, h); for (let k = 0; k < 170; k++) rust(c, R() * w, h - Math.pow(R(), 1.8) * h * .8, 1 + R() * 3.2); }); side.wrapS = T.RepeatWrapping;   // 蓋子側邊：鏽集中在下緣的捲邊
-      const redM = M(0x4a1a16, { metalness: .6, roughness: .5, side: T.DoubleSide }), sideM = M(0xffffff, { map: side, metalness: .5, roughness: .58, side: T.DoubleSide }), tinM = M(0x9b958a, { metalness: .85, roughness: .4 });
+      const tinT = tex(128, 128, (c, w, h) => { c.fillStyle = '#8f887b'; c.fillRect(0, 0, w, h); const cx = 64, cy = 64;
+        for (let k = 0; k < 900; k++) { const a = R() * 6.3, rr = R() * 64, l = .04 + R() * .16; c.strokeStyle = `rgba(${R() < .5 ? '255,250,240' : '40,36,30'},${.03 + R() * .07})`; c.lineWidth = .5; c.beginPath(); c.arc(cx, cy, rr, a, a + l); c.stroke(); }                     // 車床壓出來的一圈圈細紋
+        [[44, 2.2], [58, 1.4]].forEach(([rr, lw]) => { c.strokeStyle = 'rgba(30,26,22,.4)'; c.lineWidth = lw; c.beginPath(); c.arc(cx, cy, rr, 0, 7); c.stroke(); c.strokeStyle = 'rgba(255,250,240,.3)'; c.lineWidth = lw * .6; c.beginPath(); c.arc(cx, cy, rr - lw * .8, 0, 7); c.stroke(); });   // 兩道壓筋
+        for (let k = 0; k < 9; k++) { const x = R() * w, y = R() * h, rr = 8 + R() * 22, gr = c.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(70,58,44,.16)'); gr.addColorStop(1, 'rgba(70,58,44,0)'); c.fillStyle = gr; c.fillRect(x - rr, y - rr, 2 * rr, 2 * rr); }     // 發暗的氧化斑
+        for (let k = 0; k < 90; k++) { const a = R() * 6.3, rr = 64 - 12 * Math.pow(R(), 1.6); rust(c, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, .5 + R() * 1.6); }                                                                                                                    // 邊上一點鏽
+        for (let k = 0; k < 14; k++) { c.strokeStyle = `rgba(250,246,236,${.1 + R() * .16})`; c.lineWidth = .4 + R() * .4; const x = 20 + R() * 88, y = 20 + R() * 88, a = R() * 6.3, l = 5 + R() * 22; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); } });   // 在抽屜裡磨出來的亮痕
+      const redM = M(0x4a1a16, { metalness: .6, roughness: .5, side: T.DoubleSide }), sideM = M(0xffffff, { map: side, metalness: .5, roughness: .58, side: T.DoubleSide }), tinM = M(0xffffff, { map: tinT, bumpMap: tinT, bumpScale: .00015, metalness: .8, roughness: .5 });
       const add = (geo, m, y = 0) => { const o = new T.Mesh(geo, m); o.position.y = y; o.castShadow = o.receiveShadow = true; r.add(o); return o; };
       add(new T.LatheGeometry(V2([[.0272, -.0065], [.0285, -.006], [.029, -.0048], [.029, .0035]]), 40), redM);                                                                                         // 盒身
       add(new T.CircleGeometry(.0272, 40), tinM, -.00648).rotation.x = Math.PI / 2;                                                                                                                   // 盒底：馬口鐵
@@ -383,7 +395,7 @@ G.buildWorld = () => {
       add(new T.CircleGeometry(.0263, 48), M(0xffffff, { map: lid, metalness: .35, roughness: .5 }), .00832).rotation.x = -Math.PI / 2; g.userData.drawerItem.meterSat = 118; }
     // 放大鏡：黃銅框、黃銅柄，壓在那疊稿紙上，柄朝右前；鏡片上一枚指紋
     // 12-11 精修：框原本是 10 邊的粗環、鏡片是一片平的圓板、柄是一根圓柱套四個環 → 框的環加細、內側上下各一圈壓住鏡片的細銅圈；鏡片兩面微凸；柄是車出來的（接框的頸、中段鼓起、三道細溝、尾端一顆圓頭）
-    { const g = item('drawer.magnifier', '放大鏡', -.213, FL + DOCH + .0006, -.077, Math.PI + 1.24, 1.4); DI.push(g); const r = at(g, 0, .004, 0, .15), brassM = M(0xb08d4a, { metalness: .9, roughness: .3, side: T.DoubleSide }), brassD = M(0xa27f3c, { metalness: .9, roughness: .42 });
+    { const g = item('drawer.magnifier', '放大鏡', -.213, FL + DOCH + .0006, -.077, Math.PI + 1.24, 1.4); DI.push(g); const r = at(g, 0, .004, 0, .15), brassM = M(0x9a742f, { metalness: .9, roughness: .34, side: T.DoubleSide }), brassD = M(0x86652a, { metalness: .9, roughness: .44 });   // 12-13：拿在手上有環境反光後，原本的 0xb08d4a 白得像香檳金 → 壓深、飽和一點
       const ring2 = new T.Mesh(new T.TorusGeometry(.028, .0028, 16, 64), brassM); ring2.rotation.x = Math.PI / 2; ring2.castShadow = true; r.add(ring2);
       [.0013, -.0013].forEach(y => { const t = new T.Mesh(new T.TorusGeometry(.0257, .0006, 8, 64), brassD); t.rotation.x = Math.PI / 2; t.position.y = y; r.add(t); });
       const glassM = new T.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: .02, transmission: .9, transparent: true, opacity: .25, depthWrite: false }), capG = new T.SphereGeometry(.3995, 40, 6, 0, Math.PI * 2, 0, .06713);   // 鏡片：半徑 26.8 公釐、每面鼓起 0.9 公釐
@@ -1576,11 +1588,26 @@ G.buildWorld = () => {
     [[FW, 0, -FH / 2], [FH, FW / 2, 0], [FW, 0, FH / 2], [FH, -FW / 2, 0]].forEach(([L, x, y], k) => { const sp = new T.Shape(); sp.moveTo(-L / 2, 0); sp.lineTo(L / 2, 0); sp.lineTo(L / 2 - bw, bw); sp.lineTo(-L / 2 + bw, bw); sp.closePath();
       const eg = new T.ExtrudeGeometry(sp, { depth: fdp - .003, bevelEnabled: true, bevelThickness: .0015, bevelSize: .0015, bevelOffset: -.0015, bevelSegments: 2 }), uv = eg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / .3 + k * .31, uv.getY(i) / .3 + k * .17);
       const b = new T.Mesh(eg, frM2); b.position.set(x, y, -.0015); b.rotation.z = k * Math.PI / 2; b.castShadow = b.receiveShadow = true; fr.add(b); });
-    box(FW - .004, FH - .004, .003, M(0x2a2420, { roughness: .9 }), fr, 0, 0, -.0015);                                                                                  // 背板
+    // 12-13：背面原本是一片素面加一塊長方板當立架 → 壓紋紙板的背板，四邊一圈牛皮紙膠帶封住（裱框師傅的做法，四角疊過去）；立架是上窄下寬的紙板、頂上一條布膠帶當合頁、下面一條緞帶拉住
+    const bdDraw = (cg, cw, ch, sd) => { let q = sd; const R = () => (q = (Math.imul(q, 1664525) + 1013904223) >>> 0) / 4294967296; cg.fillStyle = '#3a2d25'; cg.fillRect(0, 0, cw, ch);
+      for (let i = 0; i < cw * ch / 9; i++) { const x = R() * cw, y = R() * ch; cg.fillStyle = R() < .5 ? `rgba(0,0,0,${.05 + R() * .1})` : `rgba(150,124,96,${.025 + R() * .05})`; cg.fillRect(x, y, 1 + R() * .8, 1 + R() * .8); } return R; };
+    const bkT = G.texFrom(canvas(256, 192, (cg, cw, ch) => { const R = bdDraw(cg, cw, ch, 9173), tw = 16;
+      for (let i = 0; i < 5; i++) { const x = R() * cw, y = R() * ch, rr = 20 + R() * 50, gr = cg.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(170,140,110,.07)'); gr.addColorStop(1, 'rgba(170,140,110,0)'); cg.fillStyle = gr; cg.fillRect(x - rr, y - rr, 2 * rr, 2 * rr); }   // 摸舊的地方
+      const tape = (x, y, w, h, hz) => { cg.fillStyle = `rgb(${92 + R() * 6 | 0},${72 + R() * 5 | 0},${50 + R() * 5 | 0})`; cg.fillRect(x, y, w, h); cg.fillStyle = 'rgba(0,0,0,.28)'; if (hz) cg.fillRect(x, y < ch / 2 ? y + h : y - 1.2, w, 1.2); else cg.fillRect(x < cw / 2 ? x + w : x - 1.2, y, 1.2, h);
+        for (let k = 0; k < 60; k++) { cg.fillStyle = `rgba(${R() < .5 ? '60,44,26' : '170,146,110'},${.04 + R() * .07})`; if (hz) cg.fillRect(x + R() * w, y, .8, h); else cg.fillRect(x, y + R() * h, w, .8); }                                    // 紙纖維順著膠帶
+        for (let k = 0; k < 3; k++) { cg.strokeStyle = 'rgba(70,48,26,.22)'; cg.lineWidth = .8; cg.beginPath(); if (hz) { const xx = x + R() * w; cg.moveTo(xx, y); cg.lineTo(xx + (R() - .5) * 6, y + h); } else { const yy = y + R() * h; cg.moveTo(x, yy); cg.lineTo(x + w, yy + (R() - .5) * 6); } cg.stroke(); } };   // 貼的時候起的皺
+      tape(0, 0, tw + 1, ch, 0); tape(cw - tw, 0, tw, ch, 0); tape(0, 0, cw, tw, 1); tape(0, ch - tw - 1, cw, tw + 1, 1); }));
+    const bdT = G.texFrom(canvas(64, 64, (cg, cw, ch) => { bdDraw(cg, cw, ch, 411); }), { rep: [1, 1] }), bdM = M(0xffffff, { map: bdT, roughness: .92 });
+    box(FW - .004, FH - .004, .003, bdM, fr, 0, 0, -.0015);                                                                                                               // 背板
+    plane(FW - .004, FH - .004, M(0xffffff, { map: bkT, bumpMap: bkT, bumpScale: .0003, roughness: .9 }), fr, 0, 0, -.00306).rotation.y = Math.PI;
     plane(FW - bw * 2 + .002, FH - bw * 2 + .002, M(0xffffff, { map: G.texFrom(canvas(128, 128, (cg, cw, ch) => G.paperFill(cg, cw, ch, '#efe8d6'))), roughness: .95 }), fr, 0, 0, .0006);   // 卡紙
     { const pic = plane(.094, .054, M(0xffffff, { map: G.tex('postcard-front.webp'), roughness: .9 }), fr, 0, 0, .0009), uv = pic.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .045 + uv.getX(i) * .91, .13 + uv.getY(i) * .82); }   // 圖檔自己帶一圈深色毛邊（素描本的邊），裁掉不用
     plane(FW - bw * 2 + .002, FH - bw * 2 + .002, new T.MeshStandardMaterial({ color: 0xffffff, roughness: .05, metalness: 0, transparent: true, opacity: .07 }), fr, 0, 0, .0032);   // 玻璃
-    const leg = box(.032, .074, .002, M(0x2a2420, { roughness: .9 }), fr, 0, -.012, -.0165); leg.rotation.x = .4; }                                                       // 立架
+    { const ls = new T.Shape(); ls.moveTo(-.009, .037); ls.lineTo(.009, .037); ls.lineTo(.0165, -.033); ls.quadraticCurveTo(.0165, -.037, .0125, -.037); ls.lineTo(-.0125, -.037); ls.quadraticCurveTo(-.0165, -.037, -.0165, -.033); ls.closePath();
+      const lg = new T.ExtrudeGeometry(ls, { depth: .0018, bevelEnabled: false }), uv = lg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / .04 + .5, uv.getY(i) / .04 + .5); lg.translate(0, 0, -.0009);
+      const leg = new T.Mesh(lg, bdM); leg.position.set(0, -.012, -.0165); leg.rotation.x = .4; leg.castShadow = leg.receiveShadow = true; fr.add(leg);                    // 立架：位置和角度照舊
+      plane(.026, .013, M(0x0d0b0a, { roughness: .95 }), fr, 0, .0235, -.00312).rotation.y = Math.PI;                                                                       // 合頁：一條布膠帶
+      box(.005, .0004, .0212, M(0x2a1512, { roughness: .7 }), fr, 0, -.03, -.0136); } }   // 拉住立架的緞帶
   reg(pf2, { id: 'smallframe', zone: 'shelf', name: '小畫框', verb: '拿起', kind: 'inspect', inspect: { d: .35, s: 1.5 } });
   G.recenter(pf2);
   const cac = G.node(group(sh, decoX + .06, levels[4] + .0125, 0), 'cactus');
@@ -2391,14 +2418,15 @@ G.buildWorld = () => {
       line(76, .8, 2.5); line(82, .5, 1);
       g.fillStyle = INK; g.font = `900 44px ${FONT.serif}`; g.fillText(p.h || '', x0, 140);
       // 12-10 使用者：「紙面上的字太小，下半頁空了一大塊」→ 字級從大到小試，挑整頁放得下的最大一級；還有剩的高度平均加在各列上下，讓欄位撐滿頁面
-      let L = null;
-      for (const fs of [36, 34, 32, 30, 28, 26, 24, 22, 20]) {
-        const ks = Math.round(fs * .78), lh = Math.round(fs * 1.5), pad = Math.round(fs * .95);
+      const fit = fs => { const ks = Math.round(fs * .78), lh = Math.round(fs * 1.5), pad = Math.round(fs * .95);
         g.font = `500 ${ks}px ${FONT.serif}`; const kw = Math.min(176, Math.max(70, ...rows.map(r => g.measureText(r.k).width))) + 2, kl = rows.map(r => G.wrap(g, r.k, kw));
         const vx = x0 + kw + 26, vw = x1 - vx; g.font = `${fs}px ${FONT.serif}`; const vl = rows.map(r => G.wrap(g, r.short || '', vw));
         const hs = rows.map((r, j) => Math.max(vl[j].length, kl[j].length) * lh + pad);
-        L = { fs, ks, lh, pad, vx, kl, vl, hs, tot: hs.reduce((a, b) => a + b, 0) }; if (L.tot <= avail) break;
-      }
+        return { fs, ks, lh, pad, vx, kl, vl, hs, tot: hs.reduce((a, b) => a + b, 0) }; };
+      // 12-13 效能：原本從 36 一級一級往下試（第一次翻開要排九遍）→ 字越小越短，改成二分找放得下的最大一級，結果一樣、只排三四遍
+      const SZ = [36, 34, 32, 30, 28, 26, 24, 22, 20]; let lo = 0, hi = SZ.length - 1, L = null;
+      while (lo < hi) { const mid = (lo + hi) >> 1, t = fit(SZ[mid]); if (t.tot <= avail) { hi = mid; L = t; } else lo = mid + 1; }
+      if (!L || L.fs !== SZ[lo]) L = fit(SZ[lo]);
       const extra = rows.length ? Math.min(L.lh * 1.1, Math.max(0, (avail - L.tot) / rows.length)) : 0;
       let y = top;
       rows.forEach((r, j) => { if (y + L.lh > bottom) return;

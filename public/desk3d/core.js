@@ -129,14 +129,19 @@ const G = {};
   G.canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); if (draw) draw(g, w, h); return c; };
   const rnd = (a, b) => a + Math.random() * (b - a); G.rnd = rnd;
   // 中文逐字換行，英文以單字為單位
+  /* 12-13 效能：原本每加一個字就把整行重量一次（資料夾一頁要量上千次、0.12 秒）→ 先用每個字（字詞）自己的寬度加總來估，量過的記住；
+     估出來離邊界還有 4% 以上就不量整行，其餘照舊量整行確認，所以換行位置跟原本一樣 */
+  const wcache = new Map();
+  const tokW = (g, tk) => { const k = g.font + '|' + (g.letterSpacing || '') + '|' + tk; let w = wcache.get(k); if (w === undefined) { w = g.measureText(tk).width; if (wcache.size > 20000) wcache.clear(); wcache.set(k, w); } return w; };
   G.wrap = (g, text, maxW) => {
     const out = []; String(text).split('\n').forEach(par => {
       const toks = par.match(/[A-Za-z0-9@._\-/+#:]+|\s+|./gu) || [];
-      let line = '';
+      let line = '', lw = 0;
       toks.forEach(tk => {
-        const test = line + tk;
-        if (g.measureText(test).width > maxW && line.trim()) { out.push(line.trimEnd()); line = tk.trimStart(); }
-        else line = test;
+        const test = line + tk, est = lw + tokW(g, tk);
+        const over = est < maxW * .96 ? false : g.measureText(test).width > maxW;   // 中文標點連在一起時字型會擠窄（。「），實際可能比加總窄很多 → 估超過也要量整行
+        if (over && line.trim()) { out.push(line.trimEnd()); line = tk.trimStart(); lw = line ? tokW(g, line) : 0; }
+        else { line = test; lw = est; }
       });
       out.push(line);
     });

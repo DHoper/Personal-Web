@@ -49,6 +49,9 @@
   const fontsP = Promise.race([Promise.all(fontJobs.map(f => document.fonts.load(f, allText).then(() => { pFont += 1 / fontJobs.length; prog(); })).concat(mingP || [])), new Promise(r => setTimeout(r, 9000))]).catch(() => { });
   await Promise.all([G.loadImages(imgs, p => { pImg = p; prog(); }), fontsP]);
   pImg = pFont = 1; prog();
+  // 12-13 效能：中文字第一次排進畫布要先從字型裡把字形讀出來（量到第一次翻開資料夾停 0.14 秒在量字寬）→ 載入畫面時每種字型把房間用得到的字全部先量一次
+  try { const wg = document.createElement('canvas').getContext('2d');
+    fontJobs.forEach(f => { wg.font = f; wg.measureText(allText); }); if (mingP) { wg.font = '400 40px "Cactus Classical Serif"'; wg.measureText(titleText); } } catch (e) { }
 
   /* ---------- 時間與天氣（env.js：G.setTime／G.setWeather，預設照實際） ---------- */
   G.setNight = () => { };   // 建房間時還沒接上，env.js 會換成真的

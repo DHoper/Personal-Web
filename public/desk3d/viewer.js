@@ -43,10 +43,23 @@
      東西會動（飛到鏡頭前、攤開、翻面、被轉動），所以是邊畫邊量：剛拿起的半秒每格量，之後每 0.2 秒量一次；量過的記住，下次拿起直接用 */
   const METENV = 1;
   const EXP0 = 1.05, seenExpo = {}; let expo = EXP0, mcv = null, mg = null, lastMeter = 0, openAt = 0, curId = '', hiP = 232, satP = 0;   // hiP＝亮部壓到多少以下（書用低一點：紙要看得出米黃，不是一片白）
+  /* 12-13 效能：原本直接把 WebGL 畫布畫進小畫布再讀像素 → 每讀一次主執行緒都要停下來等顯示卡把這一格畫完（剛拿起那一格還在傳貼圖，量到一次停 0.3 秒，
+     拿起後半秒內每 30ms 讀一次）。改成 createImageBitmap：在顯示卡那邊縮成 48×48 再非同步交回來，主執行緒不等；結果晚一兩格才用，曝光本來就是一步步慢慢調的 */
+  let mPend = false;
   function meter(now) {
-    if (now - lastMeter < (now - openAt < 600 ? 30 : 200)) return; lastMeter = now;
+    if (mPend || now - lastMeter < (now - openAt < 600 ? 30 : 200)) return; lastMeter = now;
     if (!mcv) { mcv = document.createElement('canvas'); mcv.width = mcv.height = 48; mg = mcv.getContext('2d', { willReadFrequently: true }); }
-    mg.clearRect(0, 0, 48, 48); mg.drawImage(cv, 0, 0, 48, 48);
+    if (window.createImageBitmap) {
+      const id = curId; mPend = true;
+      createImageBitmap(cv, { resizeWidth: 48, resizeHeight: 48, resizeQuality: 'low' }).then(b => {
+        mPend = false; if (id !== curId || !n) { b.close && b.close(); return; }
+        mg.clearRect(0, 0, 48, 48); mg.drawImage(b, 0, 0, 48, 48); b.close && b.close(); meterRead();
+      }, () => { mPend = false; });
+      return;
+    }
+    mg.clearRect(0, 0, 48, 48); mg.drawImage(cv, 0, 0, 48, 48); meterRead();
+  }
+  function meterRead() {
     const d = mg.getImageData(0, 0, 48, 48).data, v = [], sat = [];
     for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 200) { const mx = Math.max(d[k], d[k + 1], d[k + 2]); v.push(mx); if (satP && mx > 40 && mx - Math.min(d[k], d[k + 1], d[k + 2]) > mx * .42) sat.push(mx); }
     if (v.length < 12) return; v.sort((a, b) => a - b);
@@ -124,6 +137,13 @@
         try { sh.kick(); } finally { S.remove(tmp); while (tmp.children.length) tmp.remove(tmp.children[0]); }
         await sh.wait(30000, 120); sh.check();
       }
+      /* 12-13：陰影那一套著色器 R.compile 不會編（要真的畫一次才編）→ 第一次拿起時才編，Windows（D3D11）一種要 0.1～0.5 秒。
+         用三塊極小、不寫顏色的方塊（正面、背面、雙面三種，陰影著色器就這三種）真的畫一次把它們編好，畫完把陰影圖和畫面清掉 */
+      while (!warmOk()) await new Promise(r => setTimeout(r, 250));
+      try { const g = new T.PlaneGeometry(.001, .001), ms = [T.FrontSide, T.BackSide, T.DoubleSide].map(sd => new T.MeshBasicMaterial({ side: sd, colorWrite: false, depthWrite: false })),
+          bs = ms.map(m => { const b = new T.Mesh(g, m); b.castShadow = true; b.frustumCulled = false; b.position.copy(rig.position); S.add(b); return b; });
+        try { R.render(S, cam); } finally { bs.forEach(b => S.remove(b)); g.dispose(); ms.forEach(m => m.dispose()); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } R.clear(); }
+      } catch (e) { console.warn('預編陰影著色器時出錯（不影響）', e); }
       for (const obj of items) {
         obj.traverse(o => { if (!o.isMesh || o.isSprite || !o.material || !o.geometry) return; const ms = [].concat(o.material); if (ms.every(m => seen.has(m))) return; ms.forEach(m => seen.add(m));
           const m = new T.Mesh(o.geometry, o.material); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; tmp.add(m); });
