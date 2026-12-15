@@ -105,7 +105,7 @@ float rainL(vec2 p, float t, float sp) {
   vec4 dT = texture2D(map, uv, bias), nT = texture2D(uNightTex, uv, bias * .6);
   vec3 c = dT.rgb; float lumD = dot(c, vec3(.299, .587, .114));
   // 天空遮罩：亮、偏冷、在上半部（樹梢與屋頂不算）
-  float sky = smoothstep(.6, .78, lumD) * smoothstep(-.2, -.06, dT.b - dT.g) * smoothstep(.28, .5, uv.y);
+  float sky = smoothstep(.6, .78, lumD) * smoothstep(-.2, -.06, dT.b - dT.g) * smoothstep(.26, .45, uv.y);
   float yTop = smoothstep(.35, 1., uv.y);
   // 正中午：把照片本來的斜陽暖色收掉一點
   c *= mix(vec3(1.), vec3(.93, .99, 1.08), uDay * (1. - uWarm));
@@ -113,7 +113,7 @@ float rainL(vec2 p, float t, float sp) {
   // 黃昏：天空地平線橘、往上轉藍紫；樹變成逆光的深色剪影
   // 清晨（uDawn）：偏藍的陰影、天空淡桃粉到淡藍，只帶一點點晨霧
   vec3 wSky = mix(mix(vec3(1., .52, .25) * .85, vec3(.52, .56, .78), yTop), mix(vec3(1., .80, .70), vec3(.70, .78, .95), yTop), uDawn);
-  c = mix(c, c * mix(vec3(1.04, .84, .68) * .74 * .6, vec3(.78, .86, 1.0) * .72, uDawn), uWarm * (1. - sky));
+  c = mix(c, c * mix(vec3(1.04, .84, .68) * .74 * 1.05, vec3(.78, .86, 1.0) * .72, uDawn), uWarm * (1. - sky));
   c = mix(c, wSky * (.8 + .25 * lumD), uWarm * sky * .85);
   c = mix(c, vec3(.80, .80, .86), uWarm * uDawn * .1 * (.3 + .7 * smoothstep(.15, .6, uv.y)));
   // 雲（大片、扁長、慢慢飄）
@@ -313,7 +313,7 @@ float rainL(vec2 p, float t, float sp) {
     };
     treeM.customProgramCacheKey = () => 'koros-win-tree';
     const tree = new T.Mesh(new T.PlaneGeometry(TREE_W, TREE_H, 20, 16), treeM);
-    tree.position.set(-6.9, -4.4 + TREE_H / 2, -7.6); tree.rotation.y = .2; tree.scale.x = -1; tree.frustumCulled = false; tree.renderOrder = -5; tree.castShadow = tree.receiveShadow = false;
+    tree.position.set(-6.9, -.5 + TREE_H / 2, -7.6); tree.rotation.y = .2; tree.scale.x = -1; tree.frustumCulled = false; tree.renderOrder = -5; tree.castShadow = tree.receiveShadow = false;
     tree.visible = false; tree.userData.noEdge = 1; S.add(tree);   // 圖載好才出現；不畫進後製的描邊圖（不然整片長方形的邊會被描出來）
     /* ---------- 樹影落進室內＋窗框泛光（12-11 使用者：「樹影落進室內跟窗框泛光都做」；原型 koros-3d/tools/win_patch2.js） ----------
        樹影：窗外 1.2 公尺立一片「只投影、看不見」的片子，拿近景樹那張圖的透明度當鏤空，照進窗的日光被葉子切成一塊一塊落在書桌和地板，跟著風晃。

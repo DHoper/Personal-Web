@@ -79,7 +79,8 @@ G.buildWorld = () => {
   // 12-09 深夜 使用者：「窗外問題到底啥時要修、變醜、破圖」→ 平面跟著攝影機滑的作法斜看會露餡。改成真的遠景：
   // 34 公尺外一段圓柱內壁（鏡頭 far＝40），照片原本的視角（約 110°）照比例貼上，兩側用鏡像延伸到約 200°，房間任何角度斜看出去都不會看到邊
   {
-    const R = 34, ARC = 1.92, EXT = 1.8, TH = ARC * EXT, H = 2 * R * Math.tan(.69), CY = 1.6 + R * Math.tan(.066);
+    // 12-15 使用者：「窗戶外景看過去怎感覺本房間位置有點高」→ 原照片是從 6 公尺高拍的、橫向還被壓扁 1.5 倍。照片改成一樓看出去（koros-3d/tools/win_ground.py 重組，2048×1536，地平線在第 880 列），橫直同比例貼
+    const R = 34, ARC = 1.92, EXT = 1.8, TH = ARC * EXT, PX = R * ARC / 2048, H = 1536 * PX, CY = 1.6 + (880 - 768) * PX;
     const geo = new T.CylinderGeometry(R, R, H, 96, 1, true, Math.PI - TH / 2, TH), uv = geo.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setX(i, .5 - (uv.getX(i) - .5) * EXT);   // 從裡面看要左右翻；超出 0～1 的用鏡像重複
     [viewDay, viewNight].forEach(t => { t.wrapS = T.MirroredRepeatWrapping; t.needsUpdate = true; });
