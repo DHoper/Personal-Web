@@ -1397,8 +1397,9 @@ G.buildWorld = () => {
       return [hd, sg]; }).filter(Boolean);
     if (n.HandPin) { n.HandPin.scale.y = 1.9; n.HandPin.traverse(o => { if (o.isMesh) o.castShadow = false; }); flat(new T.CircleGeometry(.0062, 20), sdM, .0005, 2).position.set(.002, -.003, .0005); }
     // 玻璃：微凸的球面一片（只加反光，不遮鐘面）
-    const Rg = 1.326, gl = new T.Mesh(new T.SphereGeometry(Rg, 48, 5, 0, Math.PI * 2, 0, .09517), new T.MeshStandardMaterial({ color: 0x141414, metalness: 1, roughness: .22, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-    gl.material.userData.envK = .5; gl.rotation.x = Math.PI / 2; gl.position.z = .006 + .006 - Rg; gl.renderOrder = 4; gl.castShadow = false; gl.receiveShadow = false; cg.add(gl);
+    const Rg = 1.326, gl = new T.Mesh(new T.SphereGeometry(Rg, 48, 5, 0, Math.PI * 2, 0, .09517), new T.MeshStandardMaterial({ color: 0x0a0a0a, metalness: 1, roughness: .05, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    // 12-15 物件精修回報「時鐘玻璃貼近正面看中間一片白」：玻璃太霧（粗糙 .22），吊燈、窗戶的倒影糊成一大片蓋住 5、6 → 改成光滑：倒影小而清楚，像真的玻璃
+    gl.material.userData.envK = .8; gl.rotation.x = Math.PI / 2; gl.position.z = .006 + .006 - Rg; gl.renderOrder = 4; gl.castShadow = false; gl.receiveShadow = false; cg.add(gl);
   };
   G.node(clk, 'clock', n => { if (n.HourHand) W.clock.h = n.HourHand; if (n.MinuteHand) W.clock.m = n.MinuteHand; if (n.SecondHand) W.clock.s = n.SecondHand; clockDepth(n); });
   // 時鐘讀 G.clockNow()：窗外選了夜晚，鐘就不會停在下午；12-10 起跟真實時間一樣，不再走快
