@@ -435,7 +435,7 @@
   // 提示兩行：名稱／動作。最多兩顆：第一顆（E）＝有動作就是動作，否則「拿起」或「走近看」；第二顆（V）＝有動作又拿得起來的才有「拿起」。固定又沒動作的只有名稱
   // 鍵盤模式放在準星右側；只用滑鼠、觸控模式浮在游標／手指旁，動作是可以點的鈕
   function promptHtml_(d) {
-    const a = d.kind === 'view' ? '' : d.kind === 'inspect' ? '拿起' : (verbOf(d) || ''), b = d.hold && d.kind !== 'inspect' ? '拿起' : '', nm = `<b class="pn">${esc(d.name || '')}</b>`;
+    const a = d.kind === 'view' ? '' : d.kind === 'inspect' ? '拿起' : (verbOf(d) || ''), al = d.alt2 && d.alt2(), b = al ? al.verb : d.hold && d.kind !== 'inspect' ? '拿起' : '', nm = `<b class="pn">${esc(d.name || '')}</b>`;
     if (TOUCH || MOUSE) return nm + `<span class="pa">${a ? `<a href="#" class="pb" data-a="e">${esc(a)}</a>` : ''}${b ? `<a href="#" class="pb" data-a="v">${b}</a>` : ''}</span>`;
     return nm + `<span class="pa">${a ? `<kbd>E</kbd>${esc(a)}` : ''}${b ? `<kbd class="k2">V</kbd>${b}` : ''}</span>`;
   }
@@ -477,8 +477,8 @@
     else if (LOOK[d.id]) { d.kind = 'look'; d.verb = '走近看'; d.look = LOOK[d.id]; }
     else if (d.kind === 'view') d.verb = ''; });
   function canHold(d) { return !!d && (d.kind === 'inspect' || !!d.hold); }
-  // 第二顆（V）：拿起
-  function second(r) { if (!r || !canHold(r.userData.def)) return; hover = r; picked = null; ui.prompt.classList.remove('on'); inspect(r); }
+  // 第二顆（V）：拿起；def.alt2 有回傳東西時換成那個動作（開著的收音機＝關掉）
+  function second(r) { if (!r) return; const al = r.userData.def.alt2 && r.userData.def.alt2(); if (al) { _pk = -1e9; al.use(); return; } if (!canHold(r.userData.def)) return; hover = r; picked = null; ui.prompt.classList.remove('on'); inspect(r); }
   G.canHold = canHold;
   // 提示上的按鈕（只用滑鼠、觸控）：[動作] [拿起]
   ui.prompt.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const r = picked || hover; if (!r) return; hover = r; picked = null; ui.prompt.classList.remove('on'); if (b.dataset.a === 'v') second(r); else interact(); });

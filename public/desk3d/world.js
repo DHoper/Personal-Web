@@ -1167,17 +1167,24 @@ G.buildWorld = () => {
   const knobs = [cyl(.011, .011, .012, brass, rd, .045, .045, .055), cyl(.011, .011, .012, brass, rd, .075, .045, .055)]; knobs.forEach(k => k.rotation.x = Math.PI / 2);
   const ant = cyl(.002, .002, .22, M(0xb9bcc2, { metalness: .8, roughness: .3 }), rd, .07, .24, -.02); ant.rotation.z = -.35;
   AU.radio.pos = [RDP[0], RDP[1] + .08, RDP[2]];
-  // 12-11 晚 使用者：「歌曲改成唱片機、收音機改成廣播」→ 歌搬到留聲機；收音機按一下開台、再按轉台、轉完一輪關掉。節目在 casts.js（氣象照窗外的天氣挑一段）
+  // 12-11 晚 使用者：「歌曲改成唱片機、收音機改成廣播」→ 歌搬到留聲機。節目在 casts.js
+  // 12-15 使用者：「收音機播放邏輯也怪」→ 原本三個節目裝成三個台，播完自己跳到別台。改成三個真的不同的台：
+  //   轉台一定從一個節目的開頭聽起；播完接同一台的下一個節目，不會自己換台；轉回來接著下一個節目，不重播剛聽過的；開著的時候第二顆鈕是〔關掉〕，不必轉完一圈
   const CAST = typeof CASTS !== 'undefined' && CASTS.length ? CASTS : [{ name: '沙沙沙', sub: '這個時段沒有節目', clips: [{}] }];
+  const CNX = CAST.map(() => 0), CPR = CAST.map(c => [...new Set(c.clips.map(x => x.p))]);   // 每台下一個要播的節目、每台的節目單
   const rdo = W.radio = { i: -1, dialM, knobs };
+  // 氣象照窗外的天氣挑一段（風大沒有專屬的，用「雲往東走」那段）
+  const prog = i => { const c = CAST[i], p = CPR[i][CNX[i]++ % CPR[i].length], all = c.clips.filter(x => x.p === p); let kd = G.envState ? G.envState().kind : 'sunny'; if (kd === 'windy') kd = 'cloudy';
+    const k = all.find(x => x.w === kd) || all[0]; AU.radio(k); G.toast(c.name, 3200, k.t || c.sub); };
   rdo.set = i => { rdo.i = i; const c = CAST[i]; dialM.emissive.set(c ? 0xffb050 : 0x000000); dialM.emissiveIntensity = .8; rdo.knobs[0].rotation.y += 1.2;
     if (!c) { AU.radio(null); return; }
     if (W.gram && W.gram.i >= 0) W.gram.go(-1);   // 留聲機讓開
-    const kd = G.envState ? G.envState().kind : 'sunny'; AU.radio(c.clips.find(x => x.w === kd) || c.clips[0]); G.toast(c.name, 3200, c.sub); };
+    prog(i); };
   G.node(rd, 'radio', n => { if (n.Dial && n.Dial.isMesh) n.Dial.material = dialM; if (n.Knob) rdo.knobs = [n.Knob]; });
-  reg(rd, { id: 'radio', zone: 'window', name: '收音機', verb: () => rdo.i < 0 ? '打開' : rdo.i < CAST.length - 1 ? '轉台' : '關掉', kind: 'use', use() {
-    AU.play('click', AU.radio.pos); rdo.set(rdo.i + 1 >= CAST.length ? -1 : rdo.i + 1); if (rdo.i < 0) G.toast('收音機關了'); } });
-  AU.radio.onEnd = () => { if (rdo.i >= 0) rdo.set((rdo.i + 1) % CAST.length); };   // 一段播完自動接下一段
+  const rdOff = () => { AU.play('click', AU.radio.pos); rdo.set(-1); G.toast('收音機關了'); };
+  reg(rd, { id: 'radio', zone: 'window', name: '收音機', verb: () => rdo.i < 0 ? '打開' : '轉台', kind: 'use', use() {
+    AU.play('click', AU.radio.pos); rdo.set((rdo.i + 1) % CAST.length); }, alt2: () => rdo.i < 0 ? null : { verb: '關掉', use: rdOff } });   // 關著：〔打開〕〔拿起〕；開著：〔轉台〕〔關掉〕
+  AU.radio.onEnd = () => { if (rdo.i >= 0) prog(rdo.i); };
 
   // ---- 馬來貘 ----
   // 12-10 使用者：「馬來貘…應該體型放大一點」→ 模型 LEN .54→.66、窩外緣 .90×.68→1.02×.76；窩離窗牆只剩 3.6 公分 → 窩和貘一起往房內挪 4 公分

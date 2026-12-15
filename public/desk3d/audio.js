@@ -254,13 +254,15 @@ const AU = (() => {
     }
     const n = noise(bPan, t, .7, 2400, .5, 'bandpass', .22, .01); n.fl.frequency.linearRampToValueAtTime(700, t + .6);   // 轉台雜訊
     tone(bPan, t, 1900, .6, 'sine', .03, .05, 420);
+    if (pipG) { pipG.disconnect(); pipG = null; }
     bClip = clip; lyric(null, -1); bBus.gain.cancelScheduledValues(t); bBus.gain.setValueAtTime(0, t);
     bHiss.gain.setTargetAtTime(!clip ? 0 : clip.src ? .008 : .07, t + (clip ? .2 : 0), .1);
     if (!clip || !clip.src) { bEl.pause(); return; }
     bEl.src = clip.src; const p = bEl.play(); if (p) p.catch(() => { }); bBus.gain.setTargetAtTime(1, t + .25, .12);
   }
   radio.pos = null; radio.onEnd = null;
-  function pips() { const t = now() + .8; for (let i = 0; i < 6; i++) tone(bPan, t + i, 1000, i === 5 ? .55 : .12, 'sine', .1, .004); }   // 報時：五短一長
+  let pipG = null;   // 報時響到一半關掉或轉台，嗶聲跟著停
+  function pips() { pipG = ctx.createGain(); pipG.connect(bPan); const t = now() + .8; for (let i = 0; i < 6; i++) tone(pipG, t + i, 1000, i === 5 ? .55 : .12, 'sine', .1, .004); }   // 報時：五短一長
 
   /* 字幕（歌詞、廣播共用）：每句有開始／結束秒數，播到哪句淡入哪句；間奏時收起來（同 2D 書桌版） */
   function lyric(L, k) {
